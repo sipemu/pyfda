@@ -65,8 +65,8 @@ the true values.
 \subsection{Rust layer}
 
 The numerical algorithms reside in the \texttt{fdars-core} crate, which, at
-version 0.33.0 (the version used by \texttt{fdars} 0.13.0), ships
-3{,}260 Rust unit and integration tests.  The PyO3 binding crate
+version 0.48.1 (the version used by \texttt{fdars} 0.14.0), ships
+4{,}115 Rust unit and integration tests.  The PyO3 binding crate
 (\texttt{pyfda}) contains no Rust unit tests of its own---it is tested from
 Python---and CI enforces its code quality: \texttt{cargo fmt --check} checks
 formatting, \texttt{cargo clippy -- -D warnings} promotes warnings to errors,
@@ -75,7 +75,7 @@ and the declared minimum supported Rust version (1.83).
 
 \subsection{Python test suite}
 
-At version 0.13.0 the \texttt{tests/} directory holds about 5{,}700 tests; it is exercised by \texttt{pytest}
+At version 0.14.0 the \texttt{tests/} directory holds about 6{,}300 tests; it is exercised by \texttt{pytest}
 on every CI run across Python~3.9 through~3.14.
 Tests cover the \texttt{Fdata} container, numerical operations (smoothing,
 depth, alignment, regression, monitoring, covariance sampling), the advisor

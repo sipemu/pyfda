@@ -8,17 +8,19 @@
     need a separate, carefully controlled study.
   \item \textbf{Partial provenance.}  Only \ncoverage{} of \ncallables{}
     callables (including \texttt{Fdata} methods) currently have curated,
-    author-verified paper entries.  Of the rest, 215 carry only candidate
-    references flagged \texttt{curated: false} (for 80 of these the candidate
-    is an empty placeholder entry), and 194 have no reference entry yet.
+    author-verified paper entries.  Of the rest, 308 carry only candidate
+    references flagged \texttt{curated: false} (for 77 of these the candidate
+    is an empty placeholder entry), and 243 have no reference entry yet.
   \item \textbf{Advisor quality is unmeasured.}  The advisor's grounding
     invariant is enforced and tested, but the usefulness of the recommendations
     a real language model produces has not been evaluated
     (Section~\ref{sec:advisor}), and the \texttt{advise} step requires an
     external model provider.
   \item \textbf{Scope of irregular data.}  Sparse, irregularly sampled data are
-    supported only through PACE FPCA; the other methods expect curves on a
-    common grid.
+    supported by PACE FPCA, exponential-family registration and sparse
+    elastic curve analysis; partial-curve conformal prediction accepts a new
+    curve observed at sparse times, and the DTW family accepts series of
+    unequal length.  The other methods expect curves on a common grid.
   \item \textbf{Limited external validation.}  Six methods are checked against
     independent implementations (Table~\ref{tab:crossimpl}); the remainder rely
     on unit and property tests.

@@ -367,6 +367,12 @@ narrowing before age~2 the band widens with age, following the growing between-s
 which is largest at the end of the observation period (age~18).  The coverage
 is a simulation estimate under the Gaussian FPCA model rather than an exact
 finite-sample guarantee, and the fixed \texttt{seed} pins the reported band.
+\texttt{fdars.conformal} adds split-conformal prediction for a curve
+observed only in part (a prefix, fragments or sparse points): a band for the
+registered complete curve (amplitude) and a prediction set for its warping
+function (phase) \citep{wang_kurtek_zhang_2026}, and \texttt{fdars.tolerance} a conformal
+anomaly detector with elastic amplitude and phase nonconformity scores
+\citep{adams_et_al_2025}.
 
 \begin{figure}[H]
   \centering
@@ -405,6 +411,14 @@ kernel classification (\texttt{classification.\allowbreak knn\_\allowbreak class
 nonparametric regression (\texttt{regression.\allowbreak fregre\_np}) and silhouette
 scores, and can equally be passed to external tools such as
 multidimensional scaling.
+For discrete time series, possibly of unequal length, the DTW family extends
+to warping paths under Sakoe--Chiba or Itakura windows, soft-DTW, DTW
+barycenter averaging, exact nearest-neighbour search pruned by lower bounds,
+shape-based distance, and further elastic time-series distances;
+\texttt{fdars.clustering} builds $k$-Shape and DTW $k$-means clustering on
+them.  DTW yields an alignment cost rather than a metric (it need not
+satisfy the triangle inequality), so methods that assume a metric should be
+used with care.
 
 \begin{figure}[H]
   \centering
@@ -479,6 +493,26 @@ after 50 iterations and 1.63 after 300).
   diagonal is the no-warp identity.}
   \label{fig:tour-warping}
 \end{figure}
+
+Elastic SRSF registration is one of several registration models in
+\texttt{fdars.alignment}.  The others restrict the warps to smaller or
+differently shaped classes---a shift, an affine map, a monotone
+interpolation of landmarks, or the smooth Ramsay--Li warps of continuous
+registration \citep{ramsay_li_1998}---or change the data model:
+exponential-family registration for binary and count curves
+\citep{wrobel_et_al_2019}, Bayesian alignment with credible bands for the
+warps \citep{lu_herbei_kurtek_2017}, and shape analysis of curves in
+$\mathbb{R}^d$.  A flexible elastic warp fitted to data whose phase
+variation is really a shift absorbs amplitude noise as phase, so the warp
+class should match the data; the online documentation gives a decision
+guide.  For group comparisons, all curves are aligned without their labels
+and then tested: \texttt{elastic\_phase\_amplitude\_test} runs PERMANOVA
+\citep{anderson_2001} on the amplitude and phase distances, and
+\texttt{elastic\_local\_difference\_test} localises \emph{where} the groups
+differ by applying interval-wise testing \citep{pini_vantini_2016} or a
+simultaneous confidence band \citep{degras_2011} to the aligned curves
+(amplitude) and, by default, to the warping displacements $\gamma_i(t) - t$
+(phase).
 
 \subsection{Grounded AI Advisor (LLM-Free Diagnostics)}
 

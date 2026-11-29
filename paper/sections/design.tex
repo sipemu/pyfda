@@ -46,14 +46,16 @@ expects (\texttt{src/convert.rs}).}
 \textbf{Computation core.}  Numerical algorithms live in the external Rust
 crate \texttt{fdars-core}, which provides the \texttt{FdMatrix} linear-algebra
 abstraction backed by \texttt{nalgebra} and data-parallel loops via
-\texttt{rayon}.  \texttt{fdars-core} 0.33.0 is the minimum required version
+\texttt{rayon}.  \texttt{fdars-core} 0.48.1 is the minimum required version
 declared in \texttt{Cargo.toml}, compiled with the \texttt{parallel} feature
 to enable rayon-backed parallelism.  No Python objects cross into this layer;
 all communication occurs through the binding layer described next, and
 \texttt{fdars-core} exports no Python-facing symbols.
 
-\textbf{PyO3 binding layer.}  A set of 27 Rust modules (one per
-functional category) exposes \texttt{fdars-core} algorithms to Python via
+\textbf{PyO3 binding layer.}  A set of 27 Rust binding modules (one per
+functional category; the largest families---alignment, metric and
+clustering---are split over further source files, 34 in all) exposes
+\texttt{fdars-core} algorithms to Python via
 \href{https://pyo3.rs}{PyO3} 0.28.  Each binding function is annotated
 \texttt{\#[pyfunction]} and accepts NumPy arrays through
 \texttt{PyReadonlyArray} wrappers, which hold a read-only view of the
@@ -114,6 +116,7 @@ provide dataset loaders, covariance kernels and evaluation metrics):
   \item[Representation, basis and smoothing]
     \texttt{fdata}, \texttt{represent}, \texttt{basis}, \texttt{smoothing} ---
     functional object construction, derivative estimation, basis expansion,
+    the discrete wavelet transform \citep{daubechies_1992},
     GCV-penalised smoothing, interpolation, resampling;
     \texttt{multi\_fdata} --- an opaque container (\texttt{PyMultiFunData})
     that groups several functional components, each with its own evaluation
@@ -124,7 +127,17 @@ provide dataset loaders, covariance kernels and evaluation metrics):
   \item[Alignment]
     \texttt{alignment} --- elastic registration via the square-root slope
     function (SRSF) framework \citep{srivastava_et_al_2011}, including
-    pairwise warping and Karcher mean under the elastic metric.
+    pairwise warping and Karcher mean under the elastic metric, with a
+    choice of optimiser, warp penalty and band; shift, affine and landmark
+    registration; Ramsay--Li continuous registration \citep{ramsay_li_1998};
+    pairwise synchronisation \citep{tang_muller_2008}; joint registration
+    and generalised FPCA of binary, count and incompletely observed curves
+    \citep{wrobel_et_al_2019}; Bayesian group alignment with posterior
+    credible bands \citep{lu_herbei_kurtek_2017}; elastic shape analysis of
+    curves in $\mathbb{R}^d$ (rotation, scale, closed contours) and of
+    sparsely sampled curves \citep{steyer_stocker_greven_2023}; elastic box
+    plots \citep{xie_et_al_2017}; and amplitude/phase group tests after
+    label-free alignment.
 
   \item[Depth, outliers and scoring]
     \texttt{depth}, \texttt{outliers} --- Fraiman--Muniz
@@ -147,19 +160,27 @@ provide dataset loaders, covariance kernels and evaluation metrics):
     \texttt{regression.fpca} (also available as \texttt{Fdata.to\_pc}),
     \texttt{pace\_fpca} ---
     dense FPCA and the PACE algorithm for irregularly observed trajectories
-    \citep{yao_muller_wang_2005}.
+    \citep{yao_muller_wang_2005}, with the optimal-design criteria of
+    \citet{ji_muller_2017} and a greedy search for the most informative
+    sampling times.
 
   \item[Clustering and classification]
     \texttt{clustering}, \texttt{classification}, \texttt{shapelet} ---
     functional $k$-means \citep{tarpey_kinateder_2003}, fuzzy $c$-means,
-    Gaussian mixtures, elastic-alignment clustering, DBSCAN, and FunFEM \citep{bouveyron_et_al_2015};
+    Gaussian mixtures, elastic-alignment clustering, DBSCAN, FunFEM
+    \citep{bouveyron_et_al_2015}, and time-series clustering by $k$-Shape
+    \citep{paparrizos_gravano_2015} and DTW $k$-means with DTW barycenter
+    averaging \citep{petitjean_ketterlin_gancarski_2011};
     FPCA-based $k$-NN, LDA and QDA, kernel and DD-classifiers, an elastic
     multinomial classifier, and shapelet discovery and transform
     \citep{ye_keogh_2009}.
 
   \item[Regression]
     \texttt{regression}, \texttt{scalar\_on\_function}, \texttt{famm} ---
-    scalar-on-function (FPC-based and non-parametric), function-on-function
+    scalar-on-function (FPC-based, non-parametric, PEER structured-penalty
+    \citep{randolph_harezlak_feng_2012,kundu_harezlak_randolph_2016}, and
+    wavelet-domain PCR/PLS and elastic-net
+    \citep{reiss_et_al_2015,zhao_ogden_reiss_2012}), function-on-function
     regression, and functional additive mixed models.
 
   \item[Functional time series and seasonal decomposition]
@@ -177,20 +198,34 @@ provide dataset loaders, covariance kernels and evaluation metrics):
     functional $T^2$ and SPE statistics.
 
   \item[Conformal prediction and tolerance bands]
-    \texttt{conformal}, \texttt{tolerance} --- FPCA-based tolerance bands and
-    conformal scalar-on-function prediction intervals.
+    \texttt{conformal}, \texttt{tolerance} --- FPCA-based tolerance bands,
+    conformal scalar-on-function prediction intervals, conformal amplitude
+    bands and phase sets for partially observed curves
+    \citep{wang_kurtek_zhang_2026}, and conformal anomaly detection with
+    elastic amplitude/phase scores \citep{adams_et_al_2025}.
 
   \item[Density, Fr\'{e}chet and metric]
     \texttt{density\_fda}, \texttt{frechet}, \texttt{metric} ---
     log-quantile-density FPCA \citep{petersen_muller_2016}, Wasserstein
     barycenter \citep{agueh_carlier_2011}, Fr\'{e}chet means and regression
-    \citep{petersen_muller_2019}, and $L^p$ and DTW \citep{sakoe_chiba_1978} distance matrices.
+    \citep{petersen_muller_2019}, $L^p$ distance matrices, and a dynamic
+    time warping (DTW) family: warping paths, Sakoe--Chiba
+    \citep{sakoe_chiba_1978} and Itakura \citep{itakura_1975} windows, soft-DTW \citep{cuturi_blondel_2017}, DTW barycenter averaging,
+    lower bounds for exact nearest-neighbour search \citep{keogh_2002},
+    shape-based distance \citep{paparrizos_gravano_2015}, and further
+    elastic time-series distances (derivative and weighted DTW, ERP, EDR,
+    TWE, MSM, LCSS, shape-DTW).
 
   \item[Inference, explanation and simulation]
     \texttt{inference}, \texttt{explain}, \texttt{simulation} ---
-    functional ANOVA, permutation and bootstrap tests; model explanation
+    functional ANOVA, permutation and bootstrap tests, PERMANOVA
+    \citep{anderson_2001}, and \emph{localised} two-sample tests that return
+    the regions of the domain where two mean functions differ, by
+    interval-wise testing \citep{pini_vantini_2016} or simultaneous
+    confidence bands \citep{degras_2011}; model explanation
     (FPC-level SHAP, LIME, ALE/PDP, permutation importance, counterfactuals,
-    Sobol indices, influence diagnostics); Gaussian-process and
+    Sobol indices, influence diagnostics, and elastic permutation importance
+    in the VEESA pipeline \citep{goode_et_al_2026}); Gaussian-process and
     Karhunen--Lo\`{e}ve (basis-expansion) simulation.
 \end{description}
 
