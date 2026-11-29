@@ -196,9 +196,11 @@ irregularly sampled dataset; see also the FPCA family snippet.
 
 There is no top-level \texttt{fdars.IrregFdata} class; the public container is
 \texttt{PyIrregFdata} and the sole public constructor is
-\texttt{irreg\_fdata\_from\_lists}.  This design confines the irregular
-representation to the \texttt{pace\_fpca} module, which is the only analysis
-algorithm in \texttt{fdars} that currently operates on ragged input.
+\texttt{irreg\_fdata\_from\_lists}.  The irregular container lives in the
+\texttt{pace\_fpca} module: PACE FPCA consumes it directly, and
+\texttt{alignment.sparse\_curves\_from\_irreg} converts it for the sparse
+elastic curve functions.  The DTW family takes series of unequal length as
+separate arrays.
 
 \textbf{Differentiator.}  Among Python FDA packages (see
 Table~\ref{tab:comparison}), scikit-fda provides dense FPCA but no PACE sparse
