@@ -9,10 +9,10 @@ and the `v0.13.0` release, using the `k-dense-ai/scientific-writing` skill
 | File | What |
 |------|------|
 | `manuscript.md` | `pandoc paper.tex -o audit/manuscript.md --wrap=none`, run from `paper/`. All `\input` sections + coverage macros expand; TikZ figures dropped (not text-auditable); `\_` in code identifiers collapses (markdown-only artifact, PDF unaffected). |
-| `source_manifest.json` | 53 E-IDs (52 from `refs.bib`+`refs_manual.bib`, plus `E100` fdars self-source). |
+| `source_manifest.json` | 126 E-IDs: 124 for the `refs.bib`+`refs_manual.bib` entries, `E015` for the dropped `dabo_gijbels_2010` stub, and `E100` (fdars self-source); 53 at the v0.13.0 pass. |
 | `_keymap.json` | cite-key → E-ID helper map. |
-| `consistency_manifest.json` | 55 repeated numeric facts + method↔result maps. |
-| `claims.csv` | 32-claim inventory, each bound to a live source (script output / dataset / cited E-ID). |
+| `consistency_manifest.json` | 66 repeated numeric facts + method↔result maps (rebuilt for v0.14.0). |
+| `claims.csv` | 51-claim inventory, each bound to a live source (script output / dataset / cited E-ID). |
 
 ## Regenerate
 
@@ -51,3 +51,27 @@ python3 $SW/lint_manuscript.py    paper/audit/manuscript.md
 Not acted on (no fabrication): missing DOIs on foundational/manual refs
 (`nadaraya_watson_1964`, the four JSS/JMLR/JASA manual entries) — a citation-completeness
 nicety tracked under the deferred `REF-FUT-01` curation pass, not a correctness issue.
+
+## Refresh for fdars 0.14.0 (fdars-core 0.48.1)
+
+The manuscript was brought from the 0.13.0 to the 0.14.0 package. Registry changes:
+
+- `source_manifest.json` / `_keymap.json`: one E-ID per `refs.bib` / `refs_manual.bib`
+  entry not yet registered (E053–E126; E100 stays the fdars self-source). Metadata is
+  copied from `_references_map.json` (or the manual bib entry); every new source is
+  `unverified` — the DOIs were resolved against Crossref (title/authors/year match), which
+  is a metadata check, not a human landing-page verification.
+- `consistency_manifest.json`: numeric facts rebuilt from the current coverage macros,
+  the generated `csN_numbers.tex` files and the hand-written counts (reference-map
+  statistics, fdars-core 0.48.1 test count, pytest collection count). The 0.13.0-era
+  facts for the retired wine case study were dropped; M004/R004 now describe the
+  Berkeley-growth nested-CV study.
+- `claims.csv`: C001–C032 are kept unchanged (their hashes are of the 0.13.0 text).
+  The statements added or changed by the 0.14.0 update are registered as C033–C051
+  (hash of the whole manuscript paragraph) and are `unverified` until an author signs
+  them off.
+
+CLI results for this refresh: `validate_manifest`, `check_references`,
+`check_consistency`, `lint_manuscript` exit 0 (warnings only: 7 manual references
+without DOI/URL, two pre-existing overstatement heuristics); `audit_claims` exits 1 for
+the reasons above plus the 19 new `unverified` claims.

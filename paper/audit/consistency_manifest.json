@@ -5,7 +5,7 @@
       "fact_id": "N001",
       "concept": "public_callables",
       "section": "abstract",
-      "value": 409,
+      "value": 556,
       "unit": "count",
       "analysis_set": "fdars_api",
       "evidence_ids": [
@@ -19,7 +19,7 @@
       "fact_id": "N002",
       "concept": "public_callables",
       "section": "intro",
-      "value": 409,
+      "value": 556,
       "unit": "count",
       "analysis_set": "fdars_api",
       "evidence_ids": [
@@ -32,8 +32,8 @@
     {
       "fact_id": "N003",
       "concept": "public_callables",
-      "section": "capabilities",
-      "value": 409,
+      "section": "design",
+      "value": 556,
       "unit": "count",
       "analysis_set": "fdars_api",
       "evidence_ids": [
@@ -46,8 +46,8 @@
     {
       "fact_id": "N004",
       "concept": "public_callables",
-      "section": "conclusion",
-      "value": 409,
+      "section": "capabilities",
+      "value": 556,
       "unit": "count",
       "analysis_set": "fdars_api",
       "evidence_ids": [
@@ -58,8 +58,64 @@
       "sample_size": null
     },
     {
-      "fact_id": "N010",
-      "concept": "submodules_or_families",
+      "fact_id": "N005",
+      "concept": "public_callables",
+      "section": "advisor",
+      "value": 556,
+      "unit": "count",
+      "analysis_set": "fdars_api",
+      "evidence_ids": [
+        "E100"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N006",
+      "concept": "public_callables",
+      "section": "conclusion",
+      "value": 556,
+      "unit": "count",
+      "analysis_set": "fdars_api",
+      "evidence_ids": [
+        "E100"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N007",
+      "concept": "all_callables",
+      "section": "advisor",
+      "value": 584,
+      "unit": "count",
+      "analysis_set": "fdars_api",
+      "evidence_ids": [
+        "E100"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N008",
+      "concept": "all_callables",
+      "section": "limitations",
+      "value": 584,
+      "unit": "count",
+      "analysis_set": "fdars_api",
+      "evidence_ids": [
+        "E100"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N009",
+      "concept": "analysis_submodules",
       "section": "abstract",
       "value": 30,
       "unit": "count",
@@ -72,8 +128,8 @@
       "sample_size": null
     },
     {
-      "fact_id": "N011",
-      "concept": "submodules_or_families",
+      "fact_id": "N010",
+      "concept": "analysis_submodules",
       "section": "intro",
       "value": 30,
       "unit": "count",
@@ -86,8 +142,22 @@
       "sample_size": null
     },
     {
+      "fact_id": "N011",
+      "concept": "analysis_submodules",
+      "section": "design",
+      "value": 30,
+      "unit": "count",
+      "analysis_set": "fdars_api",
+      "evidence_ids": [
+        "E100"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
       "fact_id": "N012",
-      "concept": "submodules_or_families",
+      "concept": "analysis_submodules",
       "section": "capabilities",
       "value": 30,
       "unit": "count",
@@ -101,8 +171,8 @@
     },
     {
       "fact_id": "N013",
-      "concept": "submodules_or_families",
-      "section": "design",
+      "concept": "analysis_submodules",
+      "section": "conclusion",
       "value": 30,
       "unit": "count",
       "analysis_set": "fdars_api",
@@ -115,9 +185,79 @@
     },
     {
       "fact_id": "N014",
-      "concept": "submodules_or_families",
+      "concept": "sklearn_estimators",
+      "section": "abstract",
+      "value": 28,
+      "unit": "count",
+      "analysis_set": "fdars_api",
+      "evidence_ids": [
+        "E100"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N015",
+      "concept": "sklearn_estimators",
+      "section": "design",
+      "value": 28,
+      "unit": "count",
+      "analysis_set": "fdars_api",
+      "evidence_ids": [
+        "E100"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N016",
+      "concept": "sklearn_estimators",
+      "section": "capabilities",
+      "value": 28,
+      "unit": "count",
+      "analysis_set": "fdars_api",
+      "evidence_ids": [
+        "E100"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N017",
+      "concept": "sklearn_estimators",
+      "section": "validation",
+      "value": 28,
+      "unit": "count",
+      "analysis_set": "fdars_api",
+      "evidence_ids": [
+        "E100"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N018",
+      "concept": "sklearn_estimators",
+      "section": "availability",
+      "value": 28,
+      "unit": "count",
+      "analysis_set": "fdars_api",
+      "evidence_ids": [
+        "E100"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N019",
+      "concept": "sklearn_estimators",
       "section": "conclusion",
-      "value": 30,
+      "value": 28,
       "unit": "count",
       "analysis_set": "fdars_api",
       "evidence_ids": [
@@ -129,11 +269,11 @@
     },
     {
       "fact_id": "N020",
-      "concept": "sklearn_estimators",
-      "section": "abstract",
-      "value": 28,
+      "concept": "fdata_public_methods",
+      "section": "design",
+      "value": 27,
       "unit": "count",
-      "analysis_set": "fdars_sklearn",
+      "analysis_set": "fdars_api",
       "evidence_ids": [
         "E100"
       ],
@@ -143,11 +283,11 @@
     },
     {
       "fact_id": "N021",
-      "concept": "sklearn_estimators",
-      "section": "capabilities",
-      "value": 28,
+      "concept": "fdata_public_methods",
+      "section": "advisor",
+      "value": 27,
       "unit": "count",
-      "analysis_set": "fdars_sklearn",
+      "analysis_set": "fdars_api",
       "evidence_ids": [
         "E100"
       ],
@@ -157,11 +297,11 @@
     },
     {
       "fact_id": "N022",
-      "concept": "sklearn_estimators",
-      "section": "casestudy4",
-      "value": 28,
+      "concept": "sklearn_excluded_methods",
+      "section": "design",
+      "value": 13,
       "unit": "count",
-      "analysis_set": "fdars_sklearn",
+      "analysis_set": "fdars_api",
       "evidence_ids": [
         "E100"
       ],
@@ -171,11 +311,11 @@
     },
     {
       "fact_id": "N023",
-      "concept": "sklearn_estimators",
-      "section": "validation",
-      "value": 28,
+      "concept": "doc_papers",
+      "section": "advisor",
+      "value": 92,
       "unit": "count",
-      "analysis_set": "fdars_sklearn",
+      "analysis_set": "references_map",
       "evidence_ids": [
         "E100"
       ],
@@ -185,11 +325,81 @@
     },
     {
       "fact_id": "N024",
-      "concept": "sklearn_estimators",
-      "section": "availability",
-      "value": 28,
+      "concept": "doc_papers",
+      "section": "conclusion",
+      "value": 92,
       "unit": "count",
-      "analysis_set": "fdars_sklearn",
+      "analysis_set": "references_map",
+      "evidence_ids": [
+        "E100"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N025",
+      "concept": "coverage_callables",
+      "section": "abstract",
+      "value": 33,
+      "unit": "count",
+      "analysis_set": "references_map",
+      "evidence_ids": [
+        "E100"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N026",
+      "concept": "coverage_callables",
+      "section": "capabilities",
+      "value": 33,
+      "unit": "count",
+      "analysis_set": "references_map",
+      "evidence_ids": [
+        "E100"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N027",
+      "concept": "coverage_callables",
+      "section": "advisor",
+      "value": 33,
+      "unit": "count",
+      "analysis_set": "references_map",
+      "evidence_ids": [
+        "E100"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N028",
+      "concept": "coverage_callables",
+      "section": "limitations",
+      "value": 33,
+      "unit": "count",
+      "analysis_set": "references_map",
+      "evidence_ids": [
+        "E100"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N029",
+      "concept": "coverage_callables",
+      "section": "conclusion",
+      "value": 33,
+      "unit": "count",
+      "analysis_set": "references_map",
       "evidence_ids": [
         "E100"
       ],
@@ -199,11 +409,11 @@
     },
     {
       "fact_id": "N030",
-      "concept": "doc_papers",
+      "concept": "refmap_indexed_callables",
       "section": "advisor",
-      "value": 47,
+      "value": 341,
       "unit": "count",
-      "analysis_set": "provenance_map",
+      "analysis_set": "references_map",
       "evidence_ids": [
         "E100"
       ],
@@ -213,11 +423,11 @@
     },
     {
       "fact_id": "N031",
-      "concept": "doc_papers",
-      "section": "validation",
-      "value": 47,
+      "concept": "refmap_linked_identified",
+      "section": "advisor",
+      "value": 260,
       "unit": "count",
-      "analysis_set": "provenance_map",
+      "analysis_set": "references_map",
       "evidence_ids": [
         "E100"
       ],
@@ -227,11 +437,109 @@
     },
     {
       "fact_id": "N032",
-      "concept": "doc_papers",
-      "section": "conclusion",
-      "value": 47,
+      "concept": "refmap_stub_only",
+      "section": "advisor",
+      "value": 4,
       "unit": "count",
-      "analysis_set": "provenance_map",
+      "analysis_set": "references_map",
+      "evidence_ids": [
+        "E100"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N033",
+      "concept": "refmap_placeholder_only",
+      "section": "advisor",
+      "value": 77,
+      "unit": "count",
+      "analysis_set": "references_map",
+      "evidence_ids": [
+        "E100"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N034",
+      "concept": "refmap_placeholder_only",
+      "section": "limitations",
+      "value": 77,
+      "unit": "count",
+      "analysis_set": "references_map",
+      "evidence_ids": [
+        "E100"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N035",
+      "concept": "refmap_placeholder_records",
+      "section": "advisor",
+      "value": 9,
+      "unit": "count",
+      "analysis_set": "references_map",
+      "evidence_ids": [
+        "E100"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N036",
+      "concept": "refmap_doi_or_arxiv",
+      "section": "advisor",
+      "value": 87,
+      "unit": "count",
+      "analysis_set": "references_map",
+      "evidence_ids": [
+        "E100"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N037",
+      "concept": "refmap_curated_papers",
+      "section": "advisor",
+      "value": 6,
+      "unit": "count",
+      "analysis_set": "references_map",
+      "evidence_ids": [
+        "E100"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N038",
+      "concept": "refmap_curated_papers",
+      "section": "conclusion",
+      "value": 6,
+      "unit": "count",
+      "analysis_set": "references_map",
+      "evidence_ids": [
+        "E100"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N039",
+      "concept": "refmap_cross_language",
+      "section": "advisor",
+      "value": 53,
+      "unit": "count",
+      "analysis_set": "references_map",
       "evidence_ids": [
         "E100"
       ],
@@ -241,11 +549,11 @@
     },
     {
       "fact_id": "N040",
-      "concept": "coverage_callables",
-      "section": "capabilities",
-      "value": 28,
+      "concept": "refmap_candidate_only",
+      "section": "limitations",
+      "value": 308,
       "unit": "count",
-      "analysis_set": "provenance_map",
+      "analysis_set": "references_map",
       "evidence_ids": [
         "E100"
       ],
@@ -255,11 +563,123 @@
     },
     {
       "fact_id": "N041",
-      "concept": "coverage_callables",
-      "section": "advisor",
-      "value": 28,
+      "concept": "refmap_unindexed",
+      "section": "limitations",
+      "value": 243,
       "unit": "count",
-      "analysis_set": "provenance_map",
+      "analysis_set": "references_map",
+      "evidence_ids": [
+        "E100"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N042",
+      "concept": "binding_modules",
+      "section": "design",
+      "value": 27,
+      "unit": "count",
+      "analysis_set": "fdars_source",
+      "evidence_ids": [
+        "E100"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N043",
+      "concept": "binding_source_files",
+      "section": "design",
+      "value": 34,
+      "unit": "count",
+      "analysis_set": "fdars_source",
+      "evidence_ids": [
+        "E100"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N044",
+      "concept": "core_rust_tests",
+      "section": "validation",
+      "value": 4115,
+      "unit": "count",
+      "analysis_set": "fdars_core_0_48_1",
+      "evidence_ids": [
+        "E100"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N045",
+      "concept": "python_tests_approx",
+      "section": "validation",
+      "value": 6300,
+      "unit": "count",
+      "analysis_set": "fdars_tests",
+      "evidence_ids": [
+        "E100"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N046",
+      "concept": "crossimpl_methods",
+      "section": "validation",
+      "value": 6,
+      "unit": "count",
+      "analysis_set": "crossimpl",
+      "evidence_ids": [
+        "E100"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N047",
+      "concept": "crossimpl_methods",
+      "section": "limitations",
+      "value": 6,
+      "unit": "count",
+      "analysis_set": "crossimpl",
+      "evidence_ids": [
+        "E100"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N048",
+      "concept": "capability_rows",
+      "section": "intro",
+      "value": 14,
+      "unit": "count",
+      "analysis_set": "comparison_table",
+      "evidence_ids": [
+        "E100"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N049",
+      "concept": "capability_rows",
+      "section": "capabilities",
+      "value": 14,
+      "unit": "count",
+      "analysis_set": "comparison_table",
       "evidence_ids": [
         "E100"
       ],
@@ -269,10 +689,10 @@
     },
     {
       "fact_id": "N050",
-      "concept": "phoneme_pc1_var",
-      "section": "casestudy1_prose",
-      "value": 69.3,
-      "unit": "percent",
+      "concept": "phoneme_n_curves",
+      "section": "casestudy1",
+      "value": 400,
+      "unit": "count",
       "analysis_set": "phoneme",
       "evidence_ids": [
         "E037"
@@ -283,9 +703,9 @@
     },
     {
       "fact_id": "N051",
-      "concept": "phoneme_pc1_var",
-      "section": "casestudy1_caption",
-      "value": 69.3,
+      "concept": "phoneme_cv_accuracy",
+      "section": "casestudy1_prose",
+      "value": 88.3,
       "unit": "percent",
       "analysis_set": "phoneme",
       "evidence_ids": [
@@ -293,13 +713,13 @@
       ],
       "numerator": null,
       "denominator": null,
-      "sample_size": null
+      "sample_size": 400
     },
     {
       "fact_id": "N052",
-      "concept": "phoneme_pc2_var",
-      "section": "casestudy1_prose",
-      "value": 23.0,
+      "concept": "phoneme_cv_accuracy",
+      "section": "casestudy1_caption",
+      "value": 88.3,
       "unit": "percent",
       "analysis_set": "phoneme",
       "evidence_ids": [
@@ -307,73 +727,73 @@
       ],
       "numerator": null,
       "denominator": null,
-      "sample_size": null
+      "sample_size": 400
     },
     {
       "fact_id": "N053",
-      "concept": "phoneme_pc2_var",
-      "section": "casestudy1_caption",
-      "value": 23.0,
-      "unit": "percent",
-      "analysis_set": "phoneme",
+      "concept": "tecator_train_r2",
+      "section": "casestudy2_prose",
+      "value": 0.974,
+      "unit": "ratio",
+      "analysis_set": "tecator",
       "evidence_ids": [
-        "E037"
+        "E031"
       ],
       "numerator": null,
       "denominator": null,
-      "sample_size": null
+      "sample_size": 240
     },
     {
       "fact_id": "N054",
-      "concept": "phoneme_cv_accuracy",
-      "section": "casestudy1_prose",
-      "value": 86.3,
-      "unit": "percent",
-      "analysis_set": "phoneme",
+      "concept": "tecator_train_r2",
+      "section": "casestudy2_caption",
+      "value": 0.974,
+      "unit": "ratio",
+      "analysis_set": "tecator",
       "evidence_ids": [
-        "E037"
+        "E031"
       ],
       "numerator": null,
       "denominator": null,
-      "sample_size": null
+      "sample_size": 240
     },
     {
       "fact_id": "N055",
-      "concept": "phoneme_cv_accuracy",
-      "section": "casestudy1_caption",
-      "value": 86.3,
-      "unit": "percent",
-      "analysis_set": "phoneme",
+      "concept": "tecator_cv_r2",
+      "section": "casestudy2_prose",
+      "value": 0.928,
+      "unit": "ratio",
+      "analysis_set": "tecator",
       "evidence_ids": [
-        "E037"
+        "E031"
       ],
       "numerator": null,
       "denominator": null,
-      "sample_size": null
+      "sample_size": 240
     },
     {
       "fact_id": "N056",
-      "concept": "phoneme_pc123_var",
-      "section": "casestudy1_prose",
-      "value": 97.7,
-      "unit": "percent",
-      "analysis_set": "phoneme",
+      "concept": "tecator_cv_r2",
+      "section": "casestudy2_caption",
+      "value": 0.928,
+      "unit": "ratio",
+      "analysis_set": "tecator",
       "evidence_ids": [
-        "E037"
+        "E031"
       ],
       "numerator": null,
       "denominator": null,
-      "sample_size": null
+      "sample_size": 240
     },
     {
       "fact_id": "N057",
-      "concept": "phoneme_n_curves",
-      "section": "casestudy1_prose",
-      "value": 400,
+      "concept": "pm10_n_days",
+      "section": "casestudy3",
+      "value": 182,
       "unit": "count",
-      "analysis_set": "phoneme",
+      "analysis_set": "pm10",
       "evidence_ids": [
-        "E019"
+        "E051"
       ],
       "numerator": null,
       "denominator": null,
@@ -381,13 +801,13 @@
     },
     {
       "fact_id": "N058",
-      "concept": "phoneme_n_curves",
-      "section": "casestudy1_caption",
-      "value": 400,
+      "concept": "pm10_n_days",
+      "section": "capabilities_tour",
+      "value": 182,
       "unit": "count",
-      "analysis_set": "phoneme",
+      "analysis_set": "pm10",
       "evidence_ids": [
-        "E019"
+        "E051"
       ],
       "numerator": null,
       "denominator": null,
@@ -395,13 +815,13 @@
     },
     {
       "fact_id": "N059",
-      "concept": "phoneme_n_points",
-      "section": "casestudy1_prose",
-      "value": 256,
+      "concept": "pm10_points_per_day",
+      "section": "casestudy3",
+      "value": 48,
       "unit": "count",
-      "analysis_set": "phoneme",
+      "analysis_set": "pm10",
       "evidence_ids": [
-        "E019"
+        "E051"
       ],
       "numerator": null,
       "denominator": null,
@@ -409,244 +829,6 @@
     },
     {
       "fact_id": "N060",
-      "concept": "phoneme_n_classes",
-      "section": "casestudy1_prose",
-      "value": 5,
-      "unit": "count",
-      "analysis_set": "phoneme",
-      "evidence_ids": [
-        "E019"
-      ],
-      "numerator": null,
-      "denominator": null,
-      "sample_size": null
-    },
-    {
-      "fact_id": "N070",
-      "concept": "tecator_train_r2",
-      "section": "casestudy2_prose",
-      "value": 0.974,
-      "unit": "ratio",
-      "analysis_set": "tecator",
-      "evidence_ids": [
-        "E037"
-      ],
-      "numerator": null,
-      "denominator": null,
-      "sample_size": null
-    },
-    {
-      "fact_id": "N071",
-      "concept": "tecator_train_r2",
-      "section": "casestudy2_caption",
-      "value": 0.974,
-      "unit": "ratio",
-      "analysis_set": "tecator",
-      "evidence_ids": [
-        "E037"
-      ],
-      "numerator": null,
-      "denominator": null,
-      "sample_size": null
-    },
-    {
-      "fact_id": "N072",
-      "concept": "tecator_train_r2",
-      "section": "capabilities_tour",
-      "value": 0.974,
-      "unit": "ratio",
-      "analysis_set": "tecator",
-      "evidence_ids": [
-        "E037"
-      ],
-      "numerator": null,
-      "denominator": null,
-      "sample_size": null
-    },
-    {
-      "fact_id": "N073",
-      "concept": "tecator_cv_r2",
-      "section": "casestudy2_prose",
-      "value": 0.928,
-      "unit": "ratio",
-      "analysis_set": "tecator",
-      "evidence_ids": [
-        "E037"
-      ],
-      "numerator": null,
-      "denominator": null,
-      "sample_size": null
-    },
-    {
-      "fact_id": "N074",
-      "concept": "tecator_cv_r2",
-      "section": "casestudy2_caption",
-      "value": 0.928,
-      "unit": "ratio",
-      "analysis_set": "tecator",
-      "evidence_ids": [
-        "E037"
-      ],
-      "numerator": null,
-      "denominator": null,
-      "sample_size": null
-    },
-    {
-      "fact_id": "N075",
-      "concept": "tecator_n_samples",
-      "section": "casestudy2_prose",
-      "value": 240,
-      "unit": "count",
-      "analysis_set": "tecator",
-      "evidence_ids": [
-        "E037"
-      ],
-      "numerator": null,
-      "denominator": null,
-      "sample_size": null
-    },
-    {
-      "fact_id": "N076",
-      "concept": "tecator_n_channels",
-      "section": "casestudy2_prose",
-      "value": 100,
-      "unit": "count",
-      "analysis_set": "tecator",
-      "evidence_ids": [
-        "E037"
-      ],
-      "numerator": null,
-      "denominator": null,
-      "sample_size": null
-    },
-    {
-      "fact_id": "N077",
-      "concept": "tecator_n_components",
-      "section": "casestudy2_prose",
-      "value": 15,
-      "unit": "count",
-      "analysis_set": "tecator",
-      "evidence_ids": [
-        "E037"
-      ],
-      "numerator": null,
-      "denominator": null,
-      "sample_size": null
-    },
-    {
-      "fact_id": "N078",
-      "concept": "tecator_n_components",
-      "section": "casestudy2_caption",
-      "value": 15,
-      "unit": "count",
-      "analysis_set": "tecator",
-      "evidence_ids": [
-        "E037"
-      ],
-      "numerator": null,
-      "denominator": null,
-      "sample_size": null
-    },
-    {
-      "fact_id": "N080",
-      "concept": "pm10_fts_rmse",
-      "section": "casestudy3_prose",
-      "value": 13.68,
-      "unit": "ug_m3",
-      "analysis_set": "pm10",
-      "evidence_ids": [
-        "E051"
-      ],
-      "numerator": null,
-      "denominator": null,
-      "sample_size": null
-    },
-    {
-      "fact_id": "N081",
-      "concept": "pm10_clim_rmse",
-      "section": "casestudy3_prose",
-      "value": 15.52,
-      "unit": "ug_m3",
-      "analysis_set": "pm10",
-      "evidence_ids": [
-        "E051"
-      ],
-      "numerator": null,
-      "denominator": null,
-      "sample_size": null
-    },
-    {
-      "fact_id": "N082",
-      "concept": "pm10_persist_rmse",
-      "section": "casestudy3_prose",
-      "value": 17.17,
-      "unit": "ug_m3",
-      "analysis_set": "pm10",
-      "evidence_ids": [
-        "E051"
-      ],
-      "numerator": null,
-      "denominator": null,
-      "sample_size": null
-    },
-    {
-      "fact_id": "N083",
-      "concept": "pm10_fts_day1_rmse",
-      "section": "casestudy3_prose",
-      "value": 6.08,
-      "unit": "ug_m3",
-      "analysis_set": "pm10",
-      "evidence_ids": [
-        "E051"
-      ],
-      "numerator": null,
-      "denominator": null,
-      "sample_size": null
-    },
-    {
-      "fact_id": "N084",
-      "concept": "pm10_n_days",
-      "section": "casestudy3_prose",
-      "value": 182,
-      "unit": "count",
-      "analysis_set": "pm10",
-      "evidence_ids": [
-        "E051"
-      ],
-      "numerator": null,
-      "denominator": null,
-      "sample_size": null
-    },
-    {
-      "fact_id": "N085",
-      "concept": "pm10_n_days",
-      "section": "capabilities_tour",
-      "value": 182,
-      "unit": "count",
-      "analysis_set": "pm10",
-      "evidence_ids": [
-        "E051"
-      ],
-      "numerator": null,
-      "denominator": null,
-      "sample_size": null
-    },
-    {
-      "fact_id": "N086",
-      "concept": "pm10_points_per_day",
-      "section": "casestudy3_prose",
-      "value": 48,
-      "unit": "count",
-      "analysis_set": "pm10",
-      "evidence_ids": [
-        "E051"
-      ],
-      "numerator": null,
-      "denominator": null,
-      "sample_size": null
-    },
-    {
-      "fact_id": "N087",
       "concept": "pm10_points_per_day",
       "section": "capabilities_tour",
       "value": 48,
@@ -660,116 +842,88 @@
       "sample_size": null
     },
     {
-      "fact_id": "N088",
-      "concept": "pm10_train_days",
-      "section": "casestudy3_prose",
-      "value": 175,
-      "unit": "count",
-      "analysis_set": "pm10",
-      "evidence_ids": [
-        "E051"
-      ],
-      "numerator": null,
-      "denominator": null,
-      "sample_size": null
-    },
-    {
-      "fact_id": "N089",
-      "concept": "pm10_train_days",
-      "section": "casestudy3_caption",
-      "value": 175,
-      "unit": "count",
-      "analysis_set": "pm10",
-      "evidence_ids": [
-        "E051"
-      ],
-      "numerator": null,
-      "denominator": null,
-      "sample_size": null
-    },
-    {
-      "fact_id": "N090",
-      "concept": "pm10_holdout_days",
-      "section": "casestudy3_prose",
-      "value": 7,
-      "unit": "count",
-      "analysis_set": "pm10",
-      "evidence_ids": [
-        "E051"
-      ],
-      "numerator": null,
-      "denominator": null,
-      "sample_size": null
-    },
-    {
-      "fact_id": "N100",
-      "concept": "wine_best_cv_accuracy",
-      "section": "casestudy4_prose_tuning",
-      "value": 0.961,
-      "unit": "ratio",
-      "analysis_set": "wine",
-      "evidence_ids": [
-        "E050"
-      ],
-      "numerator": null,
-      "denominator": null,
-      "sample_size": null
-    },
-    {
-      "fact_id": "N101",
-      "concept": "wine_best_cv_accuracy",
-      "section": "casestudy4_prose_best",
-      "value": 0.961,
-      "unit": "ratio",
-      "analysis_set": "wine",
-      "evidence_ids": [
-        "E050"
-      ],
-      "numerator": null,
-      "denominator": null,
-      "sample_size": null
-    },
-    {
-      "fact_id": "N102",
-      "concept": "wine_n_samples",
-      "section": "casestudy4_prose",
-      "value": 178,
-      "unit": "count",
-      "analysis_set": "wine",
-      "evidence_ids": [
-        "E050"
-      ],
-      "numerator": null,
-      "denominator": null,
-      "sample_size": null
-    },
-    {
-      "fact_id": "N103",
-      "concept": "wine_n_features",
-      "section": "casestudy4_prose",
-      "value": 13,
-      "unit": "count",
-      "analysis_set": "wine",
-      "evidence_ids": [
-        "E050"
-      ],
-      "numerator": null,
-      "denominator": null,
-      "sample_size": null
-    },
-    {
-      "fact_id": "N110",
-      "concept": "binding_modules",
-      "section": "design",
+      "fact_id": "N061",
+      "concept": "pm10_origins",
+      "section": "casestudy3",
       "value": 30,
       "unit": "count",
-      "analysis_set": "pyo3_layer",
+      "analysis_set": "pm10",
       "evidence_ids": [
-        "E100"
+        "E051"
       ],
       "numerator": null,
       "denominator": null,
       "sample_size": null
+    },
+    {
+      "fact_id": "N062",
+      "concept": "pm10_origins",
+      "section": "capabilities_tour",
+      "value": 30,
+      "unit": "count",
+      "analysis_set": "pm10",
+      "evidence_ids": [
+        "E051"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N063",
+      "concept": "pm10_fts_day1_rmse",
+      "section": "casestudy3",
+      "value": 17.69,
+      "unit": "ug_m3",
+      "analysis_set": "pm10",
+      "evidence_ids": [
+        "E051"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N064",
+      "concept": "growth_n_children",
+      "section": "casestudy4",
+      "value": 93,
+      "unit": "count",
+      "analysis_set": "growth",
+      "evidence_ids": [
+        "E050"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N065",
+      "concept": "growth_n_children",
+      "section": "capabilities_tour",
+      "value": 93,
+      "unit": "count",
+      "analysis_set": "growth",
+      "evidence_ids": [
+        "E050"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": null
+    },
+    {
+      "fact_id": "N066",
+      "concept": "growth_nested_cv_accuracy",
+      "section": "casestudy4",
+      "value": 0.97,
+      "unit": "ratio",
+      "analysis_set": "growth",
+      "evidence_ids": [
+        "E050"
+      ],
+      "numerator": null,
+      "denominator": null,
+      "sample_size": 93
     }
   ],
   "methods": [
@@ -802,7 +956,7 @@
     },
     {
       "method_id": "M004",
-      "name": "FPCATransformer + LDA GridSearchCV (wine)",
+      "name": "Functional pipeline GridSearchCV, nested CV (Berkeley growth sex)",
       "analysis_intent": "confirmatory",
       "protocol_status": "prespecified",
       "outcome_ids": [
@@ -858,7 +1012,7 @@
       "method_id": "M004",
       "outcome_id": "O004",
       "analysis_intent": "confirmatory",
-      "sample_size": 178,
+      "sample_size": 93,
       "evidence_ids": [
         "E050"
       ],

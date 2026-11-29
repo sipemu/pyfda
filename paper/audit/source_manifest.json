@@ -1049,6 +1049,958 @@
       "year": 2024
     },
     {
+      "evidence_id": "E053",
+      "source_type": "preprint",
+      "title": "Conformal Anomaly Detection for Functional Data with Elastic Distance Metrics",
+      "authors": [
+        "Adams, J.",
+        "Berman, B.",
+        "Michalenko, J.",
+        "Tucker, J.D."
+      ],
+      "identifiers": {
+        "url": "https://arxiv.org/abs/2504.01172"
+      },
+      "locator": "paper/refs.bib:@adams_et_al_2025",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2025
+    },
+    {
+      "evidence_id": "E054",
+      "source_type": "journal_article",
+      "title": "A new method for non-parametric multivariate analysis of variance",
+      "authors": [
+        "Anderson, M.J."
+      ],
+      "identifiers": {
+        "doi": "10.1111/j.1442-9993.2001.01070.pp.x",
+        "url": "https://doi.org/10.1111/j.1442-9993.2001.01070.pp.x"
+      },
+      "locator": "paper/refs.bib:@anderson_2001",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2001
+    },
+    {
+      "evidence_id": "E055",
+      "source_type": "journal_article",
+      "title": "Unsupervised scalable statistical method for identifying influential users in online social networks",
+      "authors": [
+        "Azcorra, A.",
+        "Chiroque, L. F.",
+        "Cuevas, R.",
+        "Fern\\'andez Anta, A.",
+        "Laniado, H.",
+        "Lillo, R. E.",
+        "Romo, J.",
+        "Sguera, C."
+      ],
+      "identifiers": {
+        "doi": "10.1038/s41598-018-24874-2"
+      },
+      "locator": "paper/refs_manual.bib:@azcorra_muod_2018",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2018
+    },
+    {
+      "evidence_id": "E056",
+      "source_type": "journal_article",
+      "title": "Elastic Metrics on Spaces of Euclidean Curves: Theory and Algorithms",
+      "authors": [
+        "Bauer, M.",
+        "Charon, N.",
+        "Klassen, E.",
+        "Kurtek, S.",
+        "Needham, T.",
+        "Pierron, T."
+      ],
+      "identifiers": {
+        "doi": "10.1007/s00332-024-10035-5",
+        "url": "https://doi.org/10.1007/s00332-024-10035-5"
+      },
+      "locator": "paper/refs.bib:@bauer_et_al_2024",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2024
+    },
+    {
+      "evidence_id": "E057",
+      "source_type": "journal_article",
+      "title": "Hybrid Monte Carlo on Hilbert spaces",
+      "authors": [
+        "Beskos, A.",
+        "Pinski, F.J.",
+        "Sanz-Serna, J.M.",
+        "Stuart, A.M."
+      ],
+      "identifiers": {
+        "doi": "10.1016/j.spa.2011.06.003",
+        "url": "https://doi.org/10.1016/j.spa.2011.06.003"
+      },
+      "locator": "paper/refs.bib:@beskos_et_al_2011",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2011
+    },
+    {
+      "evidence_id": "E058",
+      "source_type": "journal_article",
+      "title": "Optimal minimal neural interpretation of spectra",
+      "authors": [
+        "Borggaard, Claus",
+        "Thodberg, Hans Henrik"
+      ],
+      "identifiers": {
+        "doi": "10.1021/ac00029a018"
+      },
+      "locator": "paper/refs_manual.bib:@borggaard_thodberg_1992",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 1992
+    },
+    {
+      "evidence_id": "E059",
+      "source_type": "journal_article",
+      "title": "funcharts: control charts for multivariate functional data in R",
+      "authors": [
+        "Capezza, Christian",
+        "Centofanti, Fabio",
+        "Lepore, Antonio",
+        "Menafoglio, Alessandra",
+        "Palumbo, Biagio",
+        "Vantini, Simone"
+      ],
+      "identifiers": {
+        "doi": "10.1080/00224065.2023.2219012"
+      },
+      "locator": "paper/refs_manual.bib:@capezza_funcharts_2023",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2023
+    },
+    {
+      "evidence_id": "E060",
+      "source_type": "chapter",
+      "title": "On The Marriage of Lp-norms and Edit Distance",
+      "authors": [
+        "Chen, L.",
+        "Ng, R."
+      ],
+      "identifiers": {
+        "doi": "10.1016/B978-012088469-8.50070-X",
+        "url": "https://doi.org/10.1016/B978-012088469-8.50070-X"
+      },
+      "locator": "paper/refs.bib:@chen_ng_2004",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2004
+    },
+    {
+      "evidence_id": "E061",
+      "source_type": "conference_paper",
+      "title": "Robust and fast similarity search for moving object trajectories",
+      "authors": [
+        "Chen, L.",
+        "Özsu, M.T.",
+        "Oria, V."
+      ],
+      "identifiers": {
+        "doi": "10.1145/1066157.1066213",
+        "url": "https://doi.org/10.1145/1066157.1066213"
+      },
+      "locator": "paper/refs.bib:@chen_ozsu_oria_2005",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2005
+    },
+    {
+      "evidence_id": "E062",
+      "source_type": "journal_article",
+      "title": "Bayesian Registration of Functions and Curves",
+      "authors": [
+        "Cheng, W.",
+        "Dryden, I.L.",
+        "Huang, X."
+      ],
+      "identifiers": {
+        "doi": "10.1214/15-BA957",
+        "url": "https://doi.org/10.1214/15-BA957"
+      },
+      "locator": "paper/refs.bib:@cheng_dryden_huang_2016",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2016
+    },
+    {
+      "evidence_id": "E063",
+      "source_type": "journal_article",
+      "title": "A comparison study of control charts for statistical monitoring of functional data",
+      "authors": [
+        "Colosimo, Bianca M.",
+        "Pacella, Massimo"
+      ],
+      "identifiers": {
+        "doi": "10.1080/00207540802662888"
+      },
+      "locator": "paper/refs_manual.bib:@colosimo_pacella_2010",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2010
+    },
+    {
+      "evidence_id": "E064",
+      "source_type": "journal_article",
+      "title": "The random Tukey depth",
+      "authors": [
+        "Cuesta-Albertos, J. A.",
+        "Nieto-Reyes, A."
+      ],
+      "identifiers": {
+        "doi": "10.1016/j.csda.2008.04.021"
+      },
+      "locator": "paper/refs_manual.bib:@cuesta_albertos_nieto_reyes_2008",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2008
+    },
+    {
+      "evidence_id": "E065",
+      "source_type": "journal_article",
+      "title": "Multivariate Functional Data Visualization and Outlier Detection",
+      "authors": [
+        "Dai, Wenlin",
+        "Genton, Marc G."
+      ],
+      "identifiers": {
+        "doi": "10.1080/10618600.2018.1473781"
+      },
+      "locator": "paper/refs_manual.bib:@dai_genton_2018",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2018
+    },
+    {
+      "evidence_id": "E066",
+      "source_type": "book",
+      "title": "Ten Lectures on Wavelets",
+      "authors": [
+        "Daubechies, I."
+      ],
+      "identifiers": {
+        "doi": "10.1137/1.9781611970104",
+        "url": "https://doi.org/10.1137/1.9781611970104"
+      },
+      "locator": "paper/refs.bib:@daubechies_1992",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 1992
+    },
+    {
+      "evidence_id": "E067",
+      "source_type": "journal_article",
+      "title": "Fr\\'echet analysis of variance for random objects",
+      "authors": [
+        "Dubey, Paromita",
+        "M\\\"uller, Hans-Georg"
+      ],
+      "identifiers": {
+        "doi": "10.1093/biomet/asz052"
+      },
+      "locator": "paper/refs_manual.bib:@dubey_muller_2019",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2019
+    },
+    {
+      "evidence_id": "E068",
+      "source_type": "journal_article",
+      "title": "A note on modeling sparse exponential-family functional response curves",
+      "authors": [
+        "Gertheiss, J.",
+        "Goldsmith, J.",
+        "Staicu, A.M."
+      ],
+      "identifiers": {
+        "doi": "10.1016/j.csda.2016.07.010",
+        "url": "https://doi.org/10.1016/j.csda.2016.07.010"
+      },
+      "locator": "paper/refs.bib:@gertheiss_goldsmith_staicu_2017",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2017
+    },
+    {
+      "evidence_id": "E069",
+      "source_type": "journal_article",
+      "title": "FDApy: a Python package for functional data",
+      "authors": [
+        "Golovkine, Steven"
+      ],
+      "identifiers": {
+        "doi": "10.21105/joss.07526"
+      },
+      "locator": "paper/refs_manual.bib:@golovkine_fdapy_2025",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2025
+    },
+    {
+      "evidence_id": "E070",
+      "source_type": "journal_article",
+      "title": "Explainable Machine Learning for Functional Data",
+      "authors": [
+        "Goode, K.",
+        "Tucker, J.D.",
+        "Ries, D.",
+        "Hofmann, H."
+      ],
+      "identifiers": {
+        "doi": "10.6339/25-JDS1212",
+        "url": "https://doi.org/10.6339/25-JDS1212"
+      },
+      "locator": "paper/refs.bib:@goode_et_al_2026",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2026
+    },
+    {
+      "evidence_id": "E071",
+      "source_type": "journal_article",
+      "title": "Modelling Sparse Generalized Longitudinal Observations with Latent Gaussian Processes",
+      "authors": [
+        "Hall, P.",
+        "Müller, H.G.",
+        "Yao, F."
+      ],
+      "identifiers": {
+        "doi": "10.1111/j.1467-9868.2008.00656.x",
+        "url": "https://doi.org/10.1111/j.1467-9868.2008.00656.x"
+      },
+      "locator": "paper/refs.bib:@hall_muller_yao_2008",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2008
+    },
+    {
+      "evidence_id": "E072",
+      "source_type": "journal_article",
+      "title": "Object-Oriented Software for Functional Data",
+      "authors": [
+        "Happ-Kurz, Clara"
+      ],
+      "identifiers": {
+        "doi": "10.18637/jss.v093.i05"
+      },
+      "locator": "paper/refs_manual.bib:@happkurz_fundata_2020",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2020
+    },
+    {
+      "evidence_id": "E073",
+      "source_type": "journal_article",
+      "title": "Penalized discriminant analysis",
+      "authors": [
+        "Hastie, Trevor",
+        "Buja, Andreas",
+        "Tibshirani, Robert"
+      ],
+      "identifiers": {
+        "doi": "10.1214/aos/1176324456"
+      },
+      "locator": "paper/refs_manual.bib:@hastie_buja_tibshirani_1995",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 1995
+    },
+    {
+      "evidence_id": "E074",
+      "source_type": "journal_article",
+      "title": "Early abandoning and pruning for elastic distances including dynamic time warping",
+      "authors": [
+        "Herrmann, M.",
+        "Webb, G.I."
+      ],
+      "identifiers": {
+        "doi": "10.1007/s10618-021-00782-4",
+        "url": "https://doi.org/10.1007/s10618-021-00782-4"
+      },
+      "locator": "paper/refs.bib:@herrmann_webb_2021",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2021
+    },
+    {
+      "evidence_id": "E075",
+      "source_type": "journal_article",
+      "title": "Amercing: An intuitive and effective constraint for dynamic time warping",
+      "authors": [
+        "Herrmann, M.",
+        "Webb, G.I."
+      ],
+      "identifiers": {
+        "doi": "10.1016/j.patcog.2023.109333",
+        "url": "https://doi.org/10.1016/j.patcog.2023.109333"
+      },
+      "locator": "paper/refs.bib:@herrmann_webb_2023",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2023
+    },
+    {
+      "evidence_id": "E076",
+      "source_type": "journal_article",
+      "title": "Minimum prediction residual principle applied to speech recognition",
+      "authors": [
+        "Itakura, F."
+      ],
+      "identifiers": {
+        "doi": "10.1109/TASSP.1975.1162641",
+        "url": "https://doi.org/10.1109/TASSP.1975.1162641"
+      },
+      "locator": "paper/refs.bib:@itakura_1975",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 1975
+    },
+    {
+      "evidence_id": "E077",
+      "source_type": "other",
+      "title": "A Variational Approach to Bayesian Logistic Regression Models and their Extensions",
+      "authors": [
+        "Jaakkola, T.S.",
+        "Jordan, M.I."
+      ],
+      "identifiers": {
+        "url": "https://proceedings.mlr.press/r1/jaakkola97a.html"
+      },
+      "locator": "paper/refs.bib:@jaakkola_jordan_1997",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 1997
+    },
+    {
+      "evidence_id": "E078",
+      "source_type": "journal_article",
+      "title": "Weighted dynamic time warping for time series classification",
+      "authors": [
+        "Jeong, Y.S.",
+        "Jeong, M.K.",
+        "Omitaomu, O.A."
+      ],
+      "identifiers": {
+        "doi": "10.1016/j.patcog.2010.09.022",
+        "url": "https://doi.org/10.1016/j.patcog.2010.09.022"
+      },
+      "locator": "paper/refs.bib:@jeong_jeong_omitaomu_2011",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2011
+    },
+    {
+      "evidence_id": "E079",
+      "source_type": "journal_article",
+      "title": "Optimal Designs for Longitudinal and Functional Data",
+      "authors": [
+        "Ji, H.",
+        "Müller, H.G."
+      ],
+      "identifiers": {
+        "doi": "10.1111/rssb.12192",
+        "url": "https://doi.org/10.1111/rssb.12192"
+      },
+      "locator": "paper/refs.bib:@ji_muller_2017",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2017
+    },
+    {
+      "evidence_id": "E080",
+      "source_type": "chapter",
+      "title": "Exact indexing of dynamic time warping",
+      "authors": [
+        "Keogh, E."
+      ],
+      "identifiers": {
+        "doi": "10.1016/B978-155860869-6/50043-3",
+        "url": "https://doi.org/10.1016/B978-155860869-6/50043-3"
+      },
+      "locator": "paper/refs.bib:@keogh_2002",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2002
+    },
+    {
+      "evidence_id": "E081",
+      "source_type": "conference_paper",
+      "title": "Derivative Dynamic Time Warping",
+      "authors": [
+        "Keogh, E.J.",
+        "Pazzani, M.J."
+      ],
+      "identifiers": {
+        "doi": "10.1137/1.9781611972719.1",
+        "url": "https://doi.org/10.1137/1.9781611972719.1"
+      },
+      "locator": "paper/refs.bib:@keogh_pazzani_2001",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2001
+    },
+    {
+      "evidence_id": "E082",
+      "source_type": "conference_paper",
+      "title": "An index-based approach for similarity search supporting time warping in large sequence databases",
+      "authors": [
+        "Kim, S.W.",
+        "Park, S.",
+        "Chu, W.W."
+      ],
+      "identifiers": {
+        "doi": "10.1109/ICDE.2001.914875",
+        "url": "https://doi.org/10.1109/ICDE.2001.914875"
+      },
+      "locator": "paper/refs.bib:@kim_park_chu_2001",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2001
+    },
+    {
+      "evidence_id": "E083",
+      "source_type": "other",
+      "title": "Revisiting k-means: New Algorithms via Bayesian Nonparametrics",
+      "authors": [
+        "Kulis, B.",
+        "Jordan, M.I."
+      ],
+      "identifiers": {
+        "url": "https://icml.cc/2012/papers/291.pdf"
+      },
+      "locator": "paper/refs.bib:@kulis_jordan_2012",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2012
+    },
+    {
+      "evidence_id": "E084",
+      "source_type": "journal_article",
+      "title": "Longitudinal functional models with structured penalties",
+      "authors": [
+        "Kundu, M.G.",
+        "Harezlak, J.",
+        "Randolph, T.W."
+      ],
+      "identifiers": {
+        "doi": "10.1177/1471082X15626291",
+        "url": "https://doi.org/10.1177/1471082X15626291"
+      },
+      "locator": "paper/refs.bib:@kundu_harezlak_randolph_2016",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2016
+    },
+    {
+      "evidence_id": "E085",
+      "source_type": "journal_article",
+      "title": "Precise matching of PL curves in R^N in the square root velocity framework",
+      "authors": [
+        "Lahiri, S.",
+        "Robinson, D.",
+        "Klassen, E."
+      ],
+      "identifiers": {
+        "doi": "10.4310/GIC.2015.v2.n3.a1",
+        "url": "https://doi.org/10.4310/GIC.2015.v2.n3.a1"
+      },
+      "locator": "paper/refs.bib:@lahiri_robinson_klassen_2015",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2015
+    },
+    {
+      "evidence_id": "E086",
+      "source_type": "journal_article",
+      "title": "Faster retrieval with a two-pass dynamic-time-warping lower bound",
+      "authors": [
+        "Lemire, D."
+      ],
+      "identifiers": {
+        "doi": "10.1016/j.patcog.2008.11.030",
+        "url": "https://doi.org/10.1016/j.patcog.2008.11.030"
+      },
+      "locator": "paper/refs.bib:@lemire_2009",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2009
+    },
+    {
+      "evidence_id": "E087",
+      "source_type": "journal_article",
+      "title": "Bayesian Registration of Functions With a Gaussian Process Prior",
+      "authors": [
+        "Lu, Y.",
+        "Herbei, R.",
+        "Kurtek, S."
+      ],
+      "identifiers": {
+        "doi": "10.1080/10618600.2017.1336444",
+        "url": "https://doi.org/10.1080/10618600.2017.1336444"
+      },
+      "locator": "paper/refs.bib:@lu_herbei_kurtek_2017",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2017
+    },
+    {
+      "evidence_id": "E088",
+      "source_type": "journal_article",
+      "title": "Time Warp Edit Distance with Stiffness Adjustment for Time Series Matching",
+      "authors": [
+        "Marteau, P.F."
+      ],
+      "identifiers": {
+        "doi": "10.1109/TPAMI.2008.76",
+        "url": "https://doi.org/10.1109/TPAMI.2008.76"
+      },
+      "locator": "paper/refs.bib:@marteau_2009",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2009
+    },
+    {
+      "evidence_id": "E089",
+      "source_type": "journal_article",
+      "title": "Simplifying Transforms for General Elastic Metrics on the Space of Plane Curves",
+      "authors": [
+        "Needham, T.",
+        "Kurtek, S."
+      ],
+      "identifiers": {
+        "doi": "10.1137/19M1265132",
+        "url": "https://doi.org/10.1137/19M1265132"
+      },
+      "locator": "paper/refs.bib:@needham_kurtek_2020",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2020
+    },
+    {
+      "evidence_id": "E090",
+      "source_type": "journal_article",
+      "title": "Detecting and classifying outliers in big functional data",
+      "authors": [
+        "Ojo, Oluwasegun Taiwo",
+        "Fern\\'andez Anta, Antonio",
+        "Lillo, Rosa E.",
+        "Sguera, Carlo"
+      ],
+      "identifiers": {
+        "doi": "10.1007/s11634-021-00460-9"
+      },
+      "locator": "paper/refs_manual.bib:@ojo_fast_muod_2022",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2022
+    },
+    {
+      "evidence_id": "E091",
+      "source_type": "conference_paper",
+      "title": "k-Shape: Efficient and Accurate Clustering of Time Series",
+      "authors": [
+        "Paparrizos, J.",
+        "Gravano, L."
+      ],
+      "identifiers": {
+        "doi": "10.1145/2723372.2737793",
+        "url": "https://doi.org/10.1145/2723372.2737793"
+      },
+      "locator": "paper/refs.bib:@paparrizos_gravano_2015",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2015
+    },
+    {
+      "evidence_id": "E092",
+      "source_type": "journal_article",
+      "title": "A global averaging method for dynamic time warping, with applications to clustering",
+      "authors": [
+        "Petitjean, F.",
+        "Ketterlin, A.",
+        "Gançarski, P."
+      ],
+      "identifiers": {
+        "doi": "10.1016/j.patcog.2010.09.013",
+        "url": "https://doi.org/10.1016/j.patcog.2010.09.013"
+      },
+      "locator": "paper/refs.bib:@petitjean_ketterlin_gancarski_2011",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2011
+    },
+    {
+      "evidence_id": "E093",
+      "source_type": "software",
+      "title": "fda: Functional Data Analysis",
+      "authors": [
+        "Ramsay, James"
+      ],
+      "identifiers": {
+        "doi": "10.32614/CRAN.package.fda",
+        "url": "https://CRAN.R-project.org/package=fda"
+      },
+      "locator": "paper/refs_manual.bib:@r_fda",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2025
+    },
+    {
+      "evidence_id": "E094",
+      "source_type": "software",
+      "title": "fdaoutlier: Outlier Detection Tools for Functional Data Analysis",
+      "authors": [
+        "Ojo, Oluwasegun Taiwo",
+        "Lillo, Rosa Elvira",
+        "Fern\\'andez Anta, Antonio"
+      ],
+      "identifiers": {
+        "url": "https://CRAN.R-project.org/package=fdaoutlier"
+      },
+      "locator": "paper/refs_manual.bib:@r_fdaoutlier",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2023
+    },
+    {
+      "evidence_id": "E095",
+      "source_type": "software",
+      "title": "fdapace: Functional Data Analysis and Empirical Dynamics",
+      "authors": [
+        "Zhou, Yidong",
+        "Chen, Han",
+        "Iao, Su I",
+        "others"
+      ],
+      "identifiers": {
+        "url": "https://CRAN.R-project.org/package=fdapace"
+      },
+      "locator": "paper/refs_manual.bib:@r_fdapace",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2024
+    },
+    {
+      "evidence_id": "E096",
+      "source_type": "software",
+      "title": "fdasrvf: Elastic Functional Data Analysis",
+      "authors": [
+        "Tucker, J. Derek"
+      ],
+      "identifiers": {
+        "url": "https://CRAN.R-project.org/package=fdasrvf"
+      },
+      "locator": "paper/refs_manual.bib:@r_fdasrvf",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2026
+    },
+    {
+      "evidence_id": "E097",
+      "source_type": "software",
+      "title": "frechet: Statistical Analysis for Random Objects and Non-Euclidean Data",
+      "authors": [
+        "Chen, Yaqing",
+        "Zhou, Yidong",
+        "Chen, Han",
+        "others"
+      ],
+      "identifiers": {
+        "url": "https://CRAN.R-project.org/package=frechet"
+      },
+      "locator": "paper/refs_manual.bib:@r_frechet",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2023
+    },
+    {
+      "evidence_id": "E098",
+      "source_type": "software",
+      "title": "ftsa: Functional Time Series Analysis",
+      "authors": [
+        "Hyndman, Rob",
+        "Shang, Han Lin"
+      ],
+      "identifiers": {
+        "url": "https://CRAN.R-project.org/package=ftsa"
+      },
+      "locator": "paper/refs_manual.bib:@r_ftsa",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2026
+    },
+    {
+      "evidence_id": "E099",
+      "source_type": "software",
+      "title": "refund: Regression with Functional Data",
+      "authors": [
+        "Goldsmith, Jeff",
+        "Scheipl, Fabian",
+        "Huang, Lei",
+        "Wrobel, Julia",
+        "others"
+      ],
+      "identifiers": {
+        "doi": "10.32614/CRAN.package.refund",
+        "url": "https://CRAN.R-project.org/package=refund"
+      },
+      "locator": "paper/refs_manual.bib:@r_refund",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2026
+    },
+    {
       "evidence_id": "E100",
       "source_type": "software",
       "title": "fdars: Functional Data Analysis in Rust with Python Bindings",
@@ -1065,6 +2017,542 @@
         "status": "unverified",
         "source_opened": false
       }
+    },
+    {
+      "evidence_id": "E101",
+      "source_type": "software",
+      "title": "roahd: Robust Analysis of High Dimensional Data",
+      "authors": [
+        "Tarabelloni, Nicholas",
+        "Arribas-Gil, Ana",
+        "Ieva, Francesca",
+        "Paganoni, Anna Maria",
+        "Romo, Juan"
+      ],
+      "identifiers": {
+        "url": "https://CRAN.R-project.org/package=roahd"
+      },
+      "locator": "paper/refs_manual.bib:@r_roahd",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2021
+    },
+    {
+      "evidence_id": "E102",
+      "source_type": "software",
+      "title": "tf: S3 Classes and Methods for Tidy Functional Data",
+      "authors": [
+        "Scheipl, Fabian",
+        "Goldsmith, Jeff",
+        "M\\\"ucke, Maximilian"
+      ],
+      "identifiers": {
+        "doi": "10.32614/CRAN.package.tf",
+        "url": "https://CRAN.R-project.org/package=tf"
+      },
+      "locator": "paper/refs_manual.bib:@r_tf",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2026
+    },
+    {
+      "evidence_id": "E103",
+      "source_type": "software",
+      "title": "tidyfun: Tidy Functional Data Wrangling and Visualization",
+      "authors": [
+        "Scheipl, Fabian",
+        "Goldsmith, Jeff",
+        "Wrobel, Julia"
+      ],
+      "identifiers": {
+        "doi": "10.32614/CRAN.package.tidyfun",
+        "url": "https://CRAN.R-project.org/package=tidyfun"
+      },
+      "locator": "paper/refs_manual.bib:@r_tidyfun",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2026
+    },
+    {
+      "evidence_id": "E104",
+      "source_type": "book",
+      "title": "Functional Data Analysis with R and MATLAB",
+      "authors": [
+        "Ramsay, James",
+        "Hooker, Giles",
+        "Graves, Spencer"
+      ],
+      "identifiers": {
+        "doi": "10.1007/978-0-387-98185-7"
+      },
+      "locator": "paper/refs_manual.bib:@ramsay_hooker_graves_2009",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2009
+    },
+    {
+      "evidence_id": "E105",
+      "source_type": "journal_article",
+      "title": "Curve Registration",
+      "authors": [
+        "Ramsay, J.O.",
+        "Li, X."
+      ],
+      "identifiers": {
+        "doi": "10.1111/1467-9868.00129",
+        "url": "https://doi.org/10.1111/1467-9868.00129"
+      },
+      "locator": "paper/refs.bib:@ramsay_li_1998",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 1998
+    },
+    {
+      "evidence_id": "E106",
+      "source_type": "journal_article",
+      "title": "Structured penalties for functional linear models—partially empirical eigenvectors for regression",
+      "authors": [
+        "Randolph, T.W.",
+        "Harezlak, J.",
+        "Feng, Z."
+      ],
+      "identifiers": {
+        "doi": "10.1214/12-EJS676",
+        "url": "https://doi.org/10.1214/12-EJS676"
+      },
+      "locator": "paper/refs.bib:@randolph_harezlak_feng_2012",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2012
+    },
+    {
+      "evidence_id": "E107",
+      "source_type": "journal_article",
+      "title": "Wavelet-domain regression and predictive inference in psychiatric neuroimaging",
+      "authors": [
+        "Reiss, P.T.",
+        "Huo, L.",
+        "Zhao, Y.",
+        "Kelly, C.",
+        "Ogden, R.T."
+      ],
+      "identifiers": {
+        "doi": "10.1214/15-AOAS829",
+        "url": "https://doi.org/10.1214/15-AOAS829"
+      },
+      "locator": "paper/refs.bib:@reiss_et_al_2015",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2015
+    },
+    {
+      "evidence_id": "E108",
+      "source_type": "journal_article",
+      "title": "Functional principal component regression and functional partial least squares",
+      "authors": [
+        "Reiss, Philip T.",
+        "Ogden, R. Todd"
+      ],
+      "identifiers": {
+        "doi": "10.1198/016214507000000527"
+      },
+      "locator": "paper/refs_manual.bib:@reiss_ogden_2007",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2007
+    },
+    {
+      "evidence_id": "E109",
+      "source_type": "journal_article",
+      "title": "Review of the most common pre-processing techniques for near-infrared spectra",
+      "authors": [
+        "Rinnan, \\AAsmund",
+        "van den Berg, Frans",
+        "Engelsen, S\\oren Balling"
+      ],
+      "identifiers": {
+        "doi": "10.1016/j.trac.2009.07.007"
+      },
+      "locator": "paper/refs_manual.bib:@rinnan_2009",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2009
+    },
+    {
+      "evidence_id": "E110",
+      "source_type": "journal_article",
+      "title": "k-mean alignment for curve clustering",
+      "authors": [
+        "Sangalli, L.M.",
+        "Secchi, P.",
+        "Vantini, S.",
+        "Vitelli, V."
+      ],
+      "identifiers": {
+        "doi": "10.1016/j.csda.2009.12.008",
+        "url": "https://doi.org/10.1016/j.csda.2009.12.008"
+      },
+      "locator": "paper/refs.bib:@sangalli_et_al_2010",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2010
+    },
+    {
+      "evidence_id": "E111",
+      "source_type": "journal_article",
+      "title": "The Move-Split-Merge Metric for Time Series",
+      "authors": [
+        "Stefan, A.",
+        "Athitsos, V.",
+        "Das, G."
+      ],
+      "identifiers": {
+        "doi": "10.1109/TKDE.2012.88",
+        "url": "https://doi.org/10.1109/TKDE.2012.88"
+      },
+      "locator": "paper/refs.bib:@stefan_athitsos_das_2013",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2013
+    },
+    {
+      "evidence_id": "E112",
+      "source_type": "journal_article",
+      "title": "Elastic Analysis of Irregularly or Sparsely Sampled Curves",
+      "authors": [
+        "Steyer, L.",
+        "Stöcker, A.",
+        "Greven, S."
+      ],
+      "identifiers": {
+        "doi": "10.1111/biom.13706",
+        "url": "https://doi.org/10.1111/biom.13706"
+      },
+      "locator": "paper/refs.bib:@steyer_stocker_greven_2023",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2023
+    },
+    {
+      "evidence_id": "E113",
+      "source_type": "chapter",
+      "title": "Elastic bands across the path: A new framework and method to lower bound DTW",
+      "authors": [
+        "Tan, C.W.",
+        "Petitjean, F.",
+        "Webb, G.I."
+      ],
+      "identifiers": {
+        "doi": "10.1137/1.9781611975673.59",
+        "url": "https://doi.org/10.1137/1.9781611975673.59"
+      },
+      "locator": "paper/refs.bib:@tan_petitjean_webb_2019",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2019
+    },
+    {
+      "evidence_id": "E114",
+      "source_type": "journal_article",
+      "title": "Pairwise curve synchronization for functional data",
+      "authors": [
+        "Tang, R.",
+        "Müller, H.G."
+      ],
+      "identifiers": {
+        "doi": "10.1093/biomet/asn047",
+        "url": "https://doi.org/10.1093/biomet/asn047"
+      },
+      "locator": "paper/refs.bib:@tang_muller_2008",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2008
+    },
+    {
+      "evidence_id": "E115",
+      "source_type": "journal_article",
+      "title": "Clustering functional data",
+      "authors": [
+        "Tarpey, Thaddeus",
+        "Kinateder, Kimberly K. J."
+      ],
+      "identifiers": {
+        "doi": "10.1007/s00357-003-0007-3"
+      },
+      "locator": "paper/refs_manual.bib:@tarpey_kinateder_2003",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2003
+    },
+    {
+      "evidence_id": "E116",
+      "source_type": "journal_article",
+      "title": "Physical growth of California boys and girls from birth to eighteen years",
+      "authors": [
+        "Tuddenham, R. D.",
+        "Snyder, M. M."
+      ],
+      "identifiers": {},
+      "locator": "paper/refs_manual.bib:@tuddenham_snyder_1954",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 1954
+    },
+    {
+      "evidence_id": "E117",
+      "source_type": "conference_paper",
+      "title": "Discovering similar multidimensional trajectories",
+      "authors": [
+        "Vlachos, M.",
+        "Kollios, G.",
+        "Gunopulos, D."
+      ],
+      "identifiers": {
+        "doi": "10.1109/ICDE.2002.994784",
+        "url": "https://doi.org/10.1109/ICDE.2002.994784"
+      },
+      "locator": "paper/refs.bib:@vlachos_kollios_gunopulos_2002",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2002
+    },
+    {
+      "evidence_id": "E118",
+      "source_type": "book",
+      "title": "Algorithmic Learning in a Random World",
+      "authors": [
+        "Vovk, V.",
+        "Gammerman, A.",
+        "Shafer, G."
+      ],
+      "identifiers": {
+        "doi": "10.1007/b106715",
+        "url": "https://doi.org/10.1007/b106715"
+      },
+      "locator": "paper/refs.bib:@vovk_gammerman_shafer_2005",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2005
+    },
+    {
+      "evidence_id": "E119",
+      "source_type": "journal_article",
+      "title": "Joint Registration and Conformal Prediction for Partially Observed Functional Data",
+      "authors": [
+        "Wang, F.",
+        "Kurtek, S.",
+        "Zhang, Y."
+      ],
+      "identifiers": {
+        "doi": "10.1080/10618600.2026.2634823",
+        "url": "https://doi.org/10.1080/10618600.2026.2634823"
+      },
+      "locator": "paper/refs.bib:@wang_kurtek_zhang_2026",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2026
+    },
+    {
+      "evidence_id": "E120",
+      "source_type": "journal_article",
+      "title": "Tight lower bounds for dynamic time warping",
+      "authors": [
+        "Webb, G.I.",
+        "Petitjean, F."
+      ],
+      "identifiers": {
+        "doi": "10.1016/j.patcog.2021.107895",
+        "url": "https://doi.org/10.1016/j.patcog.2021.107895"
+      },
+      "locator": "paper/refs.bib:@webb_petitjean_2021",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2021
+    },
+    {
+      "evidence_id": "E121",
+      "source_type": "journal_article",
+      "title": "registr 2.0: Incomplete Curve Registration for Exponential Family Functional Data",
+      "authors": [
+        "Wrobel, J.",
+        "Bauer, A."
+      ],
+      "identifiers": {
+        "doi": "10.21105/joss.02964",
+        "url": "https://doi.org/10.21105/joss.02964"
+      },
+      "locator": "paper/refs.bib:@wrobel_bauer_2021",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2021
+    },
+    {
+      "evidence_id": "E122",
+      "source_type": "journal_article",
+      "title": "Registration for Exponential Family Functional Data",
+      "authors": [
+        "Wrobel, J.",
+        "Zipunnikov, V.",
+        "Schrack, J.",
+        "Goldsmith, J."
+      ],
+      "identifiers": {
+        "doi": "10.1111/biom.12963",
+        "url": "https://doi.org/10.1111/biom.12963"
+      },
+      "locator": "paper/refs.bib:@wrobel_et_al_2019",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2019
+    },
+    {
+      "evidence_id": "E123",
+      "source_type": "journal_article",
+      "title": "A Geometric Approach to Visualization of Variability in Functional Data",
+      "authors": [
+        "Xie, W.",
+        "Kurtek, S.",
+        "Bharath, K.",
+        "Sun, Y."
+      ],
+      "identifiers": {
+        "doi": "10.1080/01621459.2016.1256813",
+        "url": "https://doi.org/10.1080/01621459.2016.1256813"
+      },
+      "locator": "paper/refs.bib:@xie_et_al_2017",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2017
+    },
+    {
+      "evidence_id": "E124",
+      "source_type": "journal_article",
+      "title": "Functional linear regression analysis for longitudinal data",
+      "authors": [
+        "Yao, Fang",
+        "M\\\"uller, Hans-Georg",
+        "Wang, Jane-Ling"
+      ],
+      "identifiers": {
+        "doi": "10.1214/009053605000000660"
+      },
+      "locator": "paper/refs_manual.bib:@yao_muller_wang_2005b",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2005
+    },
+    {
+      "evidence_id": "E125",
+      "source_type": "journal_article",
+      "title": "shapeDTW: Shape Dynamic Time Warping",
+      "authors": [
+        "Zhao, J.",
+        "Itti, L."
+      ],
+      "identifiers": {
+        "doi": "10.1016/j.patcog.2017.09.020",
+        "url": "https://doi.org/10.1016/j.patcog.2017.09.020"
+      },
+      "locator": "paper/refs.bib:@zhao_itti_2018",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2018
+    },
+    {
+      "evidence_id": "E126",
+      "source_type": "journal_article",
+      "title": "Wavelet-based LASSO in functional linear regression",
+      "authors": [
+        "Zhao, Y.",
+        "Ogden, R.T.",
+        "Reiss, P.T."
+      ],
+      "identifiers": {
+        "doi": "10.1080/10618600.2012.679241",
+        "url": "https://doi.org/10.1080/10618600.2012.679241"
+      },
+      "locator": "paper/refs.bib:@zhao_ogden_reiss_2012",
+      "confidentiality": "public",
+      "verification": {
+        "status": "unverified",
+        "source_opened": false
+      },
+      "year": 2012
     }
   ]
 }
