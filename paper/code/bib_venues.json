@@ -7,6 +7,14 @@
     "pages": "904--924",
     "volume": "43"
   },
+  "anderson_2001": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Austral Ecology",
+    "number": "1",
+    "pages": "32--46",
+    "volume": "26"
+  },
   "arribas_gil_romo_2014": {
     "crossref_type": "journal-article",
     "entry_type": "article",
@@ -15,11 +23,27 @@
     "pages": "603--619",
     "volume": "15"
   },
+  "bauer_et_al_2024": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Journal of Nonlinear Science",
+    "number": "3",
+    "volume": "34"
+  },
+  "beskos_et_al_2011": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Stochastic Processes and their Applications",
+    "number": "10",
+    "pages": "2201--2230",
+    "volume": "121"
+  },
   "bouveyron_et_al_2015": {
     "crossref_type": "journal-article",
     "entry_type": "article",
     "journal": "The Annals of Applied Statistics",
     "number": "4",
+    "pages": "1726--1760",
     "volume": "9"
   },
   "bouveyron_jacques_2011": {
@@ -29,6 +53,27 @@
     "number": "4",
     "pages": "281--300",
     "volume": "5"
+  },
+  "chen_ng_2004": {
+    "booktitle": "Proceedings 2004 VLDB Conference",
+    "crossref_type": "book-chapter",
+    "entry_type": "incollection",
+    "pages": "792--803",
+    "publisher": "Elsevier"
+  },
+  "chen_ozsu_oria_2005": {
+    "booktitle": "Proceedings of the 2005 ACM SIGMOD international conference on Management of data",
+    "crossref_type": "proceedings-article",
+    "entry_type": "inproceedings",
+    "pages": "491--502"
+  },
+  "cheng_dryden_huang_2016": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Bayesian Analysis",
+    "number": "2",
+    "pages": "447--475",
+    "volume": "11"
   },
   "chiou_li_2007": {
     "crossref_type": "journal-article",
@@ -85,6 +130,11 @@
     "pages": "50--65",
     "volume": "131"
   },
+  "daubechies_1992": {
+    "crossref_type": "monograph",
+    "entry_type": "book",
+    "publisher": "Society for Industrial and Applied Mathematics"
+  },
   "degras_2011": {
     "crossref_type": "journal-article",
     "entry_type": "article",
@@ -97,6 +147,7 @@
     "entry_type": "article",
     "journal": "Statistical Science",
     "number": "2",
+    "pages": "89--121",
     "volume": "11"
   },
   "febrero_galeano_gonzalez_2008": {
@@ -120,6 +171,13 @@
     "pages": "419--440",
     "volume": "10"
   },
+  "gertheiss_goldsmith_staicu_2017": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Computational Statistics & Data Analysis",
+    "pages": "46--52",
+    "volume": "105"
+  },
   "gervini_2008": {
     "crossref_type": "journal-article",
     "entry_type": "article",
@@ -127,6 +185,20 @@
     "number": "3",
     "pages": "587--600",
     "volume": "95"
+  },
+  "goode_et_al_2026": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Journal of Data Science",
+    "pages": "125--145"
+  },
+  "hall_muller_yao_2008": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Journal of the Royal Statistical Society Series B: Statistical Methodology",
+    "number": "4",
+    "pages": "703--723",
+    "volume": "70"
   },
   "happ_greven_2018": {
     "crossref_type": "journal-article",
@@ -136,11 +208,27 @@
     "pages": "649--659",
     "volume": "113"
   },
+  "herrmann_webb_2021": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Data Mining and Knowledge Discovery",
+    "number": "6",
+    "pages": "2577--2601",
+    "volume": "35"
+  },
+  "herrmann_webb_2023": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Pattern Recognition",
+    "pages": "109333",
+    "volume": "137"
+  },
   "hormann_kokoszka_2010": {
     "crossref_type": "journal-article",
     "entry_type": "article",
     "journal": "The Annals of Statistics",
     "number": "3",
+    "pages": "1845--1884",
     "volume": "38"
   },
   "hyndman_ullah_2007": {
@@ -151,6 +239,73 @@
     "pages": "4942--4956",
     "volume": "51"
   },
+  "itakura_1975": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "IEEE Transactions on Acoustics, Speech, and Signal Processing",
+    "number": "1",
+    "pages": "67--72",
+    "volume": "23"
+  },
+  "jeong_jeong_omitaomu_2011": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Pattern Recognition",
+    "number": "9",
+    "pages": "2231--2240",
+    "volume": "44"
+  },
+  "ji_muller_2017": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Journal of the Royal Statistical Society Series B: Statistical Methodology",
+    "number": "3",
+    "pages": "859--876",
+    "volume": "79"
+  },
+  "keogh_2002": {
+    "booktitle": "VLDB '02: Proceedings of the 28th International Conference on Very Large Databases",
+    "crossref_type": "book-chapter",
+    "entry_type": "incollection",
+    "pages": "406--417",
+    "publisher": "Elsevier"
+  },
+  "keogh_pazzani_2001": {
+    "booktitle": "Proceedings of the 2001 SIAM International Conference on Data Mining",
+    "crossref_type": "proceedings-article",
+    "entry_type": "inproceedings",
+    "pages": "1--11"
+  },
+  "kim_park_chu_2001": {
+    "booktitle": "Proceedings 17th International Conference on Data Engineering",
+    "crossref_type": "proceedings-article",
+    "entry_type": "inproceedings",
+    "pages": "607--614"
+  },
+  "kundu_harezlak_randolph_2016": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Statistical Modelling",
+    "number": "2",
+    "pages": "114--139",
+    "volume": "16"
+  },
+  "lahiri_robinson_klassen_2015": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Geometry, Imaging and Computing",
+    "number": "3",
+    "pages": "133--186",
+    "volume": "2"
+  },
+  "lemire_2009": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Pattern Recognition",
+    "number": "9",
+    "pages": "2169--2180",
+    "volume": "42"
+  },
   "lopez_pintado_romo_2009": {
     "crossref_type": "journal-article",
     "entry_type": "article",
@@ -159,18 +314,36 @@
     "pages": "718--734",
     "volume": "104"
   },
+  "lu_herbei_kurtek_2017": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Journal of Computational and Graphical Statistics",
+    "number": "4",
+    "pages": "894--904",
+    "volume": "26"
+  },
   "marron_ramsay_sangalli_srivastava_2015": {
     "crossref_type": "journal-article",
     "entry_type": "article",
     "journal": "Statistical Science",
     "number": "4",
+    "pages": "468--484",
     "volume": "30"
+  },
+  "marteau_2009": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "IEEE Transactions on Pattern Analysis and Machine Intelligence",
+    "number": "2",
+    "pages": "306--318",
+    "volume": "31"
   },
   "muller_stadtmuller_2005": {
     "crossref_type": "journal-article",
     "entry_type": "article",
     "journal": "The Annals of Statistics",
     "number": "2",
+    "pages": "774--805",
     "volume": "33"
   },
   "narisetty_nair_2016": {
@@ -181,18 +354,34 @@
     "pages": "1705--1714",
     "volume": "111"
   },
+  "needham_kurtek_2020": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "SIAM Journal on Imaging Sciences",
+    "number": "1",
+    "pages": "445--473",
+    "volume": "13"
+  },
   "panaretos_tavakoli_2013": {
     "crossref_type": "journal-article",
     "entry_type": "article",
     "journal": "The Annals of Statistics",
     "number": "2",
+    "pages": "568--603",
     "volume": "41"
+  },
+  "paparrizos_gravano_2015": {
+    "booktitle": "Proceedings of the 2015 ACM SIGMOD International Conference on Management of Data",
+    "crossref_type": "proceedings-article",
+    "entry_type": "inproceedings",
+    "pages": "1855--1870"
   },
   "petersen_muller_2016": {
     "crossref_type": "journal-article",
     "entry_type": "article",
     "journal": "The Annals of Statistics",
     "number": "1",
+    "pages": "183--218",
     "volume": "44"
   },
   "petersen_muller_2019": {
@@ -200,7 +389,16 @@
     "entry_type": "article",
     "journal": "The Annals of Statistics",
     "number": "2",
+    "pages": "691--719",
     "volume": "47"
+  },
+  "petitjean_ketterlin_gancarski_2011": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Pattern Recognition",
+    "number": "3",
+    "pages": "678--693",
+    "volume": "44"
   },
   "pini_vantini_2016": {
     "crossref_type": "journal-article",
@@ -226,10 +424,34 @@
     "pages": "539--561",
     "volume": "53"
   },
+  "ramsay_li_1998": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Journal of the Royal Statistical Society Series B: Statistical Methodology",
+    "number": "2",
+    "pages": "351--363",
+    "volume": "60"
+  },
   "ramsay_silverman_2005": {
     "crossref_type": "book",
     "entry_type": "book",
     "publisher": "Springer New York"
+  },
+  "randolph_harezlak_feng_2012": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Electronic Journal of Statistics",
+    "number": "none",
+    "pages": "323--353",
+    "volume": "6"
+  },
+  "reiss_et_al_2015": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "The Annals of Applied Statistics",
+    "number": "2",
+    "pages": "1076--1101",
+    "volume": "9"
   },
   "sakoe_chiba_1978": {
     "crossref_type": "journal-article",
@@ -238,6 +460,14 @@
     "number": "1",
     "pages": "43--49",
     "volume": "26"
+  },
+  "sangalli_et_al_2010": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Computational Statistics & Data Analysis",
+    "number": "5",
+    "pages": "1219--1233",
+    "volume": "54"
   },
   "scheipl_staicu_greven_2015": {
     "crossref_type": "journal-article",
@@ -252,6 +482,22 @@
     "entry_type": "book",
     "publisher": "Springer New York"
   },
+  "stefan_athitsos_das_2013": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "IEEE Transactions on Knowledge and Data Engineering",
+    "number": "6",
+    "pages": "1425--1438",
+    "volume": "25"
+  },
+  "steyer_stocker_greven_2023": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Biometrics",
+    "number": "3",
+    "pages": "2103--2115",
+    "volume": "79"
+  },
   "sun_genton_2011": {
     "crossref_type": "journal-article",
     "entry_type": "article",
@@ -259,6 +505,21 @@
     "number": "2",
     "pages": "316--334",
     "volume": "20"
+  },
+  "tan_petitjean_webb_2019": {
+    "booktitle": "Proceedings of the 2019 SIAM International Conference on Data Mining",
+    "crossref_type": "book-chapter",
+    "entry_type": "incollection",
+    "pages": "522--530",
+    "publisher": "Society for Industrial and Applied Mathematics"
+  },
+  "tang_muller_2008": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Biometrika",
+    "number": "4",
+    "pages": "875--889",
+    "volume": "95"
   },
   "tucker_wu_srivastava_2013": {
     "crossref_type": "journal-article",
@@ -274,6 +535,12 @@
     "number": "1",
     "volume": "35"
   },
+  "vlachos_kollios_gunopulos_2002": {
+    "booktitle": "Proceedings 18th International Conference on Data Engineering",
+    "crossref_type": "proceedings-article",
+    "entry_type": "inproceedings",
+    "pages": "673--684"
+  },
   "volkmann_et_al_2023": {
     "crossref_type": "journal-article",
     "entry_type": "article",
@@ -281,6 +548,50 @@
     "number": "4",
     "pages": "303--326",
     "volume": "23"
+  },
+  "vovk_gammerman_shafer_2005": {
+    "crossref_type": "book",
+    "entry_type": "book",
+    "publisher": "Springer-Verlag"
+  },
+  "wang_kurtek_zhang_2026": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Journal of Computational and Graphical Statistics",
+    "number": "4",
+    "pages": "1537--1547",
+    "volume": "35"
+  },
+  "webb_petitjean_2021": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Pattern Recognition",
+    "pages": "107895",
+    "volume": "115"
+  },
+  "wrobel_bauer_2021": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Journal of Open Source Software",
+    "number": "61",
+    "pages": "2964",
+    "volume": "6"
+  },
+  "wrobel_et_al_2019": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Biometrics",
+    "number": "1",
+    "pages": "48--57",
+    "volume": "75"
+  },
+  "xie_et_al_2017": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Journal of the American Statistical Association",
+    "number": "519",
+    "pages": "979--993",
+    "volume": "112"
   },
   "yao_muller_wang_2005": {
     "crossref_type": "journal-article",
@@ -295,5 +606,20 @@
     "crossref_type": "proceedings-article",
     "entry_type": "inproceedings",
     "pages": "947--956"
+  },
+  "zhao_itti_2018": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Pattern Recognition",
+    "pages": "171--184",
+    "volume": "74"
+  },
+  "zhao_ogden_reiss_2012": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Journal of Computational and Graphical Statistics",
+    "number": "3",
+    "pages": "600--617",
+    "volume": "21"
   }
 }

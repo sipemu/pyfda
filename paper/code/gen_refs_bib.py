@@ -6,7 +6,7 @@ fetched once by ``fetch_bib_venues.py`` and committed, so this generator stays
 offline.  Entries without a Crossref venue fall back to ``@misc``.  Two classes of record are skipped: uncurated
 placeholder keys (starting with ``_uncurated``) and empty-payload stubs (no
 ``title``, ``authors``, or ``year`` — these can only emit a malformed
-``@misc`` carrying a lone ``note``).  Exactly 46 entries are emitted.
+``@misc`` carrying a lone ``note``).  Exactly 92 entries are emitted.
 
 Usage
 -----
@@ -80,6 +80,9 @@ def _entry(key: str, paper: dict, venue: dict | None = None) -> str:
     authors = " and ".join(paper.get("authors") or [])
     raw_title = paper.get("title") or ""
     title = raw_title.replace("{", r"\{").replace("}", r"\}")
+    # Unicode dashes as TeX ligatures: the T1 Latin Modern fonts used by the
+    # tectonic (XeTeX) build have no glyph for U+2014 / U+2013.
+    title = title.replace("\u2014", "---").replace("\u2013", "--")
     year = paper.get("year") or ""
     doi = paper.get("doi") or ""
     url = paper.get("url") or ""
