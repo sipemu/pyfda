@@ -50,7 +50,9 @@ of the \csThreeNOrigins{} origins.  Averaged over all \csThreeH{} horizons the
 mean RMSE is $\csThreeAllFts$ (FTS), $\csThreeAllClim$ (climatology), and
 $\csThreeAllPers$ (persistence).  Figure~\ref{fig:cs3-forecast} shows the one-day-ahead
 forecast at the final origin (left) and the mean RMSE at each horizon with
-$\pm1$ standard-error bands (right).  The full analysis is reproduced by
+$\pm1$ standard-error bands (right; computed across origins as if independent,
+so, because neighbouring origins share forecast days, they understate the
+uncertainty).  The full analysis is reproduced by
 \texttt{paper/code/casestudy3.py}.
 
 \paragraph{Honest caveat.}
@@ -80,6 +82,7 @@ state-of-the-art air-quality forecasting.
     \emph{Left:} the one-day-ahead forecast at the final origin (\csThreeLastOrigin)
     against the actual curve and the climatology baseline.  \emph{Right:} mean
     RMSE ($\mu$g/m$^3$) at each horizon for the FTS model, climatology, and
-    persistence, with $\pm1$ standard-error bands.}
+    persistence, with $\pm1$ standard-error bands (origins treated as
+    independent; overlapping windows make these bands too narrow).}
   \label{fig:cs3-forecast}
 \end{figure}

@@ -39,8 +39,7 @@ the total (quadrature-weighted) variance: \csOneCumVarThree\% jointly for the
 first three and \csOneCumVarFour\% for all four.  The scores scatter in
 Figure~\ref{fig:cs1-fpca} shows that \textit{dcl}, \textit{sh} and, largely,
 \textit{iy} separate clearly in the PC1--PC2 plane, whereas the acoustically
-similar vowels \textit{aa} and \textit{ao} overlap substantially: a
-cross-validated linear discriminant on the first two scores alone recovers
+similar vowels \textit{aa} and \textit{ao} overlap substantially: a linear discriminant on the first two scores alone (FPCA fitted once on all curves; LDA 5-fold cross-validated) recovers
 \csOneRecallDcl{}, \csOneRecallSh{} and \csOneRecallIy{} of the
 \csOneNPerClass{} \textit{dcl}, \textit{sh} and \textit{iy} curves, but
 confuses \textit{aa} and \textit{ao} with each other in \csOneAaAoConfused{}
@@ -66,7 +65,8 @@ deterministically.
   \includegraphics[width=\textwidth]{figures/cs1_phoneme_smooth.pdf}
   \caption{Phoneme log-periodogram spectra (balanced \csOneNCurves-curve subset,
     \csOneNClasses{} classes).  Light traces: raw curves (\csOneRawShown{} per
-    class); bold traces: GCV B-spline smoothed curves (\csOneSmoothNBasis{}
+    class); bold traces: GCV B-spline smoothed versions of the first four curves of
+    each class (\csOneSmoothN{} in total; \csOneSmoothNBasis{}
     basis functions, penalty selected by GCV\@).  Colours identify phoneme
     classes (\textit{aa}, \textit{ao}, \textit{dcl}, \textit{iy},
     \textit{sh}).}

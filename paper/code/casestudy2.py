@@ -1,6 +1,6 @@
 """Case Study 2: Registration and Scalar-on-Function Regression on Tecator Data.
 
-Runs the Study-2 pipeline against fdars 0.13.0:
+Runs the Study-2 pipeline against fdars 0.14.0:
 1. Elastic Karcher-mean registration (karcher_mean + align_to_target) on near-infrared
    meat spectra from the tecator dataset.
 2. Scalar-on-function FPC regression (fregre_lm, 15 components) to predict fat content

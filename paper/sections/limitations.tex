@@ -9,21 +9,20 @@
   \item \textbf{Partial provenance.}  Only \ncoverage{} of \ncallables{}
     callables (including \texttt{Fdata} methods) currently have curated,
     author-verified paper entries.  Of the rest, 308 carry only candidate
-    references flagged \texttt{curated: false} (for 77 of these the candidate
-    is an empty placeholder entry), and 243 have no reference entry yet.
+    references flagged \texttt{curated: false} (for 81 of these the only candidate is an empty placeholder or stub entry), and 243 have no reference entry yet.
   \item \textbf{Advisor quality is unmeasured.}  The advisor's grounding
     invariant is enforced and tested, but the usefulness of the recommendations
     a real language model produces has not been evaluated
-    (Section~\ref{sec:advisor}), and the \texttt{advise} step requires an
-    external model provider.
+    (Section~\ref{sec:advisor}), and the \texttt{advise} step requires a language-model backend (a hosted API or a local Ollama server).
   \item \textbf{Scope of irregular data.}  Sparse, irregularly sampled data are
-    supported by PACE FPCA, exponential-family registration and sparse
-    elastic curve analysis; partial-curve conformal prediction accepts a new
-    curve observed at sparse times, and the DTW family accepts series of
+    supported by PACE FPCA, exponential-family registration and generalised
+    FPCA, and sparse elastic curve analysis; partial-curve conformal
+    prediction accepts a new curve observed at sparse times, and the pairwise
+    DTW and elastic time-series distance and path functions accept series of
     unequal length.  The other methods expect curves on a common grid.
   \item \textbf{Limited external validation.}  Six methods are checked against
     independent implementations (Table~\ref{tab:crossimpl}); the remainder rely
-    on unit and property tests.
+    on known-answer and behavioural unit tests.
   \item \textbf{Development model.}  The library was written by a single
     maintainer with substantial AI assistance (Section~\ref{sec:validation});
     long-term maintenance depends on community uptake.

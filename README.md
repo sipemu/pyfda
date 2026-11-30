@@ -6,7 +6,7 @@
 [![Claude Code Plugin](https://img.shields.io/badge/Claude_Code-AI_skills_plugin-8A2BE2)](#claude-code-plugin-agent-skills)
 ![Status: Experimental](https://img.shields.io/badge/status-experimental-orange)
 
-High-performance Functional Data Analysis for Python, powered by a Rust backend ([fdars-core](https://github.com/sipemu/fdars)).
+Functional Data Analysis for Python, powered by a Rust backend ([fdars-core](https://github.com/sipemu/fdars)).
 
 ## The `Fdata` Class
 
@@ -62,6 +62,8 @@ result = kmeans_fd(X, t, k=3, seed=42)
 
 ## Modules
 
+Selected modules (30 in total; see the [documentation](https://sipemu.github.io/pyfda/) for the full list):
+
 | Module | Description |
 |---|---|
 | `fdars.Fdata` | Functional data container (1D curves, 2D surfaces) with metadata |
@@ -72,7 +74,7 @@ result = kmeans_fd(X, t, k=3, seed=42)
 | `fdars.smoothing` | Nonparametric smoothing (Nadaraya-Watson, local polynomial, k-NN) |
 | `fdars.clustering` | Clustering (k-means, fuzzy c-means, GMM) |
 | `fdars.regression` | Regression (FPC linear, PLS, nonparametric, robust, FOSR, FANOVA) |
-| `fdars.alignment` | Elastic alignment (SRSF, Karcher mean, elastic FPCA) |
+| `fdars.alignment` | Registration: elastic (SRSF, Karcher mean), shift, affine, landmark, continuous, exponential-family, Bayesian; curve shapes in R^d |
 | `fdars.outliers` | Outlier detection (LRT, outliergram, magnitude-shape) |
 | `fdars.seasonal` | Seasonal analysis (SAZED, autoperiod, STL, peak detection) |
 | `fdars.spm` | Statistical process monitoring (Phase I/II, EWMA, CUSUM) |
@@ -92,7 +94,7 @@ pip install maturin numpy
 maturin develop --release
 ```
 
-The package exposes 16 submodules wrapping 130+ functions with zero-copy NumPy conversion. Requires Python >= 3.9.
+The package exposes 30 analysis submodules with 556 public callables (plus the `Fdata` class and the scikit-learn, advisor, plotting and MCP layers), with zero-copy NumPy conversion. Requires Python >= 3.9.
 
 **[Documentation](https://sipemu.github.io/pyfda/)**
 

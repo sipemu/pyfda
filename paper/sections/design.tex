@@ -25,7 +25,7 @@
      {\footnotesize\itshape \texttt{\#[pyfunction]} wrappers $\cdot$ \texttt{PyReadonlyArray} views $\cdot$ row\,$\leftrightarrow$\,col-major}};
   \node[layer, fill=green!10, below=2cm of pyo3] (core)
     {\textbf{Rust core} (\texttt{fdars-core})\\[2pt]
-     {\footnotesize\itshape \texttt{FdMatrix} (nalgebra) $\cdot$ data-parallel loops (rayon) $\cdot$ algorithm modules}};
+     {\footnotesize\itshape \texttt{FdMatrix} (col-major) $\cdot$ nalgebra $\cdot$ data-parallel loops (rayon) $\cdot$ algorithm modules}};
 
   % One bidirectional arrow per boundary, with a single centred label.
   \draw[arr] (python) -- (pyo3)
@@ -44,8 +44,7 @@ expects (\texttt{src/convert.rs}).}
 (Figure~\ref{fig:architecture}).
 
 \textbf{Computation core.}  Numerical algorithms live in the external Rust
-crate \texttt{fdars-core}, which provides the \texttt{FdMatrix} linear-algebra
-abstraction backed by \texttt{nalgebra} and data-parallel loops via
+crate \texttt{fdars-core}, which provides \texttt{FdMatrix}, a column-major matrix container (a flat \texttt{Vec<f64>} convertible to \texttt{nalgebra}'s \texttt{DMatrix} for linear algebra) and data-parallel loops via
 \texttt{rayon}.  \texttt{fdars-core} 0.48.1 is the minimum required version
 declared in \texttt{Cargo.toml}, compiled with the \texttt{parallel} feature
 to enable rayon-backed parallelism.  No Python objects cross into this layer;
@@ -72,8 +71,7 @@ requires a new Rust module (declared and registered in \texttt{src/lib.rs})
 and an entry in the package initialiser's submodule list.  Together with three
 pure-Python modules (\texttt{covariance}, \texttt{datasets},
 \texttt{metrics}), the package exposes \nsubmodules{} public analysis
-submodules (in addition to the \texttt{advisor}, \texttt{sklearn},
-\texttt{plot}, \texttt{mcp}, and \texttt{results} packages).
+submodules (in addition to the \texttt{advisor}, \texttt{sklearn} and \texttt{mcp} packages and the \texttt{plot} and \texttt{results} modules).
 
 \textbf{Boundary convention.}  The PyO3 boundary involves a layout conversion:
 NumPy stores two-dimensional arrays in C (row-major) order, while
@@ -104,9 +102,7 @@ helpers to its namespace, so both \texttt{fdars.depth.fraiman\_muniz\_1d} and
 
 \subsection{Module Map}
 
-\texttt{fdars} exposes \nsubmodules{} public analysis submodules (in
-addition to the \texttt{advisor}, \texttt{sklearn}, \texttt{plot},
-\texttt{mcp}, and \texttt{results} packages); the capability map
+\texttt{fdars} exposes \nsubmodules{} public analysis submodules (in addition to the \texttt{advisor}, \texttt{sklearn} and \texttt{mcp} packages and the \texttt{plot} and \texttt{results} modules); the capability map
 bundled with the package catalogues \npubliccallables{} public module
 callables, organised by method family below (the pure-Python
 \texttt{datasets}, \texttt{covariance} and \texttt{metrics} helper modules
@@ -194,8 +190,9 @@ provide dataset loaders, covariance kernels and evaluation metrics):
     data.
 
   \item[Statistical process monitoring]
-    \texttt{spm} --- phase-1 baseline estimation and phase-2 monitoring via
-    functional $T^2$ and SPE statistics.
+    \texttt{spm} --- phase-1 baseline estimation and phase-2 monitoring via functional $T^2$
+    and SPE statistics, functional EWMA and CUSUM charts, run-length (ARL)
+    computation and run rules.
 
   \item[Conformal prediction and tolerance bands]
     \texttt{conformal}, \texttt{tolerance} --- FPCA-based tolerance bands,
@@ -221,7 +218,7 @@ provide dataset loaders, covariance kernels and evaluation metrics):
     functional ANOVA, permutation and bootstrap tests, PERMANOVA
     \citep{anderson_2001}, and \emph{localised} two-sample tests that return
     the regions of the domain where two mean functions differ, by
-    interval-wise testing \citep{pini_vantini_2016} or simultaneous
+    the interval testing procedure \citep{pini_vantini_2016} or simultaneous
     confidence bands \citep{degras_2011}; model explanation
     (FPC-level SHAP, LIME, ALE/PDP, permutation importance, counterfactuals,
     Sobol indices, influence diagnostics, and elastic permutation importance
@@ -264,9 +261,11 @@ cross-validation utilities, as illustrated in the capability tour
 (Section~\ref{sec:capabilities}).
 
 Some methods in \texttt{fdars} are deliberately excluded from the estimator
-layer (\nexcludedmethods{} methods, listed in \texttt{fdars.sklearn.EXCLUDED\_METHODS})
-because they cannot satisfy the scikit-learn estimator contract --- for
-example, paired elastic alignment
+layer (\nexcludedmethods{} entries in \texttt{fdars.sklearn.EXCLUDED\_METHODS},
+each with a recorded reason) because they do not fit the scikit-learn
+estimator contract: they are sensitive to sample order, take ragged or
+non-standard inputs, return non-standard outputs, restrict the response
+domain, or are themselves search or testing procedures --- for example, paired elastic alignment
 (\texttt{alignment.elastic\_align\_pair}) and the Karcher mean
 (\texttt{alignment.karcher\_mean}) produce batch-dependent outputs that fail
 scikit-learn's subset-invariance check, and the PACE FPCA

@@ -1,6 +1,6 @@
 """Case Study 1: Smoothing, FPCA, and Classification on Phoneme Data.
 
-Runs the Study-1 pipeline against fdars 0.13.0:
+Runs the Study-1 pipeline against fdars 0.14.0:
 1. GCV B-spline smoothing of log-periodogram spectra.
 2. FPCA (4 components) over all 400 observations; variance shares are shares
    of the TOTAL (quadrature-weighted) variance, not of the retained components.
@@ -58,7 +58,7 @@ def main(check: bool = False) -> int:
     the committed file (no figures are written); returns 1 on drift.
 
     Seeds the RNG first (per Determinism Pinning Summary in 89-RESEARCH).
-    FPCATransformer, FPCLDAClassifier, and KFold(5, shuffle=False) are
+    FPCATransformer, FPCLDAClassifier, and StratifiedKFold(5, shuffle=False) are
     all deterministic; no additional random_state arguments are required.
     """
     np.random.seed(42)

@@ -27,8 +27,9 @@ implementations (Table~\ref{tab:crossimpl}).  The reference outputs were
 computed once with \texttt{fda.usc} \citep{febrerobande_fdausc_2012},
 \texttt{roahd} \citep{r_roahd}, \texttt{fdasrvf} \citep{r_fdasrvf}, and
 \texttt{fdapace} \citep{r_fdapace} and committed together with their inputs;
-the \texttt{fdars} side is recomputed by CI whenever the paper, the binding
-sources, or the data change, and a drift gate fails if the table changes.
+the \texttt{fdars} side is recomputed by CI, against the released
+\texttt{fdars}~0.14.0 sources, whenever the paper, the package sources, or the
+data change, and a drift gate fails if the table changes.
 All numbers quoted in this subsection are written by the same script.
 
 \input{sections/crossimpl_table}
@@ -58,7 +59,9 @@ $|\cos| = \ciFpcaUnweightedCos$).  For PACE, both
 libraries use a Gaussian kernel with the same bandwidth, but \texttt{fdars}
 smooths both the mean and the covariance surface with local-constant
 (Nadaraya--Watson) estimators, where \texttt{fdapace} uses local-linear
-smoothing (and, by default, also drops the diagonal raw covariances); the eigenfunctions nevertheless
+smoothing (and, by default, also drops the diagonal raw covariances), and
+\texttt{fdars} uses its fixed default $\sigma^2 = 0.01$ (the simulated noise
+variance is $0.04$) where \texttt{fdapace} estimates $\sigma^2$; the eigenfunctions nevertheless
 agree closely ($|\cos| \geq \ciPaceMinCos$) and both eigenvalue estimates are close to
 the true values.
 
@@ -66,10 +69,9 @@ the true values.
 
 The numerical algorithms reside in the \texttt{fdars-core} crate, which, at
 version 0.48.1 (the version used by \texttt{fdars} 0.14.0), ships
-4{,}115 Rust unit and integration tests.  The PyO3 binding crate
-(\texttt{pyfda}) contains no Rust unit tests of its own---it is tested from
+4{,}115 Rust unit and integration tests.  The PyO3 binding crate (\texttt{fdars}, in the \texttt{pyfda} repository) contains no Rust unit tests of its own---it is tested from
 Python---and CI enforces its code quality: \texttt{cargo fmt --check} checks
-formatting, \texttt{cargo clippy -- -D warnings} promotes warnings to errors,
+formatting, \texttt{cargo clippy --all-targets -- -D warnings} promotes warnings to errors,
 and \texttt{cargo test} builds the crate on both the current stable toolchain
 and the declared minimum supported Rust version (1.83).
 
@@ -88,7 +90,7 @@ fixed inputs that check mathematically verifiable properties of the outputs---in
 correct output shapes, and expected statistical behaviour (for example, that a
 CUSUM chart detects a known mean shift).  Despite the file name, these tests do
 not compare against R; that comparison is the one reported in
-Table~\ref{tab:crossimpl}.  They span depth measures, $L^2$ inner products,
+Table~\ref{tab:crossimpl}.  They span a random-projection depth, $L^2$ inner products,
 Simpson integration, landmark registration, nonparametric regression,
 functional monitoring (CUSUM and EWMA), elastic changepoint detection, and
 prediction metrics.

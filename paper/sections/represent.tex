@@ -67,7 +67,9 @@ n_\mathrm{points})$ NumPy observation matrix shares a common \texttt{argvals}
 evaluation grid and domain \texttt{rangeval}, with optional per-observation
 \texttt{id}, axis \texttt{names}, and sample-level \texttt{metadata}.
 For irregularly sampled data, \texttt{PyIrregFdata} stores per-observation
-grids of differing length, consumed exclusively by the PACE FPCA algorithm.}
+grids of differing length; it is consumed by PACE FPCA, exponential-family
+registration and generalised FPCA, and (after conversion) the sparse elastic
+curve functions.}
 \label{fig:datamodel}
 \end{figure}
 
@@ -187,20 +189,26 @@ variant of the published estimator: mean and covariance are estimated with a
 Gaussian-kernel Nadaraya--Watson (local-constant) smoother rather than local
 linear smoothing, and the measurement-error variance $\sigma^2$ is a
 user-specified parameter (\texttt{sigma2}, default $0.01$) rather than being
-estimated from the data.  The evaluation grid \texttt{work\_grid} defaults to
+estimated from the data; in addition, the diagonal raw covariances, which
+carry $\sigma^2$, are kept in the covariance smoothing, whereas the published
+estimator excludes them.  The evaluation grid \texttt{work\_grid} defaults to
 51 points on $[0, 1]$, so for data observed on another domain
 $[\mathit{lo}, \mathit{hi}]$ it must be passed explicitly, as above, together
-with a bandwidth suited to that scale.  The capability tour
-(Section~\ref{sec:capabilities}) demonstrates this path with a synthetic
-irregularly sampled dataset; see also the FPCA family snippet.
+with a bandwidth suited to that scale.  The capability tour (Section~\ref{sec:fpca-snippet}) demonstrates this path
+on the growth data artificially sparsified to 8 of the 31 ages per child, and
+Table~\ref{tab:crossimpl} compares it with \texttt{fdapace} on synthetic
+sparse trajectories.
 
 There is no top-level \texttt{fdars.IrregFdata} class; the public container is
-\texttt{PyIrregFdata} and the sole public constructor is
-\texttt{irreg\_fdata\_from\_lists}.  The irregular container lives in the
-\texttt{pace\_fpca} module: PACE FPCA consumes it directly, and
+\texttt{PyIrregFdata}, built from user data with
+\texttt{irreg\_fdata\_from\_lists} (exponential-family registration also
+returns its registered curves in this form).  It lives in the
+\texttt{pace\_fpca} module: PACE FPCA and the exponential-family registration
+and generalised-FPCA functions (\texttt{alignment.register\_fpca},
+\texttt{register\_expfam}, \texttt{gfpca\_variational},
+\texttt{gfpca\_two\_step}) consume it directly, and
 \texttt{alignment.sparse\_curves\_from\_irreg} converts it for the sparse
-elastic curve functions.  The DTW family takes series of unequal length as
-separate arrays.
+elastic curve functions.  The pairwise DTW distance and path functions take series of unequal length as separate arrays.
 
 \textbf{Differentiator.}  Among Python FDA packages (see
 Table~\ref{tab:comparison}), scikit-fda provides dense FPCA but no PACE sparse

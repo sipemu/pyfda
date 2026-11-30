@@ -87,8 +87,9 @@ build_diagnostics(
     \texttt{variance\_denominator} field records when a result lacks these
     and the ratios fall back to shares of the retained components), and a
     phase-leakage indicator (the share of retained variance outside the first
-    component); for \texttt{smoothing} it includes the GCV curve and its
-    optimum, effective degrees of freedom, and AIC/BIC approximations; for
+    component); for \texttt{smoothing} it includes the optimal GCV score and effective
+    degrees of freedom with AIC/BIC (and, when the result carries a $\lambda$
+    sweep, the full GCV curve); for
     \texttt{clustering} it includes $k$, cluster sizes and means, and
     amplitude and phase separation between clusters.  No
     language model is involved; the diagnostics are fully reproducible given
@@ -109,9 +110,9 @@ advise(
     provider=None, model=...,
 ) -> Advice
 \end{lstlisting}
-    It accepts the diagnostics
-    dict produced by \texttt{build\_diagnostics} --- never raw data or a
-    result dict directly --- and calls a user-configured language-model
+    It is designed to receive the diagnostics dict produced by
+    \texttt{build\_diagnostics} rather than raw data or a result dict, and
+    calls a user-configured language-model
     provider (Anthropic, OpenAI or an OpenAI-compatible endpoint, Google
     Gemini, or a local Ollama server) to generate parameter recommendations
     framed in terms of the supplied task description and domain context.  The
@@ -121,8 +122,9 @@ advise(
     argument, else the \texttt{FDARS\_ADVISOR\_MODEL} environment variable,
     else the chosen provider's default (\texttt{claude-opus-4-8} for
     Anthropic).  API keys are read
-    from the user's environment and are never embedded in the library.  Because the LLM receives only the structured,
-    deterministic diagnostics as its context, its recommendations trace back
+    from the user's environment and are never embedded in the library.  Because the LLM's only numeric context is the structured,
+    deterministic diagnostics (plus the user's free-text task and domain
+    description), its recommendations trace back
     to computed facts rather than free-form interpretation of raw arrays.
     This \emph{grounding invariant} is what distinguishes the advisor from a
     plain LLM chat interface applied to a data summary: the diagnostics
@@ -136,8 +138,9 @@ advise(
     The check is value-based, not field-based: it rejects numbers that match
     no diagnostic, but it cannot detect a number attributed to the wrong
     quantity or a coarse value that coincides with an unrelated diagnostic,
-    and qualitative statements and the reasoning that connects the numbers
-    pass unchecked.
+    and qualitative statements, the reasoning that connects the numbers, and
+    any numbers outside the evidence fields (interpretation, rationale,
+    caveats) pass unchecked.
 
 \sigheading{\texttt{auto\_tune} --- closed-loop parameter search.}
 \begin{lstlisting}[style=fdarsinput]
@@ -160,8 +163,11 @@ auto_tune(
     violating that guarded diagnostic; other quality measures are not
     checked.  The loop stops when the
     step budget is exhausted, when the guard is violated, when proposed
-    parameters revisit or oscillate, or after a run of non-improving steps;
-    every number it acts on is computed by \texttt{fdars}.
+    parameters revisit or oscillate, after a run of non-improving steps, or
+    immediately (without retry) if the language model returns no usable
+    parameter proposal; apart from the proposed parameter value itself (read
+    from a schema-validated field and clamped to a declared range), every
+    number it acts on is computed by \texttt{fdars}.
 
 The design separates the deterministic grounding step (\texttt{build\_diagnostics})
 from the probabilistic recommendation step (\texttt{advise}), ensuring that

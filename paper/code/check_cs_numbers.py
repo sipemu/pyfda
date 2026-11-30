@@ -2,7 +2,7 @@
 
 Recomputes every number quoted in the four case studies (running each
 ``casestudyN.main(check=True)``, which skips figure output) and fails if any
-committed ``paper/sections/generated/csN_numbers.tex`` differs.
+committed ``paper/sections/csN_numbers.tex`` differs.
 
 Usage::
 

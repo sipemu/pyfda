@@ -48,8 +48,7 @@ small but consistent gain from the preprocessing.
 No.  Repeating the cross-validation on the \emph{registered} spectra drops the
 mean $R^2$ to $\csTwoCVRtwoRegRaw$ for the absorbance curves and $\csTwoCVRtwoRegDtwo$ for their second
 derivatives.  The positions and shapes of the absorption bands encode the
-chemical composition, so the warping that aligns them removes precisely the
-information that predicts fat content.  The registration step is therefore
+chemical composition, so the warping that aligns them removes much of the information that predicts fat content.  The registration step is therefore
 shown as an illustration of the alignment interface, not as preprocessing for
 this regression; in applications where timing is a nuisance (such as the
 growth-velocity curves in Section~\ref{sec:capabilities}), the same interface
@@ -64,8 +63,7 @@ The complete analysis, including every number above, is reproduced by
     registration (\csTwoNShown{} of \csTwoNSamples{} curves shown).  Grey traces: raw spectra.
     Coloured traces: spectra aligned to the Karcher mean.  Bold trace: the
     estimated Karcher mean used as the registration target (iterations capped
-    at \csTwoKarcherIter).  Aligning the absorption peak removes the predictive signal
-    (see text).}
+    at \csTwoKarcherIter).  Aligning the absorption peak destroys most of the predictive signal (see text).}
   \label{fig:cs2-align}
 \end{figure}
 

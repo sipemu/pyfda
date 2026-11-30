@@ -1,6 +1,6 @@
 """Case Study 3: Functional Time Series Forecasting of Daily PM10 Air Pollution.
 
-Runs a genuine functional-time-series forecast against fdars 0.13.0 on the
+Runs a genuine functional-time-series forecast against fdars 0.14.0 on the
 Graz PM10 dataset --- a *real* temporal sequence of curves (one per day), so
 forecasting the next day's curve is a substantive task, not an illustration.
 
