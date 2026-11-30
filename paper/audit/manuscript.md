@@ -642,7 +642,7 @@ max width=
   **sklearn-compatible API**                  $\checkmark$    $\checkmark$        ---                     ---                          ---                      ---
   **Language**                                Rust/Python        Python          Python                    R                            R                      MATLAB
 
-  : Capability comparison of **fdars** 0.14.0 with related functional data analysis software. $\checkmark$ = first-class documented support; *partial* = limited, indirect, or requires glue code; --- = no support found. Where evidence was ambiguous, peer cells were rated down, which favours **fdars** (see text); every peer cell is sourced in `paper/comparisonevidence.md`. Single-purpose packages are discussed in the text. Peer versions (sources accessed 2026-09-08 to 2026-09-24): scikit-fda 0.10.1; FDApy 1.0.3; fda 6.3.0; fda.usc 2.2.0; refund 0.1-40; funData 1.3-9; tidyfun 0.2.0 (with tf 0.5.0); fdaM (fdaM.zip dated 2017-08-08); PACE v2.17. {#tab:comparison}
+  : Capability comparison of **fdars** 0.14.1 with related functional data analysis software. $\checkmark$ = first-class documented support; *partial* = limited, indirect, or requires glue code; --- = no support found. Where evidence was ambiguous, peer cells were rated down, which favours **fdars** (see text); every peer cell is sourced in `paper/comparisonevidence.md`. Single-purpose packages are discussed in the text. Peer versions (sources accessed 2026-09-08 to 2026-09-24): scikit-fda 0.10.1; FDApy 1.0.3; fda 6.3.0; fda.usc 2.2.0; refund 0.1-40; funData 1.3-9; tidyfun 0.2.0 (with tf 0.5.0); fdaM (fdaM.zip dated 2017-08-08); PACE v2.17. {#tab:comparison}
 :::
 
 # Grounded AI Advisor and Scientific Provenance {#sec:advisor}
@@ -824,7 +824,7 @@ Height curves score higher than velocity curves at every dimension (Figure [24]
 
 ## Agreement with independent implementations {#subsec:crossimpl}
 
-Unit tests show that code does what its author intended; they cannot show that the author's intent matches the literature. We therefore compare six `fdars` methods with established, independently written R implementations (Table [2](#tab:crossimpl){reference-type="ref" reference="tab:crossimpl"}). The reference outputs were computed once with `fda.usc` [@febrerobande_fdausc_2012], `roahd` [@r_roahd], `fdasrvf` [@r_fdasrvf], and `fdapace` [@r_fdapace] and committed together with their inputs; the `fdars` side is recomputed by CI, against the released `fdars` 0.14.0 sources, whenever the paper, the package sources, or the data change, and a drift gate fails if the table changes. All numbers quoted in this subsection are written by the same script.
+Unit tests show that code does what its author intended; they cannot show that the author's intent matches the literature. We therefore compare six `fdars` methods with established, independently written R implementations (Table [2](#tab:crossimpl){reference-type="ref" reference="tab:crossimpl"}). The reference outputs were computed once with `fda.usc` [@febrerobande_fdausc_2012], `roahd` [@r_roahd], `fdasrvf` [@r_fdasrvf], and `fdapace` [@r_fdapace] and committed together with their inputs; the `fdars` side is recomputed by CI, against the released `fdars` 0.14.1 sources, whenever the paper, the package sources, or the data change, and a drift gate fails if the table changes. All numbers quoted in this subsection are written by the same script.
 
   -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
   **Method (data)**                               **fdars vs reference**                                   **Agreement**                                                                       **Remark**
@@ -848,11 +848,11 @@ Fraiman--Muniz depth agrees to machine precision. Modified band depth agrees clo
 
 ## Rust layer
 
-The numerical algorithms reside in the `fdars-core` crate, which, at version 0.48.1 (the version used by `fdars` 0.14.0), ships 4,115 Rust unit and integration tests. The PyO3 binding crate (`fdars`, in the `pyfda` repository) contains no Rust unit tests of its own---it is tested from Python---and CI enforces its code quality: `cargo fmt --check` checks formatting, `cargo clippy --all-targets -- -D warnings` promotes warnings to errors, and `cargo test` builds the crate on both the current stable toolchain and the declared minimum supported Rust version (1.83).
+The numerical algorithms reside in the `fdars-core` crate, which, at version 0.48.1 (the version used by `fdars` 0.14.1), ships 4,115 Rust unit and integration tests. The PyO3 binding crate (`fdars`, in the `pyfda` repository) contains no Rust unit tests of its own---it is tested from Python---and CI enforces its code quality: `cargo fmt --check` checks formatting, `cargo clippy --all-targets -- -D warnings` promotes warnings to errors, and `cargo test` builds the crate on both the current stable toolchain and the declared minimum supported Rust version (1.83).
 
 ## Python test suite
 
-At version 0.14.0 the `tests/` directory holds about 6,300 tests; it is exercised by `pytest` on every CI run across Python 3.9 through 3.14. Tests cover the `Fdata` container, numerical operations (smoothing, depth, alignment, regression, monitoring, covariance sampling), the advisor and MCP server, and the dataset loaders.
+At version 0.14.1 the `tests/` directory holds about 6,300 tests; it is exercised by `pytest` on every CI run across Python 3.9 through 3.14. Tests cover the `Fdata` container, numerical operations (smoothing, depth, alignment, regression, monitoring, covariance sampling), the advisor and MCP server, and the dataset loaders.
 
 ## Known-answer and behavioural unit tests
 
@@ -882,9 +882,9 @@ This manuscript is itself a validation artefact. Every code snippet in Section 
 
 # Availability and Installation {#sec:availability}
 
-This paper describes `fdars` 0.14.0. Version 0.14.0, described here, is available from the Python Package Index (PyPI) and can be installed with:
+This paper describes `fdars` 0.14.1. Version 0.14.1, described here, is available from the Python Package Index (PyPI) and can be installed with:
 
-    pip install fdars==0.14.0
+    pip install fdars==0.14.1
 
 Prebuilt binary wheels are provided for Linux (x86 and aarch64), macOS (x86 and aarch64), and Windows (x86). The package targets the CPython stable ABI (`abi3-py39`) and supports Python 3.9 through 3.14.
 

@@ -36,7 +36,7 @@ jobs:
       # case-study numbers) are checked against the package AS RELEASED, so
       # later releases on main do not make the frozen paper "stale". Bump this
       # only together with a deliberate manuscript update.
-      PAPER_PKG_REF: v0.14.0
+      PAPER_PKG_REF: v0.14.1
     steps:
       - uses: actions/checkout@v4
         with:
