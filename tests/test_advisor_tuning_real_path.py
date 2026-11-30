@@ -5,8 +5,14 @@ call fdars for real, which is where the registry lookup, the evaluation grid
 and the runner/diagnostics key mapping are exercised.
 """
 
+import sys
+
 import numpy as np
 import pytest
+
+if sys.version_info < (3, 10):
+    # The real path runs through the MCP dataset registry; mcp needs 3.10+.
+    pytest.skip("mcp requires Python 3.10+", allow_module_level=True)
 
 from fdars.advisor import auto_tune
 from fdars.advisor._schema import Advice, Recommendation, TuneProposal

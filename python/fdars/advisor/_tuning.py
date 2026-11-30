@@ -489,7 +489,7 @@ def run_tuning_loop(
             from fdars.mcp._registry import registry as _registry  # noqa: PLC0415
             _data, _ = _registry.get_dataset(dataset_id)
             n_obs = int(_data.shape[0])
-        except (KeyError, AttributeError):
+        except (ImportError, KeyError, AttributeError):
             n_obs = None
 
     # Run initial fdars call to get the baseline diagnostics
