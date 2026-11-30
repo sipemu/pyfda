@@ -58,7 +58,7 @@ _METRIC_REGISTRY: dict[str, str] = {
 _DEFAULT_METRIC_BY_FAMILY: dict[str, str] = {
     "clustering": "mean_amplitude_separation",
     "smoothing": "optimal_gcv",
-    "basis": "optimal_edf",
+    "basis": "optimal_gcv",
     "regression_cv": "min_cv_error",
     "regression": "r_squared",
     "scoring": "functional_mse",

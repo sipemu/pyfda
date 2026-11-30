@@ -49,7 +49,7 @@ or network connection is needed in offline mode.
 | Method | Tuned parameter | Range | Target metric |
 |---|---|---|---|
 | `"smoothing"` | `n_basis` (`int`) | 4–60 | `optimal_gcv` (lower) |
-| `"basis"` | `lambda_` (`float`) | 1e-6–1e4 | `optimal_edf` (lower) |
+| `"basis"` | `lambda_` (`float`) | 1e-6–1e4 | `optimal_gcv` (lower) |
 | `"fpca"` | `n_comp` (`int`) | 1–20 | `cumulative_variance_explained` (higher) |
 | `"clustering"` | `k` (`int`) | 2–15 | `mean_amplitude_separation` (higher) |
 

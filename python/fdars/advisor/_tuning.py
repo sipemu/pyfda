@@ -78,7 +78,9 @@ _PARAM_REGISTRY: Dict[str, Dict[str, Any]] = {
         "default": 1.0,
         "range": (1e-6, 1e4),
         "log_scale": True,
-        "target_metric": "optimal_edf",
+        # basis_nbasis_cv reports GCV per n_basis but no EDF, so the
+        # target is the optimal GCV score.
+        "target_metric": "optimal_gcv",
         "target_direction": "lower",   # from _METRIC_REGISTRY
         "guard_metrics": {
             # relative_degradation_20pct: current > initial * 1.2
@@ -485,11 +487,9 @@ def run_tuning_loop(
     if _run_method is None and dataset_id:
         try:
             from fdars.mcp._registry import registry as _registry  # noqa: PLC0415
-            _entry = _registry.get(dataset_id)
-            if _entry is not None:
-                _data = _entry[0] if isinstance(_entry, (tuple, list)) else _entry
-                n_obs = int(_data.shape[0]) if hasattr(_data, "shape") else None
-        except Exception:
+            _data, _ = _registry.get_dataset(dataset_id)
+            n_obs = int(_data.shape[0])
+        except (KeyError, AttributeError):
             n_obs = None
 
     # Run initial fdars call to get the baseline diagnostics

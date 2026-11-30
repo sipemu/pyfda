@@ -21,6 +21,20 @@ def _build_basis_diagnostics(raw: dict, **kwargs) -> dict:
     """
     diag: dict = {"method": "basis"}
 
+    # basis_nbasis_cv returns ``nbasis_range`` and ``scores`` (one GCV score
+    # per n_basis when ``criterion == "gcv"``) and no EDF.
+    if (
+        "nbasis_range" in raw
+        and "scores" in raw
+        and raw.get("criterion", "gcv") == "gcv"
+        and "gcv" not in raw
+    ):
+        raw = {
+            **raw,
+            "n_basis_values": raw["nbasis_range"],
+            "gcv": raw["scores"],
+        }
+
     # Branch A: pre-computed GCV curve supplied directly in the result dict.
     if "n_basis_values" in raw and "gcv" in raw:
         n_basis_values = [int(v) for v in raw["n_basis_values"]]
@@ -86,7 +100,6 @@ def _build_basis_diagnostics(raw: dict, **kwargs) -> dict:
 
         data_arr = np.asarray(data_raw, dtype=float)
         av_arr = np.asarray(argvals_raw, dtype=float)
-        # basis_nbasis_cv returns a dict with gcv, n_basis_values, etc.
         cv_result = _basis.basis_nbasis_cv(data_arr, av_arr)
         return _build_basis_diagnostics(cv_result)
 

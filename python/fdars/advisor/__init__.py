@@ -872,6 +872,14 @@ def auto_tune(
     # ------------------------------------------------------------------
     # Run the loop core
     # ------------------------------------------------------------------
+    # Diagnostics such as clustering's mean_amplitude_separation need the
+    # evaluation grid; fetch it from the dataset registry like the MCP path.
+    tune_argvals = None
+    if _run_method is None:
+        from fdars.mcp._registry import registry as _registry  # noqa: PLC0415
+
+        _, tune_argvals = _registry.get_dataset(dataset_id)
+
     trace = run_tuning_loop(
         dataset_id=dataset_id,
         method=method_lc,
@@ -881,6 +889,7 @@ def auto_tune(
         max_steps=max_steps,
         guard_thresholds=guard_thresholds,
         propose_fn_label="llm",
+        argvals=tune_argvals,
         _run_method=_run_method,
         _build_diagnostics=_intercepting_build,
     )

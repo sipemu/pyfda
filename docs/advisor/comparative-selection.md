@@ -148,7 +148,7 @@ parameter is required.
 |---|---|---|
 | `"clustering"` | `mean_amplitude_separation` | higher is better |
 | `"smoothing"` | `optimal_gcv` | lower is better |
-| `"basis"` | `optimal_edf` | lower is better |
+| `"basis"` | `optimal_gcv` | lower is better |
 | `"regression_cv"` | `min_cv_error` | lower is better |
 | `"regression"` | `r_squared` | higher is better |
 | `"scoring"` | `functional_mse` | lower is better |
