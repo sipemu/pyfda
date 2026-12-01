@@ -62,9 +62,9 @@ contents. `load_tecator()` returns the 100 wavelengths, `X` of shape
 
 ### `phoneme.csv` — Phoneme log-periodograms
 **Log-periodograms (256 frequencies)** of spoken phonemes. This is a
-**balanced, seeded subset**: **80 curves from each** of 5 classes
+**balanced subset**: **80 curves from each** of 5 classes
 (`aa`, `ao`, `iy`, `sh`, `dcl`) = **400 rows** (the full ElemStatLearn file
-has 4509 rows across these classes; subset with `numpy` seed 0). Columns:
+has 4509 rows across these classes; subset of 400 rows listed in `phoneme_subset_rows.txt`). Columns:
 `phoneme` (class) then `f001…f256`. `load_phoneme()` returns the frequency
 index, `X` of shape `(400, 256)`, and `meta` with `phoneme`.
 
@@ -115,8 +115,12 @@ illustrate process monitoring; it is **not** measured data and is labelled as
 synthetic wherever it appears.
 
 ## Subsetting / substitutions
-- **Phoneme** is subset from 4509 → 400 rows (80 per class, `numpy` seed 0) to
-  keep the asset small and builds fast; all 256 frequency channels are kept.
+- **Phoneme** is subset from 4509 → 400 rows (80 per class, a fixed random
+  draw kept in original file order) to keep the asset small and builds fast;
+  all 256 frequency channels are kept. The selected rows are listed in
+  `phoneme_subset_rows.txt`; `scripts/phoneme_subset.py SOURCE.csv [--check]`
+  rebuilds or checks `phoneme.csv` from ESL's `phoneme.data` (or the
+  `phoneme` data of the archived R package `ElemStatLearn` 2015.6.26.2).
 - **Tecator** drops the 22 precomputed principal-component columns present in
   the StatLib file, keeping the raw 100-channel spectra + contents.
 - No planned source was down; all four come from their canonical public

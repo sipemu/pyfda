@@ -6,12 +6,13 @@
 \subsection{Smoothing, FPCA, and Classification: Phoneme Data}
 \label{subsec:cs1-phoneme}
 
-We use a balanced, seeded subset of the phoneme log-periodogram data of
+We use a balanced subset of the phoneme log-periodogram data of
 \citet{hastie_buja_tibshirani_1995}: \csOneNCurves{} of the \csOneNFull{} curves
 in the file distributed with \emph{The Elements of Statistical Learning},
 \csOneNPerClass{} from each of \csOneNClasses{} phoneme classes (\textit{aa},
-\textit{ao}, \textit{dcl}, \textit{iy}, \textit{sh}; drawn with \texttt{numpy}
-seed~0), each recorded at \csOneNPoints{} frequency points.  (A related version
+\textit{ao}, \textit{dcl}, \textit{iy}, \textit{sh}; a fixed random draw whose
+row indices are recorded in \texttt{docs/data/phoneme\_subset\_rows.txt}), each
+recorded at \csOneNPoints{} frequency points.  (A related version
 of these data is analysed by \citet{ferraty_vieu_2006}.)  Results on this
 subset are therefore not directly comparable with published results on the
 full data.  Each curve is a digitised acoustic spectrum, and the

@@ -43,7 +43,7 @@ from sklearn.model_selection import cross_val_predict, cross_val_score
 from cs_numbers import emit, fmt, pct as _pct
 
 # Size of the full ESL phoneme.data file the balanced 400-curve subset was drawn
-# from (docs/data/README.md: 4509 rows; subset with numpy seed 0).
+# from (docs/data/README.md: 4509 rows; rows listed in docs/data/phoneme_subset_rows.txt).
 _N_FULL_ESL = 4509
 _N_BASIS = 15          # B-spline basis size for the smoothing illustration
 _N_RAW_SHOWN = 3       # raw curves per class drawn in Figure 1
