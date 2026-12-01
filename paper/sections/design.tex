@@ -95,9 +95,9 @@ object-oriented container (Section~\ref{sec:represent}), the
 \texttt{cluster\_optim} parameter-search orchestrator, the grounded advisor
 module (Section~\ref{sec:advisor}), plotting utilities (\texttt{fdars.plot}),
 ergonomic dataset loaders (\texttt{fdars.datasets}), and the scikit-learn
-estimator wrappers described in Section~\ref{subsec:sklearn}.  The module
-package initialiser registers every native submodule and adds pure-Python
-helpers to its namespace, so both \texttt{fdars.depth.fraiman\_muniz\_1d} and
+estimator wrappers described in Section~\ref{subsec:sklearn}.  The package initialiser (\texttt{python/fdars/\_\_init\_\_.py}) registers every
+native submodule in \texttt{sys.modules} and injects the pure-Python helpers
+(e.g.\ \texttt{cluster\_optim}) into the matching submodule namespaces, so both \texttt{fdars.depth.fraiman\_muniz\_1d} and
 \texttt{from fdars.depth import fraiman\_muniz\_1d} work as users expect.
 
 \subsection{Module Map}
@@ -217,16 +217,17 @@ provide dataset loaders, covariance kernels and evaluation metrics):
     \texttt{inference}, \texttt{explain}, \texttt{simulation} ---
     functional ANOVA, permutation and bootstrap tests, PERMANOVA
     \citep{anderson_2001}, and \emph{localised} two-sample tests that return
-    the regions of the domain where two mean functions differ, by
-    the interval testing procedure \citep{pini_vantini_2016} or simultaneous
-    confidence bands \citep{degras_2011}; model explanation
+    the regions of the domain where two mean functions differ, by the interval testing procedure \citep{pini_vantini_2016}, or by a
+    simultaneous confidence band \citep{degras_2011} for the mean of the
+    row-wise curve differences (which uses the first $\min(n_a, n_b)$ curves
+    of each sample); model explanation
     (FPC-level SHAP, LIME, ALE/PDP, permutation importance, counterfactuals,
     Sobol indices, influence diagnostics, and elastic permutation importance
     in the VEESA pipeline \citep{goode_et_al_2026}); Gaussian-process and
     Karhunen--Lo\`{e}ve (basis-expansion) simulation.
 \end{description}
 
-This organisation mirrors the taxonomy used in the comparison table
+This organisation broadly follows the taxonomy used in the comparison table
 (Table~\ref{tab:comparison}); see Section~\ref{sec:comparison} for a
 side-by-side evaluation of method coverage across peer packages.
 
@@ -246,9 +247,9 @@ A pure-Python scikit-learn-compatible layer (\texttt{fdars.sklearn}, installed
 with the \texttt{[sklearn]} extra) wraps the most commonly used bindings as
 estimator classes.  \nsklearnestimators{}
 estimators pass the full \texttt{check\_estimator} battery
-\citep{pedregosa_sklearn_2011}, covering smoothing and basis transformers,
-FPCA-based regression and classification, depth-based classifiers and outlier
-detectors, and functional clustering estimators (e.g., \texttt{FPCATransformer},
+\citep{pedregosa_sklearn_2011}, covering smoothing, interpolation, imputation and basis transformers, FPCA-,
+PLS- and kernel-based regression, FPCA-, depth- and elastic classifiers,
+outlier detectors, and functional clustering estimators (e.g., \texttt{FPCATransformer},
 \texttt{FPCRegressor}, \texttt{FunctionalKMeans}, \texttt{LRTOutlierDetector}).
 
 Conformance with \texttt{check\_estimator} carries concrete guarantees: the
@@ -264,8 +265,7 @@ Some methods in \texttt{fdars} are deliberately excluded from the estimator
 layer (\nexcludedmethods{} entries in \texttt{fdars.sklearn.EXCLUDED\_METHODS},
 each with a recorded reason) because they do not fit the scikit-learn
 estimator contract: they are sensitive to sample order, take ragged or
-non-standard inputs, return non-standard outputs, restrict the response
-domain, or are themselves search or testing procedures --- for example, paired elastic alignment
+non-standard inputs, return non-standard outputs, restrict the response domain, are stateful streaming monitors, or are themselves search or testing procedures --- for example, paired elastic alignment
 (\texttt{alignment.elastic\_align\_pair}) and the Karcher mean
 (\texttt{alignment.karcher\_mean}) produce batch-dependent outputs that fail
 scikit-learn's subset-invariance check, and the PACE FPCA

@@ -60,7 +60,7 @@ differing length.
   \draw[arr] (matrix.east) -- (names.west);
   \draw[arr] (matrix.east) -- (meta.west);
   \draw[arr, dashed] (rangeval.south) -- (irreg.north)
-    node[midway, right, font=\footnotesize] {irregular regime};
+    node[midway, right, font=\footnotesize] {separate container (irregular regime)};
 \end{tikzpicture}
 \caption{The \texttt{Fdata} data model.  An $(n_\mathrm{obs} \times
 n_\mathrm{points})$ NumPy observation matrix shares a common \texttt{argvals}
@@ -88,8 +88,7 @@ the same $n_\mathrm{points}$ grid points, \texttt{fdars} uses the
 
   \item \textbf{\texttt{argvals}} --- a one-dimensional array of $n_\mathrm{points}$
     grid points (the evaluation abscissae).  When omitted, the integer index
-    grid $0, 1, \ldots, n_\mathrm{points}-1$ is used (for 2-D data the grids
-    are inferred from the array shape).  For the Berkeley Growth Study \citep{tuddenham_snyder_1954}, for example,
+    grid $0, 1, \ldots, n_\mathrm{points}-1$ is used (for surfaces supplied as a 3-D array the integer grids are inferred from its shape).  For the Berkeley Growth Study \citep{tuddenham_snyder_1954}, for example,
     \texttt{argvals} holds the 31 measurement ages (years $1$--$18$).
 
   \item \textbf{\texttt{rangeval}} --- a two-tuple

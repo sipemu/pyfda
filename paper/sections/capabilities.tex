@@ -4,8 +4,9 @@
 \section{Capability Tour}
 \label{sec:capabilities}
 
-\texttt{fdars} exposes \npubliccallables{} public callables across
-\nsubmodules{} analysis submodules, covering all fourteen capability areas of
+\texttt{fdars} exposes \npubliccallables{} public module-level callables across
+\nsubmodules{} analysis submodules (\ncallables{} including the 28
+\texttt{Fdata} entries), covering all fourteen capability areas of
 Table~\ref{tab:comparison}.
 The \ncoverage{} callables backed by at least one curated peer-reviewed
 reference are tracked in the machine-readable scientific-provenance layer
@@ -98,8 +99,9 @@ comparison.
 
 Functional depth ranks observations by centrality relative to the full
 sample~\citep{fraiman_muniz_2001}.
-fdars offers Fraiman--Muniz \citep{fraiman_muniz_2001}, band, modal and
-random-projection \citep{cuevas_febrero_fraiman_2007}, and random Tukey
+fdars offers Fraiman--Muniz \citep{fraiman_muniz_2001}, band
+\citep{lopez_pintado_romo_2009}, modal and random-projection
+\citep{cuevas_febrero_fraiman_2007}, and random Tukey
 \citep{cuesta_albertos_nieto_reyes_2008} depths via the \texttt{Fdata.depth()} method, and modified band depth
 \citep{lopez_pintado_romo_2009} via \texttt{depth.modified\_band\_1d}.
 The \texttt{fdars.outliers} submodule adds shape-, magnitude-, and
@@ -548,8 +550,8 @@ the reasoning itself is not verified (Section~\ref{sec:advisor}).
   \includegraphics[width=\linewidth]{figures/tour_advisor}
   \caption{The advisor's offline FPCA diagnostic: per-component (bars) and
   cumulative (line) share of the total variance for the three retained
-  components.  These are the exact, computed
-  quantities its grounded, LLM-free guidance reasons over.}
+  components.  These are the exact, LLM-free quantities that the optional \texttt{advise()}
+  step receives and against which the numbers it cites are checked.}
   \label{fig:tour-advisor}
 \end{figure}
 

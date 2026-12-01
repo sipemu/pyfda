@@ -14,8 +14,9 @@ produced with AI assistance, independent validation is treated as a first-class
 design constraint rather than an afterthought: every layer of the stack is
 guarded by automated checks that run on each commit, results are compared with
 independent implementations (Section~\ref{subsec:crossimpl}), and this
-manuscript is itself a reproducibility artefact whose code snippets and figures
-are regenerated and verified in CI.
+manuscript is itself a reproducibility artefact whose code snippets and
+generated numbers are regenerated and checked against the committed sources in
+CI, and whose figures are regenerated deterministically.
 
 \subsection{Agreement with independent implementations}
 \label{subsec:crossimpl}
@@ -77,11 +78,14 @@ and the declared minimum supported Rust version (1.83).
 
 \subsection{Python test suite}
 
-At version 0.14.1 the \texttt{tests/} directory holds about 6{,}300 tests; it is exercised by \texttt{pytest}
-on every CI run across Python~3.9 through~3.14.
-Tests cover the \texttt{Fdata} container, numerical operations (smoothing,
-depth, alignment, regression, monitoring, covariance sampling), the advisor
-and MCP server, and the dataset loaders.
+At version 0.14.1 the \texttt{tests/} directory holds about 6{,}300 tests,
+about 4{,}300 of which are the parametrised scikit-learn conformance checks in
+\texttt{tests/sklearn/}; CI runs the suite with \texttt{pytest} across
+Python~3.9 through~3.14 (the conformance checks in a separate job with
+scikit-learn installed).  The remaining tests cover the \texttt{Fdata}
+container, numerical operations (smoothing, depth, alignment, regression,
+monitoring, covariance sampling), the advisor and MCP server (MCP on
+Python~$\geq$~3.10), and the dataset loaders.
 
 \subsection{Known-answer and behavioural unit tests}
 

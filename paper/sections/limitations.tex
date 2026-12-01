@@ -9,7 +9,7 @@
   \item \textbf{Partial provenance.}  Only \ncoverage{} of \ncallables{}
     callables (including \texttt{Fdata} methods) currently have curated,
     author-verified paper entries.  Of the rest, 308 carry only candidate
-    references flagged \texttt{curated: false} (for 81 of these the only candidate is an empty placeholder or stub entry), and 243 have no reference entry yet.
+    references flagged \texttt{curated: false} (for 81 of these the only candidate is an empty placeholder or stub entry), and 245 have no reference entry yet.
   \item \textbf{Advisor quality is unmeasured.}  The advisor's grounding
     invariant is enforced and tested, but the usefulness of the recommendations
     a real language model produces has not been evaluated
@@ -18,8 +18,10 @@
     supported by PACE FPCA, exponential-family registration and generalised
     FPCA, and sparse elastic curve analysis; partial-curve conformal
     prediction accepts a new curve observed at sparse times, and the pairwise
-    DTW and elastic time-series distance and path functions accept series of
-    unequal length.  The other methods expect curves on a common grid.
+    DTW, soft-DTW, elastic time-series, shape-based-distance and
+    global-alignment-kernel functions, as well as elastic partial matching,
+    accept series of unequal length.  Most other methods expect curves on a
+    common grid.
   \item \textbf{Limited external validation.}  Six methods are checked against
     independent implementations (Table~\ref{tab:crossimpl}); the remainder rely
     on known-answer and behavioural unit tests.

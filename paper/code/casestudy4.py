@@ -9,8 +9,8 @@ components; the whole search is wrapped in an outer repeated cross-validation
 
 Two scalar baselines are scored under the identical outer CV:
 - logistic regression on the final (age-18) height;
-- logistic regression on the heights at ages 12 and 18 (an expert's hand-picked
-  "before and after puberty" pair).
+- logistic regression on the heights at ages 12 (girls on average temporarily
+  taller) and 18 (adult height), an expert's hand-picked pair.
 
 Writes two deterministic committed figures to paper/figures/:
 - cs4_growth_gridsearch.pdf -- inner-CV accuracy per (representation, n_components)

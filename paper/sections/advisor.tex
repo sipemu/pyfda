@@ -52,12 +52,13 @@ the evidence in \texttt{paper/comparison\_evidence.md}).
 }
 \caption{Advisor and scientific-provenance data flow.
 \texttt{build\_diagnostics} is entirely deterministic (no LLM);
-\texttt{advise} queries a user-configured language-model provider using only
-the structured diagnostics as context;
+\texttt{advise} queries a user-configured language-model provider whose only
+numeric context is the structured diagnostics (plus the user's task and domain
+description);
 \texttt{auto\_tune} iterates both in a bounded closed-loop.
 The provenance map (\texttt{\_references\_map.json}) feeds
-\texttt{fdars\_method\_references}, an MCP tool that resolves callable names
-to peer-reviewed papers at query time; this path is independent of the
+\texttt{fdars\_method\_references}, an MCP tool that resolves callable names to their candidate papers (with a
+\texttt{curated} flag) at query time; this path is independent of the
 advisor loop.}
 \label{fig:advisor}
 \end{figure}
@@ -149,23 +150,28 @@ auto_tune(
     max_steps=10, guard=True, ...
 )
 \end{lstlisting}
+        It operates on a dataset stored in the MCP server's handle registry
+    (\texttt{fdars.mcp}, Python $\geq$ 3.10 with the \texttt{mcp} extra) and
+    tunes one scalar per method: the number of basis functions for smoothing,
+    the penalty $\lambda$ for basis selection, the number of components for
+    FPCA and $k$ for clustering.
     A closed-loop parameter search that iterates
     \texttt{build\_diagnostics} $\to$ \texttt{advise} $\to$ re-fit in a
     bounded loop (at most \texttt{max\_steps} iterations).  With the
     default \texttt{guard=True}, a method-specific guard re-checks one
     secondary diagnostic after every re-fit---FPCA tuning stops if the
-    phase-leakage indicator exceeds 0.5, smoothing tuning if the effective
-    degrees of freedom exceed 0.9 times the number of observed curves in
-    the registered dataset (this guard is skipped when that count is
-    unavailable), basis-penalty tuning if the optimal
-    GCV score degrades by more than 20\%, and clustering tuning on a cluster
-    of size below 2---so the loop cannot improve its target metric by
+    phase-leakage indicator exceeds 0.5, smoothing tuning if the per-curve
+    effective degrees of freedom exceed 0.9 times the number of grid points,
+    basis-penalty tuning if GCV selects the largest number of basis functions
+    searched, and clustering tuning on a cluster of size below 2---so the loop cannot improve its target metric by
     violating that guarded diagnostic; other quality measures are not
     checked.  The loop stops when the
     step budget is exhausted, when the guard is violated, when proposed
     parameters revisit or oscillate, after a run of non-improving steps, or
     immediately (without retry) if the language model returns no usable
-    parameter proposal; apart from the proposed parameter value itself (read
+    parameter proposal; a proposal whose evidence fails the grounding check,
+    or a provider error, aborts the run with an exception rather than a
+    recorded stop.  Apart from the proposed parameter value itself (read
     from a schema-validated field and clamped to a declared range), every
     number it acts on is computed by \texttt{fdars}.
 
@@ -200,14 +206,13 @@ quality.
 \subsection{Scientific-Provenance Layer}
 
 \texttt{fdars} ships a machine-readable provenance map,
-\texttt{python/fdars/\_references\_map.json}, that indexes 341 of
-the \ncallables{} public callables; 260 of them are linked to at least one
+\texttt{python/fdars/\_references\_map.json}, that indexes 341 of the \ncallables{} callables (including the \texttt{Fdata} entries); 260 of them are linked to at least one
 identified candidate foundational paper from which their algorithms derive,
 4 (the functional spatial depths) only to a record whose source is not yet
 identified, and the remaining 77 appear only in 9 placeholder records
 grouping not-yet-attributed callables.  The map contains \ndocpapers{}
-identified candidate papers (87 with DOIs or arXiv identifiers) plus that
-unattributed stub, of which 6 are author-verified; at
+identified candidate papers (87 with DOIs or arXiv identifiers; 6
+author-verified) plus that unattributed stub; at
 present \ncoverage{} of the \ncallables{} callables (\npubliccallables{} module
 callables plus the 28 \texttt{Fdata} entries: \nfdata{} public methods and the
 constructor) have at least one author-verified paper entry, so coverage is
@@ -242,11 +247,13 @@ manually and can lag the bundled map).
 The evidence dossiers in \texttt{paper/comparison\_evidence.md} confirm that
 none of the peer FDA packages surveyed --- scikit-fda, FDApy, R \texttt{fda},
 \texttt{fda.usc}, \texttt{refund}, \texttt{funData}/\texttt{tidyfun}, or
-Matlab \texttt{fdaM}/PACE --- provides either a grounded parameter advisor or
+MATLAB \texttt{fdaM}/PACE --- provides either a grounded parameter advisor or
 a machine-readable scientific-provenance layer (see the ``Grounded advisor +
 scientific provenance'' row in Table~\ref{tab:comparison}, which shows
 \checkmark{} only for \texttt{fdars}).  These two contributions address
 distinct barriers to adoption: the advisor lowers the methodological cost of
 parameter selection for applied users, while the provenance layer gives
-researchers a traceable link from any \texttt{fdars} result back to the
-peer-reviewed literature from which the method derives.
+researchers a traceable, explicitly flagged link from many \texttt{fdars}
+callables (260 of \ncallables{} to an identified candidate paper, \ncoverage{}
+to an author-verified one) back to the literature from which the method
+derives.

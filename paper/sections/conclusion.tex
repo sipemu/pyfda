@@ -11,10 +11,12 @@ classification, scalar- and function-on-function regression, functional time
 series, statistical process monitoring, conformal prediction, density and
 Fr\'{e}chet methods, localised group-difference testing, and metric
 computations including dynamic time warping---together with a scikit-learn-compatible estimator layer of
-\nsklearnestimators{} estimators, as documented in Table~\ref{tab:comparison}.
+\nsklearnestimators{} estimators (capability areas compared in Table~\ref{tab:comparison}).
 Where we could check it against independent implementations, its numerics
-agree closely with them; the remaining differences are small or trace to
-documented modelling choices (Table~\ref{tab:crossimpl}).
+agree to within numerical precision or within a few per cent; the larger
+differences (up to 7\% for the $L^2$ distance and 13\% for the second PACE
+eigenvalue) trace to documented differences in quadrature and smoothing
+(Table~\ref{tab:crossimpl}).
 Two components were not found in any of the packages we compared: a grounded parameter-advisor module that structures method
 diagnostics into an LLM-interpretable representation for context-aware guidance,
 and a machine-readable scientific-provenance layer linking \ndocpapers{}

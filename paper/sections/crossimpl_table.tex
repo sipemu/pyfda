@@ -26,9 +26,9 @@ Dense FPCA, 4 components (growth) & \texttt{Fdata.to\_pc} vs fda.usc~2.2.0 \text
 \addlinespace
 $L^2$ distance matrix (growth) & \texttt{metric.lp\_self\_1d} vs fda.usc~2.2.0 \texttt{metric.lp} & max rel.\ diff.\ 7.0\% & reference $=$ trapezoid rule (reproduced to $<10^{-12}$); fdars' rule is exact for quadratics on this grid \\
 \addlinespace
-Elastic Karcher mean (20 phase-shifted bumps) & \texttt{alignment.karcher\_mean} vs fdasrvf~2.5.0 \texttt{time\_warping} & rel.\ $L^2$ diff.\ 1.7\%; peak 0.949 vs 0.950 & cross-sectional mean peak is 0.511 \\
+Elastic Karcher mean (20 phase-shifted bumps, amplitudes 0.8--1.2) & \texttt{alignment.karcher\_mean} vs fdasrvf~2.5.0 \texttt{time\_warping} & rel.\ $L^2$ diff.\ 1.7\%; peak 0.949 vs 0.950 & cross-sectional mean peak is 0.511 \\
 \addlinespace
-PACE sparse FPCA (120 curves, 4--8 obs.\ each) & \texttt{pace\_fpca.pace\_fpca} vs fdapace~0.6.0 \texttt{FPCA} & eigenfunction $|\cos|$ 0.993, 0.992; $\hat\lambda=(3.96, 0.86)$ vs $(3.69, 0.99)$ & true $\lambda=(4, 1)$; same Gaussian kernel and bandwidth, but fdars smooths mean and covariance local-constant, fdapace local-linear \\
+PACE sparse FPCA (120 curves, 4--8 obs.\ each) & \texttt{pace\_fpca.pace\_fpca} vs fdapace~0.6.0 \texttt{FPCA} & eigenfunction $|\cos|$ 0.993, 0.992; $\hat\lambda=(3.96, 0.86)$ vs $(3.69, 0.99)$ & true $\lambda=(4, 1)$; same Gaussian kernel and bandwidth, but fdars smooths mean and covariance local-constant and keeps the diagonal of the raw covariance, while fdapace smooths local-linear and drops the diagonal (measurement error) \\
 \bottomrule
 \end{tabular}
 \end{table}

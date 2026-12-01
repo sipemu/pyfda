@@ -169,7 +169,7 @@ def _rows() -> list[tuple[str, str, str, str]]:
                   / np.trapezoid(fmean_r ** 2, tt))
     _MACROS["ciKarcherRel"] = f"{100 * rel:.1f}"
     rows.append((
-        r"Elastic Karcher mean (20 phase-shifted bumps)",
+        r"Elastic Karcher mean (20 phase-shifted bumps, amplitudes 0.8--1.2)",
         rf"\texttt{{alignment.karcher\_mean}} vs fdasrvf~{_ver('fdasrvf')} \texttt{{time\_warping}}",
         rf"rel.\ $L^2$ diff.\ {100 * rel:.1f}\%; peak {fmean.max():.3f} vs {fmean_r.max():.3f}",
         rf"cross-sectional mean peak is {B.mean(axis=0).max():.3f}",
@@ -195,7 +195,9 @@ def _rows() -> list[tuple[str, str, str, str]]:
         rf"eigenfunction $|\cos|$ {pc_cos[0]:.3f}, {pc_cos[1]:.3f}; "
         rf"$\hat\lambda=({lam[0]:.2f}, {lam[1]:.2f})$ vs $({lam_r[0]:.2f}, {lam_r[1]:.2f})$",
         r"true $\lambda=(4, 1)$; same Gaussian kernel and bandwidth, but fdars "
-        r"smooths mean and covariance local-constant, fdapace local-linear",
+        r"smooths mean and covariance local-constant and keeps the diagonal of the "
+        r"raw covariance, while fdapace smooths local-linear and drops the diagonal "
+        r"(measurement error)",
     ))
     return rows
 
