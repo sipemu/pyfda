@@ -80,7 +80,7 @@ Selected modules (30 in total; see the [documentation](https://sipemu.github.io/
 | `fdars.spm` | Statistical process monitoring (Phase I/II, EWMA, CUSUM) |
 | `fdars.classification` | Classification (LDA, QDA, k-NN, kernel with cross-validation) |
 | `fdars.tolerance` | Tolerance bands (FPCA, conformal, Degras SCB) |
-| `fdars.conformal` | Conformal prediction (split, jackknife+) |
+| `fdars.conformal` | Split-conformal prediction (regression, classification, elastic models, partially observed curves) |
 | `fdars.simulation` | Simulation (Karhunen-Loève, Gaussian processes) |
 | `fdars.explain` | Explainability (SHAP, PDP, permutation importance, significant regions) |
 
@@ -94,7 +94,7 @@ pip install maturin numpy
 maturin develop --release
 ```
 
-The package exposes 30 analysis submodules with 556 public callables (plus the `Fdata` class and the scikit-learn, advisor, plotting and MCP layers), with zero-copy NumPy conversion. Requires Python >= 3.9.
+The package exposes 30 analysis submodules with 558 public callables (plus the `Fdata` class and the scikit-learn, advisor, plotting and MCP layers), with zero-copy NumPy conversion. Requires Python >= 3.9.
 
 **[Documentation](https://sipemu.github.io/pyfda/)**
 

@@ -1,6 +1,6 @@
 # fdars — Functional Data Analysis for Python
 
-> High-performance functional data analysis toolkit powered by Rust via PyO3. Provides depth measures, basis representations, smoothing, clustering, elastic alignment, regression (scalar-on-function, function-on-scalar, Fréchet), outlier detection, functional time series, seasonal decomposition, SPM control charts, conformal prediction, density FDA, and more. 30 public submodules, 556 public callables.
+> High-performance functional data analysis toolkit powered by Rust via PyO3. Provides depth measures, basis representations, smoothing, clustering, elastic alignment, regression (scalar-on-function, function-on-scalar, Fréchet), outlier detection, functional time series, seasonal decomposition, SPM control charts, conformal prediction, density FDA, and more. 30 public submodules, 558 public callables.
 
 [Documentation](https://sipemu.github.io/pyfda/)
 [Reference](https://sipemu.github.io/pyfda/reference/)
@@ -226,7 +226,7 @@ Each entry: `module.function(signature)` — one-line purpose. Where available, 
 - `classification.kernel_classify_from_distances(func_dists, labels, h_func=1.0, h_scalar=1.0)` — Kernel classification from a precomputed functional distance matrix.
 - `classification.knn_classify_from_distances(dist_matrix, labels, k=5)` — k-NN classification from a precomputed distance matrix.
 
-### fdars.clustering (18 functions)
+### fdars.clustering (20 functions)
 
 - `clustering.PyDtwKMeansFit(...)` — Opaque handle wrapping a fitted fdars-core DTW k-means model (DtwKMeansResult).
 - `clustering.PyDtwKMeansMultivariateFit(...)` — Opaque handle wrapping a fitted multivariate DTW k-means model.
@@ -234,6 +234,8 @@ Each entry: `module.function(signature)` — one-line purpose. Where available, 
 - `clustering.align_cluster_fd(data, argvals, k=2, max_iter=20, seed=42, use_amplitude_only=True, elastic_lambda=0.0, karcher_max_iter=15, karcher_tol=0.0001, warp_class='elastic', affine_metric='l2', affine_domain='full', affine_extrapolation='boundary', max_dilation=0.15, max_shift=0.15, affine_grid_size=21, affine_max_iter=20, affine_tol=1e-06, center_warps=True, affine_optim_tol=1e-10)` — Elastic-alignment functional clustering.
 - `clustering.calinski_harabasz(dist_matrix, labels)` — Calinski-Harabasz index for cluster quality (from distance matrix).
 - `clustering.calinski_harabasz_data(data, argvals, labels)` — Calinski-Harabasz index for cluster quality (from data and argvals).
+- `clustering.cluster_init(data, argvals=None, k=2, seed=42)` — k-means++ seeding: pick ``k`` initial centers (R ``cluster.init``).
+- `clustering.cluster_optim(data, argvals, k_range, criterion='silhouette', max_iter=100, tol=1e-06, seed=42)` — Select the number of clusters over ``k_range`` (R ``cluster.optim``).
 - `clustering.dbscan_fd(data, argvals, eps=0.5, min_points=3)` — Density-based spatial clustering of functional data (DBSCAN).
 - `clustering.dtw_kmeans(data, n_clusters=2, n_init=10, max_iter=50, tol=1e-06, seed=0, window='none', radius=None, window_fraction=None, max_slope=None, init=None, dba_max_iter=30, dba_tol=1e-05)` — DTW k-means clustering with DBA centroids (tslearn TimeSeriesKMeans(metric="dtw")).
 - `clustering.dtw_kmeans_multivariate(data, n_clusters=2, n_init=10, max_iter=50, tol=1e-06, seed=0, window='none', radius=None, window_fraction=None, max_slope=None, init=None, dba_max_iter=30, dba_tol=1e-05)` — DTW k-means of multivariate (d, m) series with multivariate DBA centroids.
@@ -692,7 +694,7 @@ Each entry: `module.function(signature)` — one-line purpose. Where available, 
 
 ## Scientific Provenance & Cross-Language Implementations
 
-Coverage: 33 of 584 callables (including 28 Fdata class methods) have curated primary-paper entries.
+Coverage: 33 of 586 callables (including 28 Fdata class methods) have curated primary-paper entries.
 Uncurated callables are absent from this section. A consumer MAY synthesize
 provenance for uncurated callables but MUST flag each synthesized citation as
 ungrounded (grounded: false) — never present synthesized provenance as curated.
@@ -748,7 +750,7 @@ ungrounded (grounded: false) — never present synthesized provenance as curated
 - `regression.fregre_lm` — Ramsay, J.O., Dalzell, C.J. (1991) doi:10.1111/j.2517-6161.1991.tb01844.x
 - `regression.predict_fregre_lm` — Ramsay, J.O., Dalzell, C.J. (1991) doi:10.1111/j.2517-6161.1991.tb01844.x
 
-> 551 of 584 total callables are not yet curated and are absent from this section.
+> 553 of 586 total callables are not yet curated and are absent from this section.
 > A consumer MAY synthesize provenance for these callables but MUST structurally
 > flag each synthesized citation as ungrounded: { "grounded": false } per citation.
 > Never present synthesized provenance as curated data from this file.

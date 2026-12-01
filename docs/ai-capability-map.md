@@ -2,7 +2,7 @@
 
 This page is the human-readable companion to the machine-readable [`llms.txt`](https://sipemu.github.io/pyfda/llms.txt) digest. It lists every public callable in the `fdars` library, grouped by submodule.
 
-**30 submodules &middot; 556 public callables** — all generated offline from the committed capability map. AI agents: use `fdars_list_capabilities()` (MCP tool) or [llms.txt](https://sipemu.github.io/pyfda/llms.txt) for the machine-readable form.
+**30 submodules &middot; 558 public callables** — all generated offline from the committed capability map. AI agents: use `fdars_list_capabilities()` (MCP tool) or [llms.txt](https://sipemu.github.io/pyfda/llms.txt) for the machine-readable form.
 
 ## Module Index
 
@@ -11,7 +11,7 @@ This page is the human-readable companion to the machine-readable [`llms.txt`](h
 | [`fdars.alignment`](#alignment) | Elastic alignment, SRSF registration, Karcher mean, elastic FPCA | 144 |
 | [`fdars.basis`](#basis) | Basis representations — B-spline, Fourier, functional PCA | 21 |
 | [`fdars.classification`](#classification) | Functional classifiers — k-nearest neighbours, SVM, centroid-based | 9 |
-| [`fdars.clustering`](#clustering) | Functional k-means, fuzzy, GMM, and elastic clustering | 18 |
+| [`fdars.clustering`](#clustering) | Functional k-means, fuzzy, GMM, and elastic clustering | 20 |
 | [`fdars.conformal`](#conformal) | Conformal prediction and classification bands | 14 |
 | [`fdars.covariance`](#covariance) | Kernel covariance functions for Gaussian processes over functions | 14 |
 | [`fdars.datasets`](#datasets) | Built-in datasets — Canadian weather, Tecator, phoneme, growth, and more | 7 |
@@ -256,6 +256,8 @@ Functional k-means, fuzzy, GMM, and elastic clustering.
 | `align_cluster_fd` | `(data, argvals, k=2, max_iter=20, seed=42, use_amplitude_only=True, elastic_lambda=0.0, karcher_max_iter=15, karcher_tol=0.0001, warp_class='elastic', affine_metric='l2', affine_domain='full', affine_extrapolation='boundary', max_dilation=0.15, max_shift=0.15, affine_grid_size=21, affine_max_iter=20, affine_tol=1e-06, center_warps=True, affine_optim_tol=1e-10)` | Elastic-alignment functional clustering. |
 | `calinski_harabasz` | `(dist_matrix, labels)` | Calinski-Harabasz index for cluster quality (from distance matrix). |
 | `calinski_harabasz_data` | `(data, argvals, labels)` | Calinski-Harabasz index for cluster quality (from data and argvals). |
+| `cluster_init` | `(data, argvals=None, k=2, seed=42)` | k-means++ seeding: pick ``k`` initial centers (R ``cluster.init``). |
+| `cluster_optim` | `(data, argvals, k_range, criterion='silhouette', max_iter=100, tol=1e-06, seed=42)` | Select the number of clusters over ``k_range`` (R ``cluster.optim``). |
 | `dbscan_fd` | `(data, argvals, eps=0.5, min_points=3)` | Density-based spatial clustering of functional data (DBSCAN). |
 | `dtw_kmeans` | `(data, n_clusters=2, n_init=10, max_iter=50, tol=1e-06, seed=0, window='none', radius=None, window_fraction=None, max_slope=None, init=None, dba_max_iter=30, dba_tol=1e-05)` | DTW k-means clustering with DBA centroids (tslearn TimeSeriesKMeans(metric="dtw")). |
 | `dtw_kmeans_multivariate` | `(data, n_clusters=2, n_init=10, max_iter=50, tol=1e-06, seed=0, window='none', radius=None, window_fraction=None, max_slope=None, init=None, dba_max_iter=30, dba_tol=1e-05)` | DTW k-means of multivariate (d, m) series with multivariate DBA centroids. |

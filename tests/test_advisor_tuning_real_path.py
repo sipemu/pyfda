@@ -90,7 +90,7 @@ def test_basis_diagnostics_read_basis_nbasis_cv_output(dataset_id):
 
 
 def test_smoothing_guard_sees_the_curve_count(dataset_id, monkeypatch):
-    """The edf guard gets n_obs from the registry (it used to be always None)."""
+    """The edf guard gets the points per curve from the registry."""
     import fdars.advisor._tuning as tuning
 
     seen = []
@@ -110,4 +110,44 @@ def test_smoothing_guard_sees_the_curve_count(dataset_id, monkeypatch):
         max_steps=1,
         guard_thresholds={"optimal_edf": "upper_fraction"},
     )
-    assert seen and all(n == registry.get_dataset(dataset_id)[0].shape[0] for n in seen)
+    assert seen and all(n == registry.get_dataset(dataset_id)[0].shape[1] for n in seen)
+
+
+def test_basis_guard_fires_at_upper_boundary():
+    from fdars.advisor._tuning import _check_guards
+
+    rule = {"optimal_n_basis": "at_upper_boundary"}
+    inside = {"optimal_n_basis": 12, "n_basis_values": list(range(4, 21))}
+    edge = {"optimal_n_basis": 20, "n_basis_values": list(range(4, 21))}
+    assert _check_guards(inside, rule, inside) == []
+    assert len(_check_guards(edge, rule, edge)) == 1
+
+
+def test_smoothing_guard_compares_with_points_per_curve():
+    from fdars.advisor._tuning import _check_guards
+
+    rule = {"optimal_edf": "upper_fraction"}
+    assert _check_guards({"optimal_edf": 40.0}, rule, {}, n_obs=51) == []
+    assert len(_check_guards({"optimal_edf": 47.0}, rule, {}, n_obs=51)) == 1
+
+
+@pytest.mark.parametrize("method, param, cap", [("fpca", "n_comp", 10), ("clustering", "k", 6)])
+def test_tuned_parameter_capped_by_number_of_curves(dataset_id, method, param, cap):
+    """n_comp <= n_curves // 2 and k <= n_curves // 3 (20 curves here)."""
+    trace = run_tuning_loop(
+        dataset_id,
+        method,
+        {param: 3},
+        _PARAM_REGISTRY[method]["target_metric"],
+        lambda params, history: {param: 15},
+        max_steps=1,
+        guard_thresholds={},
+        argvals=registry.get_dataset(dataset_id)[1],
+    )
+    assert trace.steps[0].param_after == cap
+
+
+@pytest.mark.parametrize("max_steps", [0, 21])
+def test_max_steps_bounds(dataset_id, max_steps):
+    with pytest.raises(ValueError, match="between 1 and 20"):
+        auto_tune(dataset_id, "fpca", max_steps=max_steps, provider=_ProposeOnce("n_comp", 4))

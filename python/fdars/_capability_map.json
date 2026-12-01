@@ -848,6 +848,14 @@
       "purpose": "Calinski-Harabasz index for cluster quality (from data and argvals).",
       "sig": "(data, argvals, labels)"
     },
+    "cluster_init": {
+      "purpose": "k-means++ seeding: pick ``k`` initial centers (R ``cluster.init``).",
+      "sig": "(data, argvals=None, k=2, seed=42)"
+    },
+    "cluster_optim": {
+      "purpose": "Select the number of clusters over ``k_range`` (R ``cluster.optim``).",
+      "sig": "(data, argvals, k_range, criterion='silhouette', max_iter=100, tol=1e-06, seed=42)"
+    },
     "dbscan_fd": {
       "purpose": "Density-based spatial clustering of functional data (DBSCAN).",
       "sig": "(data, argvals, eps=0.5, min_points=3)"

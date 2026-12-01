@@ -75,7 +75,7 @@ python -c "import fdars; print([n for n in dir(fdars.depth) if not n.startswith(
 # Or via MCP tool (requires mcp>=2.0.0, Python 3.10+):
 # fdars_list_capabilities(module="depth")
 
-# Browse the full API digest (556 public module callables + 28 Fdata class methods = 584 total):
+# Browse the full API digest (558 public module callables + 28 Fdata class methods = 586 total):
 # https://sipemu.github.io/pyfda/llms.txt
 ```
 
@@ -185,7 +185,7 @@ Return:
       "curated": True
     }
   ],
-  "coverage": "33/584",
+  "coverage": "33/586",
   "version": "..."
 }
 
@@ -251,7 +251,7 @@ Return:
       "curated": False
     }
   ],
-  "coverage": "33/584",
+  "coverage": "33/586",
   "version": "..."
 }
 

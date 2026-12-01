@@ -2,14 +2,14 @@
 
 > Curated primary paper references for fdars functional data analysis methods.  
 > Generated offline from `python/fdars/_references_map.json`.  
-> **33/584 callables** have at least one curated primary-paper entry.  
+> **33/586 callables** have at least one curated primary-paper entry.  
 > Uncurated callables are absent; see the [AI Capability Map](ai-capability-map.md) for the full callable surface.
 
 ## Coverage
 
-**33 of 584 public callables** have at least one curated primary-paper entry.
+**33 of 586 public callables** have at least one curated primary-paper entry.
 Remaining callables have contested attribution, no single primary paper, or are pending Phase-84 human DOI-landing-page verification.
-See [AI Capability Map](ai-capability-map.md) for all 584 callables.
+See [AI Capability Map](ai-capability-map.md) for all 586 callables.
 
 ## Methods by Module
 

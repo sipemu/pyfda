@@ -193,7 +193,7 @@ See the [Fdata reference](reference/fdata.md) and
 <a class="fdars-gallery-item" href="regression/conformal-prediction/">
 <img class="fdars-gallery-thumb" src="assets/thumb/conformal-prediction.svg" alt="">
 <div class="fdars-gallery-title">Conformal Prediction</div>
-<div class="fdars-gallery-desc">Distribution-free prediction intervals with split conformal and jackknife+.</div>
+<div class="fdars-gallery-desc">Distribution-free split-conformal prediction intervals and sets, including for partially observed curves.</div>
 </a>
 <a class="fdars-gallery-item" href="regression/robust-regression/">
 <img class="fdars-gallery-thumb" src="assets/thumb/robust-regression.svg" alt="">
@@ -334,6 +334,6 @@ print(f"Cluster sizes: {np.bincount(result['cluster'])}")
 | `fdars.spm` | Phase I/II, EWMA, CUSUM process monitoring |
 | `fdars.classification` | LDA, QDA, k-NN, kernel classifiers |
 | `fdars.tolerance` | FPCA, conformal, Degras tolerance/confidence bands |
-| `fdars.conformal` | Split conformal, jackknife+ prediction |
+| `fdars.conformal` | Split-conformal prediction |
 | `fdars.simulation` | Karhunen-Loeve simulation, Gaussian processes |
 | `fdars.explain` | SHAP, PDP, permutation importance, significant regions |

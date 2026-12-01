@@ -14,7 +14,7 @@ High-performance functional data analysis toolkit providing:
 - Statistical process monitoring (Phase I/II, EWMA, CUSUM)
 - Classification (LDA, QDA, k-NN, kernel with cross-validation)
 - Tolerance bands (FPCA, conformal, Degras SCB)
-- Conformal prediction (split, jackknife+)
+- Split-conformal prediction
 - Simulation (Karhunen-Loeve, Gaussian processes)
 - Explainability (SHAP, PDP, permutation importance, significant regions)
 - Functional time series (FTSM fit/forecast, ACF, stationarity, DPCA)

@@ -46,12 +46,12 @@ or network connection is needed in offline mode.
 
 **Tuneable methods.** The following fdars method families are tuneable:
 
-| Method | Tuned parameter | Range | Target metric |
-|---|---|---|---|
-| `"smoothing"` | `n_basis` (`int`) | 4–60 | `optimal_gcv` (lower) |
-| `"basis"` | `lambda_` (`float`) | 1e-6–1e4 | `optimal_gcv` (lower) |
-| `"fpca"` | `n_comp` (`int`) | 1–20 | `cumulative_variance_explained` (higher) |
-| `"clustering"` | `k` (`int`) | 2–15 | `mean_amplitude_separation` (higher) |
+| Method | Tuned parameter | Range | Target metric | Guard (stops the loop) |
+|---|---|---|---|---|
+| `"smoothing"` | `n_basis` (`int`) | 4–60 | `optimal_gcv` (lower) | `optimal_edf` > 0.9 × points per curve |
+| `"basis"` | `lambda_` (`float`) | 1e-6–1e4 | `optimal_gcv` (lower) | GCV selects the largest `n_basis` searched |
+| `"fpca"` | `n_comp` (`int`) | 1 – min(20, curves // 2) | `cumulative_variance_explained` (higher) | `phase_leakage_indicator` > 0.5 |
+| `"clustering"` | `k` (`int`) | 2 – min(15, curves // 3) | `mean_amplitude_separation` (higher) | a cluster with fewer than 2 curves |
 
 `"alignment"` and `"depth"` are not tuneable and raise `ValueError`.
 
@@ -153,7 +153,7 @@ Run the closed-loop tuning orchestrator with an LLM-backed proposal function.
 | `dataset_id` | `str` | — | Opaque dataset handle registered in the MCP registry. Any string when using test seams |
 | `method` | `str` | — | The fdars method to tune (`"smoothing"`, `"basis"`, `"fpca"`, `"clustering"`) |
 | `target_metric` | `str` or `None` | `None` | Diagnostic metric key to optimise. When `None`, the per-method default from `_PARAM_REGISTRY` is used |
-| `max_steps` | `int` | `10` | Hard step cap; must be `>= 1`; capped at 20 |
+| `max_steps` | `int` | `10` | Hard step cap; must be between 1 and 20 (`ValueError` otherwise) |
 | `domain_context` | `str` | `""` | Free-text domain description passed to `advise()` for each proposal |
 | `model` | `str` | `"claude-opus-4-8"` | LLM model identifier |
 | `provider` | `str` or Provider or `None` | `None` | LLM provider. `None` uses Anthropic default. Pass a `FakeProvider` for offline testing |
@@ -218,7 +218,7 @@ visited in a previous step (within 4 significant figures for floats), the loop e
 known repeat configuration.
 
 **Goodhart guard fires after the fdars re-run.** The guard metrics (e.g. `phase_leakage_indicator`
-for FPCA, `optimal_edf` relative to `n_obs` for smoothing) are checked on the diagnostics
+for FPCA, `optimal_edf` relative to the points per curve for smoothing) are checked on the diagnostics
 produced by the re-run — not on the proposed parameters. A guard that fires signals that
 optimising the target metric has caused a secondary measure to degrade beyond a safe
 threshold.

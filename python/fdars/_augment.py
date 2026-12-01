@@ -85,3 +85,6 @@ def install():
 
     _cl.cluster_optim = _cluster_optim
     _cl.cluster_init = _cluster_init
+    for _name in ("cluster_optim", "cluster_init"):
+        if _name not in _cl.__all__:
+            _cl.__all__.append(_name)

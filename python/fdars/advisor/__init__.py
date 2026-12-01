@@ -720,9 +720,9 @@ def auto_tune(
     # WR-04: validate max_steps before any fdars call (max_steps=0 would
     # produce zero steps and then hit a TypeError on list-valued metrics in
     # the initial_target fallback path).
-    if max_steps < 1:
+    if not 1 <= max_steps <= 20:
         raise ValueError(
-            f"auto_tune: max_steps must be >= 1, got {max_steps}."
+            f"auto_tune: max_steps must be between 1 and 20, got {max_steps}."
         )
 
     # ------------------------------------------------------------------

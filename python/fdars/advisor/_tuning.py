@@ -83,8 +83,9 @@ _PARAM_REGISTRY: Dict[str, Dict[str, Any]] = {
         "target_metric": "optimal_gcv",
         "target_direction": "lower",   # from _METRIC_REGISTRY
         "guard_metrics": {
-            # relative_degradation_20pct: current > initial * 1.2
-            "optimal_gcv": "relative_degradation_20pct",
+            # at_upper_boundary: GCV picks the largest n_basis searched, i.e.
+            # the penalty no longer controls the fit within the search range
+            "optimal_n_basis": "at_upper_boundary",
         },
     },
     "fpca": {
@@ -92,7 +93,7 @@ _PARAM_REGISTRY: Dict[str, Dict[str, Any]] = {
         "param": "n_comp",
         "param_type": int,
         "default": 3,
-        # Upper bound clamped to min(n_obs // 2, 20) at runtime
+        # Upper bound clamped to min(n_curves // 2, 20) at runtime
         "range": (1, 20),
         "log_scale": False,
         "target_metric": "cumulative_variance_explained",  # extract last element
@@ -107,7 +108,7 @@ _PARAM_REGISTRY: Dict[str, Dict[str, Any]] = {
         "param": "k",
         "param_type": int,
         "default": 3,
-        # Upper bound clamped to min(n_obs // 3, 15) at runtime
+        # Upper bound clamped to min(n_curves // 3, 15) at runtime
         "range": (2, 15),
         "log_scale": False,
         "target_metric": "mean_amplitude_separation",
@@ -206,13 +207,16 @@ def _check_guards(
     guard_thresholds : dict
         Mapping from guard metric key to rule string.  Rule strings are:
         ``"upper_fraction"``, ``"relative_degradation_20pct"``,
-        ``"upper_threshold_0.5"``, ``"min_cluster_size_ge_2"``.
+        ``"at_upper_boundary"``, ``"upper_threshold_0.5"``,
+        ``"min_cluster_size_ge_2"``.
     initial_diag : dict
         Diagnostics dict from the very first fdars call (loop start).  Used
         by rules that compare against the initial baseline.
     n_obs : int or None
-        Number of observations in the dataset.  Required for the
-        ``"upper_fraction"`` rule (smoothing EDF guard).
+        Number of evaluation points per curve.  Required for the
+        ``"upper_fraction"`` rule (smoothing EDF guard): a per-curve fit
+        with more than 0.9 times as many effective degrees of freedom as
+        observed points interpolates the noise.
 
     Returns
     -------
@@ -222,14 +226,14 @@ def _check_guards(
     violations: List[str] = []
     for guard_key, rule in guard_thresholds.items():
         if rule == "upper_fraction":
-            # smoothing: optimal_edf > 0.9 * n_obs (overfitting basis)
+            # smoothing: optimal_edf > 0.9 * points per curve (interpolation)
             edf = diag.get("optimal_edf")
             # n_obs from loop state (not diagnostics — Open Question 1)
             if edf is not None and n_obs is not None:
                 threshold = 0.9 * n_obs
                 if edf > threshold:
                     violations.append(
-                        f"{guard_key}={edf:.3f} exceeds 0.9*n_obs={threshold:.1f}"
+                        f"{guard_key}={edf:.3f} exceeds 0.9*n_points={threshold:.1f}"
                     )
         elif rule == "relative_degradation_20pct":
             # basis: optimal_gcv degraded > 20% from initial
@@ -240,6 +244,16 @@ def _check_guards(
                     violations.append(
                         f"{guard_key} degraded "
                         f"{100 * (current / initial - 1):.1f}% from initial"
+                    )
+        elif rule == "at_upper_boundary":
+            # basis: GCV selects the largest n_basis of the searched range
+            val = diag.get(guard_key)
+            grid = diag.get("n_basis_values")
+            if val is not None and grid:
+                if val >= max(grid):
+                    violations.append(
+                        f"{guard_key}={val} at the upper end of the searched "
+                        f"range (max {max(grid)})"
                     )
         elif rule == "upper_threshold_0.5":
             # fpca: phase_leakage_indicator > 0.5
@@ -422,9 +436,9 @@ def run_tuning_loop(
     # -----------------------------------------------------------------------
     # Validate max_steps (WR-04: must be >= 1 to avoid zero-step edge cases)
     # -----------------------------------------------------------------------
-    if max_steps < 1:
+    if not 1 <= max_steps <= 20:
         raise ValueError(
-            f"run_tuning_loop: max_steps must be >= 1, got {max_steps}."
+            f"run_tuning_loop: max_steps must be between 1 and 20, got {max_steps}."
         )
 
     # -----------------------------------------------------------------------
@@ -483,14 +497,20 @@ def run_tuning_loop(
 
     # Determine n_obs for the smoothing guard (Open Question 1)
     # When a real dataset_id is given and no _run_method override, fetch from registry
-    n_obs: Optional[int] = None
+    n_obs: Optional[int] = None      # evaluation points per curve (smoothing guard)
+    n_curves: Optional[int] = None
     if _run_method is None and dataset_id:
         try:
             from fdars.mcp._registry import registry as _registry  # noqa: PLC0415
             _data, _ = _registry.get_dataset(dataset_id)
-            n_obs = int(_data.shape[0])
+            n_curves, n_obs = int(_data.shape[0]), int(_data.shape[1])
         except (ImportError, KeyError, AttributeError):
-            n_obs = None
+            n_obs = n_curves = None
+    # Data-dependent upper bounds on the tuned parameter
+    if n_curves is not None and param_name == "n_comp":
+        hi = max(lo, min(hi, n_curves // 2))
+    elif n_curves is not None and param_name == "k":
+        hi = max(lo, min(hi, n_curves // 3))
 
     # Run initial fdars call to get the baseline diagnostics
     _call_kwargs: Dict[str, Any] = {**current_params}
