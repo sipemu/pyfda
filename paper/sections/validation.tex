@@ -29,7 +29,7 @@ computed once with \texttt{fda.usc} \citep{febrerobande_fdausc_2012},
 \texttt{roahd} \citep{r_roahd}, \texttt{fdasrvf} \citep{r_fdasrvf}, and
 \texttt{fdapace} \citep{r_fdapace} and committed together with their inputs;
 the \texttt{fdars} side is recomputed by CI, against the released
-\texttt{fdars}~0.14.1 sources, whenever the paper, the package sources, or the
+\texttt{fdars}~0.14.2 sources, whenever the paper, the package sources, or the
 data change, and a drift gate fails if the table changes.
 All numbers quoted in this subsection are written by the same script.
 
@@ -69,7 +69,7 @@ the true values.
 \subsection{Rust layer}
 
 The numerical algorithms reside in the \texttt{fdars-core} crate, which, at
-version 0.48.1 (the version used by \texttt{fdars} 0.14.1), ships
+version 0.48.1 (the version used by \texttt{fdars} 0.14.2), ships
 4{,}115 Rust unit and integration tests.  The PyO3 binding crate (\texttt{fdars}, in the \texttt{pyfda} repository) contains no Rust unit tests of its own---it is tested from
 Python---and CI enforces its code quality: \texttt{cargo fmt --check} checks
 formatting, \texttt{cargo clippy --all-targets -- -D warnings} promotes warnings to errors,
@@ -78,7 +78,7 @@ and the declared minimum supported Rust version (1.83).
 
 \subsection{Python test suite}
 
-At version 0.14.1 the \texttt{tests/} directory holds about 6{,}300 tests,
+At version 0.14.2 the \texttt{tests/} directory holds about 6{,}300 tests,
 about 4{,}300 of which are the parametrised scikit-learn conformance checks in
 \texttt{tests/sklearn/}; CI runs the suite with \texttt{pytest} across
 Python~3.9 through~3.14 (the conformance checks in a separate job with
