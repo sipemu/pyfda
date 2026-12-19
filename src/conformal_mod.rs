@@ -561,9 +561,11 @@ fn partial_config(
     c.reference_missing = match reference_missing {
         "reject" => PartialReferenceMissing::Reject,
         "observed_support" => PartialReferenceMissing::ObservedSupport,
-        _ => return Err(PyValueError::new_err(format!(
+        _ => {
+            return Err(PyValueError::new_err(format!(
             "reference_missing must be 'reject' or 'observed_support', got '{reference_missing}'"
-        ))),
+        )))
+        }
     };
     c.min_reference_observed = min_reference_observed;
     Ok(c)
