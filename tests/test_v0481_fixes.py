@@ -20,14 +20,16 @@ def _two_peaks(s):
 
 def test_transfer_alignment_composes_within_then_bridge():
     """#77: the total warp is gamma_i o gamma_b.  The 0.48.0 order
-    gamma_b o gamma_i left errors of [0.175, 0.141] on this example."""
+    gamma_b o gamma_i left errors of [0.175, 0.141] on this example.  The
+    expected errors are those of the fdars-core 0.49 default DP (fdasrvf 2.6.0
+    DPQ2, GH #102); the 0.48 DP gave [0.049, 0.073]."""
     t = T101
     warp = lambda a: t + a * t * (1 - t)  # noqa: E731
     source = np.array([_two_peaks(t)] * 2)
     target = np.array([_two_peaks(warp(0.5)), _two_peaks(warp(-0.5))])
     r = A.transfer_alignment(source, target, t)
     err = np.abs(r["aligned_data"] - _two_peaks(t)).max(axis=1)
-    np.testing.assert_allclose(err, [0.049, 0.073], atol=0.01)
+    np.testing.assert_allclose(err, [0.032, 0.040], atol=0.01)
     assert np.all(err < 0.1)
 
 
@@ -63,7 +65,8 @@ def test_tsrvf_ladders_match_log_map():
         for mth in ("log_map", "schilds_ladder", "pole_ladder")
     }
     scale = np.abs(v["log_map"]).max()
-    assert scale > 0.1
+    # non-trivial tangent vectors (0.029 with the 0.49 default DP, 0.12 before)
+    assert scale > 0.01
     for mth in ("schilds_ladder", "pole_ladder"):
         assert np.abs(v[mth] - v["log_map"]).max() < 1e-6 * scale, mth
 
@@ -97,12 +100,14 @@ def _penalised_objective(r, t, lam):
 @pytest.mark.parametrize("kw", [{}, {"n_refine_steps": 40, "step_size": 0.1}])
 def test_multires_refinement_never_worsens(kw):
     """#81: refinement used to raise the distance of the coarse-DP warp
-    (0.354 -> 0.639 with defaults); it now only accepts strict decreases."""
+    (0.354 -> 0.639 with defaults); it now only accepts strict decreases.
+    With the fdars-core 0.49 default DP (GH #102) the coarse distance is 0.132
+    and the refined ones 0.052 / 0.017."""
     f1, f2, t = _multires_case()
     coarse = A.elastic_align_pair_multires(f1, f2, t, n_refine_steps=0)["distance"]
     refined = A.elastic_align_pair_multires(f1, f2, t, **kw)["distance"]
     assert refined <= coarse + 1e-12
-    assert refined < 0.25 < coarse
+    assert refined < 0.1 < coarse
 
 
 def test_multires_refinement_honours_lambda():

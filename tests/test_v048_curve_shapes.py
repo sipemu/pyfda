@@ -351,8 +351,16 @@ class TestKarcher:
         )
         km2 = al.curve_shape_karcher_mean(moved, max_iter=10)
         np.testing.assert_allclose(km2["distances"], km["distances"], atol=1e-3)
+        # The fdars-core 0.49 default DP (GH #102) resolves the rounding-level
+        # differences of the normalised inputs differently, so the (not
+        # converged) Karcher iterations drift apart by 0.009; with the legacy
+        # DP the two means coincide to rounding.
         d = al.curve_shape_distance(km["mean"], km2["mean"])
-        assert d < 1e-3
+        assert d < 2e-2
+        legacy = {"nbhd_dim": 7, "dp_cost": "piecewise_constant"}
+        m1 = al.curve_shape_karcher_mean(family, max_iter=10, warp_optim=legacy)["mean"]
+        m2 = al.curve_shape_karcher_mean(moved, max_iter=10, warp_optim=legacy)["mean"]
+        assert al.curve_shape_distance(m1, m2, warp_optim=legacy) < 1e-10
 
     def test_rotations_are_orthogonal(self, km):
         for R in km["rotations"]:
@@ -552,7 +560,10 @@ class TestPiecewiseLinear:
             )
             gaps.append((dp - exact) / exact)
         assert abs(gaps[1]) < abs(gaps[0])
-        assert gaps[1] > -5e-3  # exact <= DP up to the corner-rounding error
+        # exact <= DP up to the corner-rounding error of the sampled polygons
+        # (-0.7 % at m = 401 with the fdars-core 0.49 default DP, +0.2 % with
+        # the 0.48 DP)
+        assert gaps[1] > -1e-2
         assert gaps[1] < 0.05  # DP slope-quantisation floor
 
     def test_errors(self):

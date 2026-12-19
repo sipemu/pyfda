@@ -29,7 +29,17 @@ def _groups(seed, n=15, h_a=1.0, d_a=0.0, d_b=0.0):
     return np.array(X), np.array(labels)
 
 
+# These tests pin the region mechanics on the DP they were written against:
+# the 0.48 default (nbhd_dim=7, piecewise-constant edge cost).  The fdars-core
+# 0.49 default DP (GH #102) moves the alignment, and with the fixed ITP
+# nbasis=15 the planted effects are then smeared or missed (GH #86); see
+# test_v049_itp_nbasis.py for the default DP with nbasis_selection="auto".
+LEGACY_DP = {"nbhd_dim": 7, "dp_cost": "piecewise_constant"}
+
+
 def _ldt(X, labels, **kw):
+    for k, v in LEGACY_DP.items():
+        kw.setdefault(k, v)
     kw.setdefault("n_perm", 199)
     kw.setdefault("scb_nb", 199)
     kw.setdefault("max_iter", 5)

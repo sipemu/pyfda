@@ -187,11 +187,12 @@ fn karcher_dict<'py>(
 /// scl : int, optional
 ///     RBFGS fine-grid refinement factor (default 3, >= 1).
 /// nbhd_dim : int, optional
-///     DP move neighbourhood size in 1..=64 (default 7; fdasrsf DP2 uses 10).
+///     DP move neighbourhood size in 1..=64 (default 10 = fdasrvf 2.6.0 DP;
+///     7 with ``dp_cost="piecewise_constant"`` was the default before fdars-core 0.49).
 /// dp_scl : int, optional
 ///     DP edge-cost refinement factor in 1..=64 (default 1 = off).
 /// dp_cost : str, optional
-///     DP edge cost: ``"piecewise_constant"`` (default) or ``"piecewise_linear"``.
+///     DP edge cost: ``"piecewise_linear"`` (default) or ``"piecewise_constant"``.
 /// dp_prune : bool, optional
 ///     Exact DP candidate pruning (default True; results are identical).
 /// band_frac : float, optional
@@ -209,7 +210,7 @@ fn karcher_dict<'py>(
 /// ValueError
 ///     For an unknown option name or an invalid configuration.
 #[pyfunction]
-#[pyo3(signature = (curve1, curve2, argvals, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost="piecewise_constant", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
+#[pyo3(signature = (curve1, curve2, argvals, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost="piecewise_linear", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
 pub fn elastic_align_pair_with_config<'py>(
     py: Python<'py>,
     curve1: PyReadonlyArray1<'py, f64>,
@@ -263,7 +264,7 @@ pub fn elastic_align_pair_with_config<'py>(
 /// float
 ///     Elastic distance.
 #[pyfunction]
-#[pyo3(signature = (curve1, curve2, argvals, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost="piecewise_constant", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
+#[pyo3(signature = (curve1, curve2, argvals, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost="piecewise_linear", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
 pub fn elastic_distance_with_config(
     curve1: PyReadonlyArray1<'_, f64>,
     curve2: PyReadonlyArray1<'_, f64>,
@@ -312,7 +313,7 @@ pub fn elastic_distance_with_config(
 /// numpy.ndarray
 ///     Distance matrix, shape (n, n).
 #[pyfunction]
-#[pyo3(signature = (data, argvals, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost="piecewise_constant", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
+#[pyo3(signature = (data, argvals, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost="piecewise_linear", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
 pub fn elastic_self_distance_matrix_with_config<'py>(
     py: Python<'py>,
     data: PyReadonlyArray2<'py, f64>,
@@ -361,7 +362,7 @@ pub fn elastic_self_distance_matrix_with_config<'py>(
 /// numpy.ndarray
 ///     Distance matrix, shape (n1, n2).
 #[pyfunction]
-#[pyo3(signature = (data1, data2, argvals, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost="piecewise_constant", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
+#[pyo3(signature = (data1, data2, argvals, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost="piecewise_linear", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
 pub fn elastic_cross_distance_matrix_with_config<'py>(
     py: Python<'py>,
     data1: PyReadonlyArray2<'py, f64>,
@@ -412,7 +413,7 @@ pub fn elastic_cross_distance_matrix_with_config<'py>(
 ///     mean (m,), mean_srsf (m,), aligned_data (n, m), gammas (n, m),
 ///     n_iter, converged, and aligned_srsfs (n, m) when the core returns it.
 #[pyfunction]
-#[pyo3(signature = (data, argvals, max_iter=20, tol=1e-4, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost="piecewise_constant", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
+#[pyo3(signature = (data, argvals, max_iter=20, tol=1e-4, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost="piecewise_linear", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
 pub fn karcher_mean_with_config<'py>(
     py: Python<'py>,
     data: PyReadonlyArray2<'py, f64>,
@@ -475,7 +476,7 @@ pub fn karcher_mean_with_config<'py>(
 ///     mean (m,), mean_srsf (m,), aligned_data (n, m), gammas (n, m),
 ///     weights (n,), n_iter, converged.
 #[pyfunction]
-#[pyo3(signature = (data, argvals, max_iter=20, tol=1e-3, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost="piecewise_constant", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
+#[pyo3(signature = (data, argvals, max_iter=20, tol=1e-3, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost="piecewise_linear", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
 pub fn karcher_median_with_config<'py>(
     py: Python<'py>,
     data: PyReadonlyArray2<'py, f64>,
@@ -540,7 +541,7 @@ pub fn karcher_median_with_config<'py>(
 ///     mean (m,), mean_srsf (m,), aligned_data (n, m), gammas (n, m),
 ///     weights (n,), n_iter, converged.
 #[pyfunction]
-#[pyo3(signature = (data, argvals, max_iter=20, tol=1e-3, trim_fraction=0.1, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost="piecewise_constant", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
+#[pyo3(signature = (data, argvals, max_iter=20, tol=1e-3, trim_fraction=0.1, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost="piecewise_linear", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
 pub fn robust_karcher_mean_with_config<'py>(
     py: Python<'py>,
     data: PyReadonlyArray2<'py, f64>,
@@ -605,7 +606,7 @@ pub fn robust_karcher_mean_with_config<'py>(
 /// dict
 ///     aligned_data (n, m), gammas (n, m), distances (n,).
 #[pyfunction]
-#[pyo3(signature = (data, target, argvals, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost="piecewise_constant", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
+#[pyo3(signature = (data, target, argvals, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost="piecewise_linear", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
 pub fn align_to_target_with_config<'py>(
     py: Python<'py>,
     data: PyReadonlyArray2<'py, f64>,
@@ -660,7 +661,7 @@ pub fn align_to_target_with_config<'py>(
 /// dict
 ///     f_aligned (m,), gamma (m,), distance, optimal_rotation.
 #[pyfunction]
-#[pyo3(signature = (f1, f2, argvals, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost="piecewise_constant", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
+#[pyo3(signature = (f1, f2, argvals, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost="piecewise_linear", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
 pub fn elastic_align_pair_closed_with_config<'py>(
     py: Python<'py>,
     f1: PyReadonlyArray1<'py, f64>,
@@ -716,7 +717,7 @@ pub fn elastic_align_pair_closed_with_config<'py>(
 /// float
 ///     Elastic distance minimised over rotations.
 #[pyfunction]
-#[pyo3(signature = (f1, f2, argvals, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost="piecewise_constant", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
+#[pyo3(signature = (f1, f2, argvals, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost="piecewise_linear", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
 pub fn elastic_distance_closed_with_config(
     f1: PyReadonlyArray1<'_, f64>,
     f2: PyReadonlyArray1<'_, f64>,
@@ -765,7 +766,7 @@ pub fn elastic_distance_closed_with_config(
 ///     mean (m,), mean_srsf (m,), aligned_data (n, m), gammas (n, m),
 ///     rotations (n,), n_iter, converged.
 #[pyfunction]
-#[pyo3(signature = (data, argvals, max_iter=20, tol=1e-4, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost="piecewise_constant", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
+#[pyo3(signature = (data, argvals, max_iter=20, tol=1e-4, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost="piecewise_linear", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
 pub fn karcher_mean_closed_with_config<'py>(
     py: Python<'py>,
     data: PyReadonlyArray2<'py, f64>,
@@ -828,7 +829,7 @@ pub fn karcher_mean_closed_with_config<'py>(
 ///     f_aligned (m,), gamma (m,), distance, enforced_landmarks (K, 2) of
 ///     the (target, source) pairs actually enforced after snapping to the grid.
 #[pyfunction]
-#[pyo3(signature = (f1, f2, argvals, landmark_targets, landmark_sources, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost="piecewise_constant", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
+#[pyo3(signature = (f1, f2, argvals, landmark_targets, landmark_sources, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost="piecewise_linear", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
 pub fn elastic_align_pair_constrained_with_config<'py>(
     py: Python<'py>,
     f1: PyReadonlyArray1<'py, f64>,
@@ -909,7 +910,7 @@ pub fn elastic_align_pair_constrained_with_config<'py>(
 /// dict
 ///     f_aligned (d, m), gamma (m,), distance.
 #[pyfunction]
-#[pyo3(signature = (f1, f2, argvals, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost="piecewise_constant", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
+#[pyo3(signature = (f1, f2, argvals, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost="piecewise_linear", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
 pub fn elastic_align_pair_nd_with_config<'py>(
     py: Python<'py>,
     f1: PyReadonlyArray2<'py, f64>,
@@ -963,7 +964,7 @@ pub fn elastic_align_pair_nd_with_config<'py>(
 /// float
 ///     Elastic distance under the shared optimal warp.
 #[pyfunction]
-#[pyo3(signature = (f1, f2, argvals, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost="piecewise_constant", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
+#[pyo3(signature = (f1, f2, argvals, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost="piecewise_linear", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
 pub fn elastic_distance_nd_with_config(
     f1: PyReadonlyArray2<'_, f64>,
     f2: PyReadonlyArray2<'_, f64>,
@@ -1023,7 +1024,7 @@ pub fn elastic_distance_nd_with_config(
 ///     mean (d, m), mean_srsf (d, m), gammas (n, m), aligned_data (n, d, m),
 ///     n_iter, converged.
 #[pyfunction]
-#[pyo3(signature = (data, argvals, max_iter=20, tol=1e-4, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost="piecewise_constant", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
+#[pyo3(signature = (data, argvals, max_iter=20, tol=1e-4, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost="piecewise_linear", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
 pub fn karcher_mean_nd_with_config<'py>(
     py: Python<'py>,
     data: PyReadonlyArray3<'py, f64>,

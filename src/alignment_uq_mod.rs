@@ -741,7 +741,7 @@ fn local_test_dict<'py>(
 ///     Karcher mean tolerance (default 1e-4).
 /// method, lambda_, penalty, optim_max_iter, scl, nbhd_dim, dp_scl, dp_cost, dp_prune, band_frac, lambda_scale
 ///     Warp optimiser, as in ``elastic_align_pair_with_config`` (default
-///     classic DP, ``lambda_=0``).
+///     DP, ``lambda_=0``).
 ///
 /// Returns
 /// -------
@@ -766,7 +766,7 @@ fn local_test_dict<'py>(
 ///     outside (0, 1), ``max_iter == 0``, a non-positive ``scb_bandwidth``,
 ///     an invalid warp configuration or an unknown option string.
 #[pyfunction]
-#[pyo3(signature = (data, argvals, labels, test="itp", alpha=0.05, nbasis=15, n_perm=999, seed=42, mapping="dominant", scb_bandwidth=None, scb_nb=999, multiplier="gaussian", phase_representation="displacement", max_iter=20, tol=1e-4, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost="piecewise_constant", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
+#[pyo3(signature = (data, argvals, labels, test="itp", alpha=0.05, nbasis=15, n_perm=999, seed=42, mapping="dominant", scb_bandwidth=None, scb_nb=999, multiplier="gaussian", phase_representation="displacement", max_iter=20, tol=1e-4, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost="piecewise_linear", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
 pub fn elastic_local_difference_test<'py>(
     py: Python<'py>,
     data: PyReadonlyArray2<'py, f64>,

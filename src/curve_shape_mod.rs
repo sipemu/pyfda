@@ -631,7 +631,7 @@ pub fn optimal_rotation<'py>(
 ///     Warp optimiser options with the keys of ``elastic_align_pair_with_config``
 ///     (``method``, ``penalty``, ``optim_max_iter``, ``scl``, ``nbhd_dim``,
 ///     ``dp_scl``, ``dp_cost``, ``dp_prune``, ``lambda_scale``; ``lambda_`` and
-///     ``band_frac`` must stay 0). Default: the classic DP.
+///     ``band_frac`` must stay 0). Default: the default DP.
 ///
 /// Returns
 /// -------

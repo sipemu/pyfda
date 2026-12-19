@@ -191,7 +191,7 @@ def test_lambda_scale_irrelevant_without_penalty(pair):
         {"method": "rbfgs", "penalty": "roughness", "lambda_": 1e-4},
         {"method": "rbfgs", "penalty": "geodesic", "lambda_": 0.1},
         {"penalty": "l2psi", "lambda_": 0.1},
-        {"dp_cost": "piecewise_linear", "nbhd_dim": 10},
+        {"dp_cost": "piecewise_constant", "nbhd_dim": 7},
         {"dp_scl": 4},
     ],
 )

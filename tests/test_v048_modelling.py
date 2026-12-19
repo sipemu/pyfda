@@ -508,8 +508,9 @@ def test_jfpca_principal_directions(jfpca):
     np.testing.assert_array_equal(pd["c_values"], [-2, -1, 0, 1, 2])
     assert pd["amplitude_curves"].shape == pd["phase_curves"].shape == (5, MJ)
     np.testing.assert_allclose(pd["amplitude_curves"][2], model.karcher_mean, atol=1e-10)
-    # c = 0 phase is (numerically) the identity warp
-    np.testing.assert_allclose(pd["phase_curves"][2], TJ, atol=1e-2)
+    # c = 0 phase is the identity warp up to half a grid step (0.015 with the
+    # fdars-core 0.49 default DP, GH #102; < 0.01 with the 0.48 DP)
+    np.testing.assert_allclose(pd["phase_curves"][2], TJ, atol=0.5 * (TJ[1] - TJ[0]))
     # opposite directions move the amplitude curve symmetrically away from the mean
     up = pd["amplitude_curves"][3] - model.karcher_mean
     down = pd["amplitude_curves"][1] - model.karcher_mean
