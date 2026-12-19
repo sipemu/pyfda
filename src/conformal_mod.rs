@@ -4,7 +4,7 @@ use crate::convert::*;
 use fdars_core::conformal::{
     PartialAmplitudeBand, PartialBandScale, PartialBandwidthSelection, PartialConformalConfig,
     PartialConformalModel, PartialConformalPrediction, PartialObservation,
-    PartialPredictorDistance,
+    PartialPredictorDistance, PartialReferenceMissing,
 };
 use numpy::{
     AllowTypeChange, PyArray1, PyArray2, PyArrayLike1, PyArrayLike2, PyReadonlyArray1,
@@ -504,6 +504,8 @@ fn partial_config(
     band_scale: Option<&Bound<'_, PyAny>>,
     tuning_fraction: Option<f64>,
     bandwidth_candidates: Option<Vec<f64>>,
+    reference_missing: &str,
+    min_reference_observed: f64,
 ) -> PyResult<PartialConformalConfig> {
     let mut c = PartialConformalConfig::default();
     c.alpha = alpha;
@@ -532,9 +534,12 @@ fn partial_config(
                 match name.as_str() {
                     "constant" => PartialBandScale::Constant,
                     "training_sd" => PartialBandScale::TrainingSd,
+                    "training_residual_sd" => PartialBandScale::TrainingResidualSd,
+                    "tuning_residual_sd" => PartialBandScale::TuningResidualSd,
                     _ => {
                         return Err(PyValueError::new_err(format!(
-                            "band_scale must be None, 'constant', 'training_sd' or a 1-D array, got '{name}'"
+                            "band_scale must be None, 'constant', 'training_sd', \
+                             'training_residual_sd', 'tuning_residual_sd' or a 1-D array, got '{name}'"
                         )))
                     }
                 }
@@ -543,7 +548,8 @@ fn partial_config(
                     .extract::<PyArrayLike1<'_, f64, AllowTypeChange>>()
                     .map_err(|_| {
                         PyValueError::new_err(
-                            "band_scale must be None, 'constant', 'training_sd' or a 1-D array",
+                            "band_scale must be None, 'constant', 'training_sd', \
+                             'training_residual_sd', 'tuning_residual_sd' or a 1-D array",
                         )
                     })?;
                 PartialBandScale::Custom(arr.as_array().to_vec())
@@ -552,6 +558,14 @@ fn partial_config(
     };
     c.tuning_fraction = tuning_fraction;
     c.bandwidth_candidates = bandwidth_candidates.unwrap_or_default();
+    c.reference_missing = match reference_missing {
+        "reject" => PartialReferenceMissing::Reject,
+        "observed_support" => PartialReferenceMissing::ObservedSupport,
+        _ => return Err(PyValueError::new_err(format!(
+            "reference_missing must be 'reject' or 'observed_support', got '{reference_missing}'"
+        ))),
+    };
+    c.min_reference_observed = min_reference_observed;
     Ok(c)
 }
 
@@ -651,6 +665,7 @@ fn partial_prediction_dict<'py>(
     d.set_item("alpha", p.alpha)?;
     d.set_item("bandwidth", p.bandwidth)?;
     d.set_item("weights", vec_to_numpy1d(py, p.weights.clone()))?;
+    d.set_item("n_calibration_used", p.n_calibration_used)?;
     d.set_item("registration", partial_match_dict(py, &p.registration)?)?;
     match &p.full_registration {
         Some(a) => {
@@ -773,6 +788,20 @@ impl PyPartialConformalModel {
             .map(|v| vec_to_numpy1d(py, v))
     }
 
+    /// Raw training (template-estimation) curves, shape (n_1, m); (0, m) for a
+    /// supplied template. Linearly completed when the reference curves had
+    /// missing values.
+    #[getter]
+    pub fn training_data<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray2<f64>> {
+        fdmatrix_to_numpy2d(py, &self.inner.training_data)
+    }
+
+    /// Training curves aligned to the template by the Karcher fit, shape (n_1, m).
+    #[getter]
+    pub fn training_aligned<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray2<f64>> {
+        fdmatrix_to_numpy2d(py, &self.inner.training_aligned)
+    }
+
     /// Miscoverage level of the stored configuration.
     #[getter]
     pub fn alpha(&self) -> f64 {
@@ -816,6 +845,53 @@ impl PyPartialConformalPrediction {
     pub fn phase_set_contains(&self, gamma: PyReadonlyArray1<'_, f64>) -> PyResult<bool> {
         to_pyresult(self.inner.phase_set_contains(gamma.as_slice()?))
     }
+
+    /// Where realised aligned curves leave the amplitude prediction band.
+    ///
+    /// The band predicts the *aligned* curve ``f o gamma*`` (``gamma*``
+    /// registers the complete curve to the model template as the calibration
+    /// curves were registered; for a fully observed predicted curve it is
+    /// ``full_registration["f_aligned"]``). For ``band="simultaneous"`` the
+    /// ``flagged`` decision is calibrated (a curve from the calibration
+    /// distribution is flagged with probability <= alpha); for pointwise bands
+    /// flags and regions are descriptive. fdars-core
+    /// ``PartialConformalPrediction::exceedance_regions``.
+    ///
+    /// Parameters
+    /// ----------
+    /// aligned : numpy.ndarray
+    ///     Aligned curves, shape (k, m).
+    /// argvals : numpy.ndarray
+    ///     The model grid, length m.
+    /// min_duration : float, optional
+    ///     Drop regions shorter than this (``argvals`` units, default 0.0
+    ///     keeps all; ``flagged`` is not affected).
+    ///
+    /// Returns
+    /// -------
+    /// dict
+    ///     As ``tolerance.band_exceedance_regions``.
+    ///
+    /// Raises
+    /// ------
+    /// ValueError
+    ///     As ``tolerance.band_exceedance_regions``; also when the band is not
+    ///     finite at a grid point (unbounded conformal set).
+    #[pyo3(signature = (aligned, argvals, min_duration=0.0))]
+    pub fn exceedance_regions<'py>(
+        &self,
+        py: Python<'py>,
+        aligned: PyReadonlyArray2<'py, f64>,
+        argvals: PyReadonlyArray1<'py, f64>,
+        min_duration: f64,
+    ) -> PyResult<Bound<'py, PyDict>> {
+        let mat = numpy2d_to_fdmatrix(aligned)?;
+        let av = numpy1d_to_vec(argvals);
+        let mut cfg = fdars_core::tolerance::ExceedanceConfig::default();
+        cfg.min_duration = min_duration;
+        let r = to_pyresult(self.inner.exceedance_regions(&mat, &av, &cfg))?;
+        exceedance_to_dict(py, &r)
+    }
 }
 
 /// Fit the partial-curve conformal model: random split, elastic Karcher template, registration.
@@ -853,19 +929,36 @@ impl PyPartialConformalPrediction {
 /// band : str, optional
 ///     ``"pointwise"`` (default) or ``"simultaneous"`` amplitude band.
 /// band_scale : str, numpy.ndarray or None, optional
-///     Simultaneous-band modulation: None / ``"constant"`` (default),
-///     ``"training_sd"`` or a positive array of length m.
+///     Simultaneous-band modulation sigma(t): None / ``"constant"``
+///     (default), ``"training_sd"``, ``"training_residual_sd"`` (RMS of the
+///     leave-one-out Nadaraya-Watson residuals of the aligned training curves
+///     under the new curve's observation pattern; needs >= 3 training
+///     curves), ``"tuning_residual_sd"`` (the same on the held-out tuning
+///     split; needs ``tuning_fraction`` and >= 3 tuning curves) or a positive
+///     array of length m. Every option keeps the finite-sample coverage.
 /// tuning_fraction : float or None, optional
 ///     Reserve this share of the calibration curves for held-out
 ///     bandwidth tuning (default None = off).
 /// bandwidth_candidates : sequence of float or None, optional
 ///     Tuning candidates (default: quantiles of the tuning distances).
+/// reference_missing : str, optional
+///     ``"reject"`` (default): every training / calibration value must be
+///     finite (NaN raises ValueError). ``"observed_support"``: NaN marks an
+///     unobserved value of a fragmented / sparse reference curve; templates
+///     and registrations use linearly completed curves, amplitude scores only
+///     each calibration curve's observed response support, and only
+///     calibration curves observed on the new curve's pattern enter a
+///     prediction (``n_calibration_used``). Complete data give identical
+///     results under both settings.
+/// min_reference_observed : float, optional
+///     With ``"observed_support"``: minimum observed fraction of the grid per
+///     reference curve, in (0, 1] (default 0.5; at least 3 points always).
 ///
 /// Returns
 /// -------
 /// PyPartialConformalModel
 #[pyfunction]
-#[pyo3(signature = (data, argvals, alpha=0.1, cal_fraction=0.5, seed=42, distance="l2", bandwidth=None, lambda_=0.0, karcher_max_iter=20, karcher_tol=1e-3, n_phase_radii=25, band="pointwise", band_scale=None, tuning_fraction=None, bandwidth_candidates=None))]
+#[pyo3(signature = (data, argvals, alpha=0.1, cal_fraction=0.5, seed=42, distance="l2", bandwidth=None, lambda_=0.0, karcher_max_iter=20, karcher_tol=1e-3, n_phase_radii=25, band="pointwise", band_scale=None, tuning_fraction=None, bandwidth_candidates=None, reference_missing="reject", min_reference_observed=0.5))]
 pub fn partial_conformal_fit(
     data: PyReadonlyArray2<'_, f64>,
     argvals: PyReadonlyArray1<'_, f64>,
@@ -882,6 +975,8 @@ pub fn partial_conformal_fit(
     band_scale: Option<&Bound<'_, PyAny>>,
     tuning_fraction: Option<f64>,
     bandwidth_candidates: Option<Vec<f64>>,
+    reference_missing: &str,
+    min_reference_observed: f64,
 ) -> PyResult<PyPartialConformalModel> {
     let mat = numpy2d_to_fdmatrix(data)?;
     let av = numpy1d_to_vec(argvals);
@@ -899,6 +994,8 @@ pub fn partial_conformal_fit(
         band_scale,
         tuning_fraction,
         bandwidth_candidates,
+        reference_missing,
+        min_reference_observed,
     )?;
     let inner = to_pyresult(fdars_core::conformal::partial_conformal_fit(
         &mat, &av, &config,
@@ -917,14 +1014,17 @@ pub fn partial_conformal_fit(
 /// template : numpy.ndarray
 ///     Template curve (independent of the calibration curves), length m.
 /// alpha, cal_fraction, seed, distance, bandwidth, lambda_, karcher_max_iter, karcher_tol, n_phase_radii, band, band_scale, tuning_fraction, bandwidth_candidates : optional
-///     As ``partial_conformal_fit`` (``band_scale="training_sd"`` is not
-///     available without training curves).
+///     As ``partial_conformal_fit`` (``band_scale="training_sd"`` /
+///     ``"training_residual_sd"`` are not available without training
+///     curves).
+/// reference_missing, min_reference_observed : optional
+///     As ``partial_conformal_fit``.
 ///
 /// Returns
 /// -------
 /// PyPartialConformalModel
 #[pyfunction]
-#[pyo3(signature = (calibration, argvals, template, alpha=0.1, cal_fraction=0.5, seed=42, distance="l2", bandwidth=None, lambda_=0.0, karcher_max_iter=20, karcher_tol=1e-3, n_phase_radii=25, band="pointwise", band_scale=None, tuning_fraction=None, bandwidth_candidates=None))]
+#[pyo3(signature = (calibration, argvals, template, alpha=0.1, cal_fraction=0.5, seed=42, distance="l2", bandwidth=None, lambda_=0.0, karcher_max_iter=20, karcher_tol=1e-3, n_phase_radii=25, band="pointwise", band_scale=None, tuning_fraction=None, bandwidth_candidates=None, reference_missing="reject", min_reference_observed=0.5))]
 pub fn partial_conformal_fit_with_template(
     calibration: PyReadonlyArray2<'_, f64>,
     argvals: PyReadonlyArray1<'_, f64>,
@@ -942,6 +1042,8 @@ pub fn partial_conformal_fit_with_template(
     band_scale: Option<&Bound<'_, PyAny>>,
     tuning_fraction: Option<f64>,
     bandwidth_candidates: Option<Vec<f64>>,
+    reference_missing: &str,
+    min_reference_observed: f64,
 ) -> PyResult<PyPartialConformalModel> {
     let mat = numpy2d_to_fdmatrix(calibration)?;
     let av = numpy1d_to_vec(argvals);
@@ -960,6 +1062,8 @@ pub fn partial_conformal_fit_with_template(
         band_scale,
         tuning_fraction,
         bandwidth_candidates,
+        reference_missing,
+        min_reference_observed,
     )?;
     let inner = to_pyresult(fdars_core::conformal::partial_conformal_fit_with_template(
         &mat, &av, &tmpl, &config,
@@ -994,7 +1098,8 @@ fn config_with_alpha(
 /// -------
 /// dict
 ///     ``n_observed``, ``observed_end``, ``alpha``, ``bandwidth``, ``weights``
-///     (n_2,), ``registration`` (partial match: start_index, end_index,
+///     (n_2,; zero for calibration curves not observed on the new curve's
+///     pattern), ``n_calibration_used``, ``registration`` (partial match: start_index, end_index,
 ///     gamma, distance, domain_fraction), ``full_registration`` (None or
 ///     {gamma, f_aligned, distance}), ``fragment_registrations`` (list),
 ///     ``band``, ``amplitude_radius`` (None for pointwise),
@@ -1002,7 +1107,8 @@ fn config_with_alpha(
 ///     n_tuning}), ``amplitude_center`` / ``_lower`` / ``_upper``,
 ///     ``phase_center`` / ``_lower`` / ``_upper`` (m,), ``phase_radius``,
 ///     ``phase_accepted`` (n_accepted, m) and ``prediction``
-///     (``PyPartialConformalPrediction`` with ``phase_set_contains``).
+///     (``PyPartialConformalPrediction`` with ``phase_set_contains`` and
+///     ``exceedance_regions``).
 #[pyfunction]
 #[pyo3(signature = (model, observed, alpha=None))]
 pub fn partial_conformal_predict<'py>(
