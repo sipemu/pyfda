@@ -12,7 +12,7 @@ use crate::convert::*;
 use crate::options::{outlier_threshold, warp_optim_from_dict};
 use crate::pace_fpca_mod::PyIrregFdata;
 use fdars_core::alignment::{
-    CurveShapeAlignment, CurveShapeBoxplot, CurveShapeBoxplotConfig, CurveShapeCentre,
+    AbPlConfig, CurveShapeAlignment, CurveShapeBoxplot, CurveShapeBoxplotConfig, CurveShapeCentre,
     CurveShapeCiConfig, CurveShapeCiMethod, CurveShapeConfig, CurveShapeKarcherResult,
     CurveShapeMetric, CurveShapeOutlierConfig, CurveShapePcaResult, SparseAlignConfig, SparseCurve,
     SparseElasticMeanConfig, SparseElasticMeanResult, SparseMeanType,
@@ -45,6 +45,7 @@ fn shape_config(
     b: Option<f64>,
     branch_search: bool,
     warp_optim: Option<&Bound<'_, PyDict>>,
+    seed_refine: bool,
 ) -> PyResult<CurveShapeConfig> {
     let mut cfg = CurveShapeConfig::default();
     cfg.rotation = rotation;
@@ -78,6 +79,7 @@ fn shape_config(
     };
     cfg.branch_search = branch_search;
     cfg.warp_optim = warp_optim_from_dict(warp_optim)?;
+    cfg.seed_refine = seed_refine;
     Ok(cfg)
 }
 
@@ -97,6 +99,7 @@ fn alignment_dict<'py>(py: Python<'py>, r: CurveShapeAlignment) -> PyResult<Boun
     dict.set_item("rotation", fdmatrix_to_numpy2d(py, &r.rotation))?;
     dict.set_item("gamma", vec_to_numpy1d(py, r.gamma))?;
     dict.set_item("seed", r.seed)?;
+    dict.set_item("seed_offset", r.seed_offset)?;
     dict.set_item("length1", r.length1)?;
     dict.set_item("length2", r.length2)?;
     dict.set_item("distance", r.distance)?;
@@ -112,6 +115,7 @@ fn karcher_dict<'py>(py: Python<'py>, r: &CurveShapeKarcherResult) -> PyResult<B
     dict.set_item("rotations", stack_fdmatrices(py, &r.rotations))?;
     dict.set_item("gammas", fdmatrix_to_numpy2d(py, &r.gammas))?;
     dict.set_item("seeds", usize_vec_to_numpy1d(py, r.seeds.clone()))?;
+    dict.set_item("seed_offsets", vec_to_numpy1d(py, r.seed_offsets.clone()))?;
     dict.set_item(
         "shooting_vectors",
         fdmatrix_to_numpy2d(py, &r.shooting_vectors),
@@ -632,20 +636,32 @@ pub fn optimal_rotation<'py>(
 ///     (``method``, ``penalty``, ``optim_max_iter``, ``scl``, ``nbhd_dim``,
 ///     ``dp_scl``, ``dp_cost``, ``dp_prune``, ``lambda_scale``; ``lambda_`` and
 ///     ``band_frac`` must stay 0). Default: the default DP.
+/// seed_refine : bool, optional
+///     Sub-sample starting-point refinement for closed contours (with
+///     ``closed=True`` and ``seed_search=True``; ignored otherwise; default
+///     False). After the integer seed search a golden-section search of the
+///     fractional offset δ in (−1, 1) samples restarts ``beta2`` at seed + δ by
+///     periodic cubic-spline interpolation and re-runs the rotation / warp
+///     alternation (≈ 16 extra fixed-seed alignments per pair). A refined
+///     alignment is kept only if it strictly lowers the distance, so the
+///     result is never worse than the integer search. Applies to every
+///     closed-contour path (pairs, distance matrices, Karcher mean / median,
+///     TSRVF / PCA, depth, outliers, box plot, confidence region).
 ///
 /// Returns
 /// -------
 /// dict
 ///     beta1 (d, m) preprocessed target, beta2_aligned (d, m), q1 (d, m),
-///     q2_aligned (d, m), rotation (d, d), gamma (m,), seed, length1, length2,
-///     distance.
+///     q2_aligned (d, m), rotation (d, d), gamma (m,), seed, seed_offset
+///     (fractional start offset in samples added to ``seed``; 0.0 without
+///     ``seed_refine``), length1, length2, distance.
 ///
 /// Raises
 /// ------
 /// ValueError
 ///     For mismatched shapes, an invalid configuration or a zero-length curve.
 #[pyfunction]
-#[pyo3(signature = (beta1, beta2, rotation=true, allow_reflection=false, scale=true, include_length=false, closed=false, seed_search=true, seed_step=4, reparam=true, lambda_=0.0, align_iter=2, metric="srvf", a=None, b=None, branch_search=false, warp_optim=None))]
+#[pyo3(signature = (beta1, beta2, rotation=true, allow_reflection=false, scale=true, include_length=false, closed=false, seed_search=true, seed_step=4, reparam=true, lambda_=0.0, align_iter=2, metric="srvf", a=None, b=None, branch_search=false, warp_optim=None, seed_refine=false))]
 pub fn curve_shape_align_pair<'py>(
     py: Python<'py>,
     beta1: PyReadonlyArray2<'py, f64>,
@@ -665,6 +681,7 @@ pub fn curve_shape_align_pair<'py>(
     b: Option<f64>,
     branch_search: bool,
     warp_optim: Option<&Bound<'py, PyDict>>,
+    seed_refine: bool,
 ) -> PyResult<Bound<'py, PyDict>> {
     let cfg = shape_config(
         rotation,
@@ -682,6 +699,7 @@ pub fn curve_shape_align_pair<'py>(
         b,
         branch_search,
         warp_optim,
+        seed_refine,
     )?;
     let b1 = numpy2d_to_fdmatrix(beta1)?;
     let b2 = numpy2d_to_fdmatrix(beta2)?;
@@ -702,7 +720,7 @@ pub fn curve_shape_align_pair<'py>(
 /// float
 ///     Shape distance.
 #[pyfunction]
-#[pyo3(signature = (beta1, beta2, rotation=true, allow_reflection=false, scale=true, include_length=false, closed=false, seed_search=true, seed_step=4, reparam=true, lambda_=0.0, align_iter=2, metric="srvf", a=None, b=None, branch_search=false, warp_optim=None))]
+#[pyo3(signature = (beta1, beta2, rotation=true, allow_reflection=false, scale=true, include_length=false, closed=false, seed_search=true, seed_step=4, reparam=true, lambda_=0.0, align_iter=2, metric="srvf", a=None, b=None, branch_search=false, warp_optim=None, seed_refine=false))]
 pub fn curve_shape_distance<'py>(
     beta1: PyReadonlyArray2<'py, f64>,
     beta2: PyReadonlyArray2<'py, f64>,
@@ -721,6 +739,7 @@ pub fn curve_shape_distance<'py>(
     b: Option<f64>,
     branch_search: bool,
     warp_optim: Option<&Bound<'py, PyDict>>,
+    seed_refine: bool,
 ) -> PyResult<f64> {
     let cfg = shape_config(
         rotation,
@@ -738,6 +757,7 @@ pub fn curve_shape_distance<'py>(
         b,
         branch_search,
         warp_optim,
+        seed_refine,
     )?;
     let b1 = numpy2d_to_fdmatrix(beta1)?;
     let b2 = numpy2d_to_fdmatrix(beta2)?;
@@ -758,7 +778,7 @@ pub fn curve_shape_distance<'py>(
 /// numpy.ndarray
 ///     Distances, shape (n, n), zero diagonal.
 #[pyfunction]
-#[pyo3(signature = (curves, rotation=true, allow_reflection=false, scale=true, include_length=false, closed=false, seed_search=true, seed_step=4, reparam=true, lambda_=0.0, align_iter=2, metric="srvf", a=None, b=None, branch_search=false, warp_optim=None))]
+#[pyo3(signature = (curves, rotation=true, allow_reflection=false, scale=true, include_length=false, closed=false, seed_search=true, seed_step=4, reparam=true, lambda_=0.0, align_iter=2, metric="srvf", a=None, b=None, branch_search=false, warp_optim=None, seed_refine=false))]
 pub fn curve_shape_self_distance_matrix<'py>(
     py: Python<'py>,
     curves: &Bound<'py, PyAny>,
@@ -777,6 +797,7 @@ pub fn curve_shape_self_distance_matrix<'py>(
     b: Option<f64>,
     branch_search: bool,
     warp_optim: Option<&Bound<'py, PyDict>>,
+    seed_refine: bool,
 ) -> PyResult<Bound<'py, PyArray2<f64>>> {
     let cfg = shape_config(
         rotation,
@@ -794,6 +815,7 @@ pub fn curve_shape_self_distance_matrix<'py>(
         b,
         branch_search,
         warp_optim,
+        seed_refine,
     )?;
     let set = curve_collection_to_set(curves, "curve_shape_self_distance_matrix")?;
     let d = to_pyresult(fdars_core::alignment::curve_shape_self_distance_matrix(
@@ -820,11 +842,12 @@ pub fn curve_shape_self_distance_matrix<'py>(
 /// dict
 ///     mean (d, m), mean_srvf (d, m), aligned_curves (n, d, m),
 ///     aligned_srvfs (n, d, m), rotations (n, d, d), gammas (n, m), seeds (n,),
+///     seed_offsets (n,; fractional start offsets, 0.0 without ``seed_refine``),
 ///     shooting_vectors (n, d*m; column k*m + j = coordinate k at sample j),
 ///     distances (n,), lengths (n,), mean_length, energy, n_iter, converged,
 ///     model (PyCurveShapeKarcher).
 #[pyfunction]
-#[pyo3(signature = (curves, max_iter=20, tol=1e-3, rotation=true, allow_reflection=false, scale=true, include_length=false, closed=false, seed_search=true, seed_step=4, reparam=true, lambda_=0.0, align_iter=2, metric="srvf", a=None, b=None, branch_search=false, warp_optim=None))]
+#[pyo3(signature = (curves, max_iter=20, tol=1e-3, rotation=true, allow_reflection=false, scale=true, include_length=false, closed=false, seed_search=true, seed_step=4, reparam=true, lambda_=0.0, align_iter=2, metric="srvf", a=None, b=None, branch_search=false, warp_optim=None, seed_refine=false))]
 pub fn curve_shape_karcher_mean<'py>(
     py: Python<'py>,
     curves: &Bound<'py, PyAny>,
@@ -845,6 +868,7 @@ pub fn curve_shape_karcher_mean<'py>(
     b: Option<f64>,
     branch_search: bool,
     warp_optim: Option<&Bound<'py, PyDict>>,
+    seed_refine: bool,
 ) -> PyResult<Bound<'py, PyDict>> {
     let cfg = shape_config(
         rotation,
@@ -862,6 +886,7 @@ pub fn curve_shape_karcher_mean<'py>(
         b,
         branch_search,
         warp_optim,
+        seed_refine,
     )?;
     let set = curve_collection_to_set(curves, "curve_shape_karcher_mean")?;
     let r = to_pyresult(fdars_core::alignment::curve_shape_karcher_mean(
@@ -876,7 +901,7 @@ pub fn curve_shape_karcher_mean<'py>(
 /// outlying curves. ``energy`` holds Σ dᵢ. Arguments and keys as
 /// ``curve_shape_karcher_mean`` (``mean`` holds the median shape).
 #[pyfunction]
-#[pyo3(signature = (curves, max_iter=20, tol=1e-3, rotation=true, allow_reflection=false, scale=true, include_length=false, closed=false, seed_search=true, seed_step=4, reparam=true, lambda_=0.0, align_iter=2, metric="srvf", a=None, b=None, branch_search=false, warp_optim=None))]
+#[pyo3(signature = (curves, max_iter=20, tol=1e-3, rotation=true, allow_reflection=false, scale=true, include_length=false, closed=false, seed_search=true, seed_step=4, reparam=true, lambda_=0.0, align_iter=2, metric="srvf", a=None, b=None, branch_search=false, warp_optim=None, seed_refine=false))]
 pub fn curve_shape_karcher_median<'py>(
     py: Python<'py>,
     curves: &Bound<'py, PyAny>,
@@ -897,6 +922,7 @@ pub fn curve_shape_karcher_median<'py>(
     b: Option<f64>,
     branch_search: bool,
     warp_optim: Option<&Bound<'py, PyDict>>,
+    seed_refine: bool,
 ) -> PyResult<Bound<'py, PyDict>> {
     let cfg = shape_config(
         rotation,
@@ -914,6 +940,7 @@ pub fn curve_shape_karcher_median<'py>(
         b,
         branch_search,
         warp_optim,
+        seed_refine,
     )?;
     let set = curve_collection_to_set(curves, "curve_shape_karcher_median")?;
     let r = to_pyresult(fdars_core::alignment::curve_shape_karcher_median(
@@ -996,7 +1023,8 @@ pub fn curve_shape_pca<'py>(
 /// -------
 /// dict
 ///     tangent_vectors (n, d*m), distances (n,), aligned_srvfs (n, d, m),
-///     rotations (n, d, d), gammas (n, m), seeds (n,).
+///     rotations (n, d, d), gammas (n, m), seeds (n,), seed_offsets (n,;
+///     fractional start offsets; uses the mean's ``seed_refine`` setting).
 #[pyfunction]
 pub fn curve_shape_tsrvf<'py>(
     py: Python<'py>,
@@ -1015,6 +1043,7 @@ pub fn curve_shape_tsrvf<'py>(
     dict.set_item("rotations", stack_fdmatrices(py, &r.rotations))?;
     dict.set_item("gammas", fdmatrix_to_numpy2d(py, &r.gammas))?;
     dict.set_item("seeds", usize_vec_to_numpy1d(py, r.seeds))?;
+    dict.set_item("seed_offsets", vec_to_numpy1d(py, r.seed_offsets))?;
     Ok(dict)
 }
 
@@ -1060,7 +1089,7 @@ pub fn curve_shape_tangent_to_curve<'py>(
 ///     amplitude_depth (n,), phase_depth (n,), amplitude_distances (n, n),
 ///     phase_distances (n, n).
 #[pyfunction]
-#[pyo3(signature = (curves, rotation=true, allow_reflection=false, scale=true, include_length=false, closed=false, seed_search=true, seed_step=4, reparam=true, lambda_=0.0, align_iter=2, metric="srvf", a=None, b=None, branch_search=false, warp_optim=None))]
+#[pyo3(signature = (curves, rotation=true, allow_reflection=false, scale=true, include_length=false, closed=false, seed_search=true, seed_step=4, reparam=true, lambda_=0.0, align_iter=2, metric="srvf", a=None, b=None, branch_search=false, warp_optim=None, seed_refine=false))]
 pub fn curve_shape_depth<'py>(
     py: Python<'py>,
     curves: &Bound<'py, PyAny>,
@@ -1079,6 +1108,7 @@ pub fn curve_shape_depth<'py>(
     b: Option<f64>,
     branch_search: bool,
     warp_optim: Option<&Bound<'py, PyDict>>,
+    seed_refine: bool,
 ) -> PyResult<Bound<'py, PyDict>> {
     let cfg = shape_config(
         rotation,
@@ -1096,6 +1126,7 @@ pub fn curve_shape_depth<'py>(
         b,
         branch_search,
         warp_optim,
+        seed_refine,
     )?;
     let set = curve_collection_to_set(curves, "curve_shape_depth")?;
     let r = to_pyresult(fdars_core::alignment::curve_shape_depth(&set, &cfg))?;
@@ -1142,7 +1173,7 @@ pub fn curve_shape_depth<'py>(
 ///     centre (dict with the keys of ``curve_shape_karcher_mean`` minus model),
 ///     centre_model (PyCurveShapeKarcher).
 #[pyfunction]
-#[pyo3(signature = (curves, centre="median", threshold_method="tukey", tukey_k=1.5, alpha=0.05, max_iter=20, tol=1e-3, rotation=true, allow_reflection=false, scale=true, include_length=false, closed=false, seed_search=true, seed_step=4, reparam=true, lambda_=0.0, align_iter=2, metric="srvf", a=None, b=None, branch_search=false, warp_optim=None))]
+#[pyo3(signature = (curves, centre="median", threshold_method="tukey", tukey_k=1.5, alpha=0.05, max_iter=20, tol=1e-3, rotation=true, allow_reflection=false, scale=true, include_length=false, closed=false, seed_search=true, seed_step=4, reparam=true, lambda_=0.0, align_iter=2, metric="srvf", a=None, b=None, branch_search=false, warp_optim=None, seed_refine=false))]
 pub fn curve_shape_outlier_detection<'py>(
     py: Python<'py>,
     curves: &Bound<'py, PyAny>,
@@ -1167,6 +1198,7 @@ pub fn curve_shape_outlier_detection<'py>(
     b: Option<f64>,
     branch_search: bool,
     warp_optim: Option<&Bound<'py, PyDict>>,
+    seed_refine: bool,
 ) -> PyResult<Bound<'py, PyDict>> {
     let mut cfg = CurveShapeOutlierConfig::default();
     cfg.shape = shape_config(
@@ -1185,6 +1217,7 @@ pub fn curve_shape_outlier_detection<'py>(
         b,
         branch_search,
         warp_optim,
+        seed_refine,
     )?;
     cfg.centre = match centre {
         "median" => CurveShapeCentre::Median,
@@ -1329,7 +1362,7 @@ pub fn curve_shape_boxplot_from_aligned<'py>(
 ///     model (None, or for model_based a dict: q1a, q3a, boxplot, pca, scores,
 ///     shape_samples, shape_samples_srvf, samples, samples_srvf, warps, rotations).
 #[pyfunction]
-#[pyo3(signature = (curves, n_bootstrap=200, confidence_level=0.95, max_iter=15, tol=1e-3, seed=42, method="bootstrap", n_components=5, n_samples=100, n_warp_components=5, rotation=true, allow_reflection=false, scale=true, include_length=false, closed=false, seed_search=true, seed_step=4, reparam=true, lambda_=0.0, align_iter=2, metric="srvf", a=None, b=None, branch_search=false, warp_optim=None))]
+#[pyo3(signature = (curves, n_bootstrap=200, confidence_level=0.95, max_iter=15, tol=1e-3, seed=42, method="bootstrap", n_components=5, n_samples=100, n_warp_components=5, rotation=true, allow_reflection=false, scale=true, include_length=false, closed=false, seed_search=true, seed_step=4, reparam=true, lambda_=0.0, align_iter=2, metric="srvf", a=None, b=None, branch_search=false, warp_optim=None, seed_refine=false))]
 pub fn curve_shape_confidence_interval<'py>(
     py: Python<'py>,
     curves: &Bound<'py, PyAny>,
@@ -1357,6 +1390,7 @@ pub fn curve_shape_confidence_interval<'py>(
     b: Option<f64>,
     branch_search: bool,
     warp_optim: Option<&Bound<'py, PyDict>>,
+    seed_refine: bool,
 ) -> PyResult<Bound<'py, PyDict>> {
     let shape = shape_config(
         rotation,
@@ -1374,6 +1408,7 @@ pub fn curve_shape_confidence_interval<'py>(
         b,
         branch_search,
         warp_optim,
+        seed_refine,
     )?;
     let mut ci = CurveShapeCiConfig::default();
     ci.n_bootstrap = n_bootstrap;
@@ -1439,10 +1474,32 @@ pub fn curve_shape_confidence_interval<'py>(
 // Exact piecewise-linear (a, b) distance
 // ---------------------------------------------------------------------------
 
+/// Build an `AbPlConfig` from the exact-PL kwargs.
+fn ab_pl_config(
+    rotation: bool,
+    closed: bool,
+    rotation_grid: usize,
+    rotation_tol: f64,
+    max_iter: usize,
+    prune: bool,
+) -> AbPlConfig {
+    let mut cfg = AbPlConfig::default();
+    cfg.rotation = rotation;
+    cfg.closed = closed;
+    cfg.rotation_grid = rotation_grid;
+    cfg.rotation_tol = rotation_tol;
+    cfg.max_iter = max_iter;
+    cfg.prune = prune;
+    cfg
+}
+
 /// Exact (a, b) elastic matching of two piecewise-linear curves (polygons).
 ///
-/// Modulo translation and reparametrisation only (no rotation or scale
-/// quotient). Cost O(N1² N2² (N1 + N2)) in the segment counts: meant for
+/// By default modulo translation and reparametrisation only (no rotation or
+/// scale quotient); ``rotation=True`` adds the rotation quotient and
+/// ``closed=True`` treats both polygons as closed. Never modulo scale. Cost
+/// O(N1² N2² (N1 + N2)) in the segment counts per evaluation (times the
+/// rotation search and, when closed, the N1·N2 vertex cuts): meant for
 /// polygons with tens of vertices; use ``curve_shape_distance`` for densely
 /// sampled curves.
 ///
@@ -1452,24 +1509,74 @@ pub fn curve_shape_confidence_interval<'py>(
 ///     Polygon vertices, shapes (d, m1) and (d, m2), m_i >= 2.
 /// a, b : float
 ///     Bending and stretching weights (finite, > 0).
+/// rotation : bool, optional
+///     Minimise over rotations R in SO(d) applied to c2 (default False).
+///     Planar curves: global 1-D angle search (grid including the identity,
+///     then golden-section refinement); d >= 3: multi-start exact-match /
+///     weighted-Kabsch alternation with a compass-search polish (never worse
+///     than the non-rotated distance).
+/// closed : bool, optional
+///     Close both polygons (last -> first vertex; a repeated first vertex is
+///     allowed) and minimise over all N1·N2 starting-vertex cuts, so the
+///     distance does not depend on the vertex labelling (default False).
+/// rotation_grid : int, optional
+///     Rotation search: number of initial rotations (>= 4; planar: uniformly
+///     spaced angles; d = 3: quasi-uniform start rotations). Default 36.
+/// rotation_tol : float, optional
+///     Angular tolerance (radians, > 0) of the planar golden-section
+///     refinement and the d >= 3 compass-search polish (default 1e-8).
+/// max_iter : int, optional
+///     d >= 3: maximum match / Kabsch rounds per start (>= 1, default 20).
+/// prune : bool, optional
+///     Lahiri–Robinson–Klassen (2015) Theorem 6(3) slope pruning of the exact
+///     program (default True). The result is unchanged (pruned slopes cannot
+///     occur on an optimal matching), only faster; False enumerates every
+///     P-segment (reference / diagnostics).
 ///
 /// Returns
 /// -------
 /// dict
 ///     distance = 2b·√(L1 + L2 − 2S), similarity S, length1, length2,
 ///     path (K, 2): monotone polyline from (0, 0) to (1, 1) in normalised arc
-///     length.
+///     length; rotation (d, d): optimal R applied as ``R @ c2`` (identity
+///     unless ``rotation=True``); start1, start2: input vertex index of c1
+///     where the matching starts and the vertex of c2 matched to it (0 unless
+///     ``closed=True``).
+///
+/// Raises
+/// ------
+/// ValueError
+///     For fewer than 2 vertices, mismatched dimensions, non-finite vertices,
+///     invalid a / b, a zero-length polygon, or an invalid option
+///     (rotation_grid < 4, rotation_tol <= 0, max_iter == 0).
 #[pyfunction]
+#[pyo3(signature = (c1, c2, a, b, rotation=false, closed=false, rotation_grid=36, rotation_tol=1e-8, max_iter=20, prune=true))]
 pub fn ab_elastic_match_pl<'py>(
     py: Python<'py>,
     c1: PyReadonlyArray2<'py, f64>,
     c2: PyReadonlyArray2<'py, f64>,
     a: f64,
     b: f64,
+    rotation: bool,
+    closed: bool,
+    rotation_grid: usize,
+    rotation_tol: f64,
+    max_iter: usize,
+    prune: bool,
 ) -> PyResult<Bound<'py, PyDict>> {
     let c1 = numpy2d_to_fdmatrix(c1)?;
     let c2 = numpy2d_to_fdmatrix(c2)?;
-    let r = to_pyresult(fdars_core::alignment::ab_elastic_match_pl(&c1, &c2, a, b))?;
+    let cfg = ab_pl_config(
+        rotation,
+        closed,
+        rotation_grid,
+        rotation_tol,
+        max_iter,
+        prune,
+    );
+    let r = to_pyresult(fdars_core::alignment::ab_elastic_match_pl_with(
+        &c1, &c2, a, b, &cfg,
+    ))?;
     let path = Array2::from_shape_fn((r.path.len(), 2), |(i, k)| {
         if k == 0 {
             r.path[i].0
@@ -1483,28 +1590,49 @@ pub fn ab_elastic_match_pl<'py>(
     dict.set_item("length1", r.length1)?;
     dict.set_item("length2", r.length2)?;
     dict.set_item("path", PyArray2::from_owned_array(py, path))?;
+    dict.set_item("rotation", fdmatrix_to_numpy2d(py, &r.rotation))?;
+    dict.set_item("start1", r.start1)?;
+    dict.set_item("start2", r.start2)?;
     Ok(dict)
 }
 
 /// Exact (a, b) elastic distance between two piecewise-linear curves.
 ///
-/// The ``distance`` of ``ab_elastic_match_pl``.
+/// The ``distance`` of ``ab_elastic_match_pl``, with the same keyword
+/// arguments (``rotation``, ``closed``, ``rotation_grid``, ``rotation_tol``,
+/// ``max_iter``, ``prune``).
 ///
 /// Returns
 /// -------
 /// float
-///     Elastic distance modulo translation and reparametrisation.
+///     Elastic distance modulo translation and reparametrisation (and
+///     rotation / starting vertex when requested).
 #[pyfunction]
+#[pyo3(signature = (c1, c2, a, b, rotation=false, closed=false, rotation_grid=36, rotation_tol=1e-8, max_iter=20, prune=true))]
 pub fn ab_elastic_distance_pl(
     c1: PyReadonlyArray2<'_, f64>,
     c2: PyReadonlyArray2<'_, f64>,
     a: f64,
     b: f64,
+    rotation: bool,
+    closed: bool,
+    rotation_grid: usize,
+    rotation_tol: f64,
+    max_iter: usize,
+    prune: bool,
 ) -> PyResult<f64> {
     let c1 = numpy2d_to_fdmatrix(c1)?;
     let c2 = numpy2d_to_fdmatrix(c2)?;
-    to_pyresult(fdars_core::alignment::ab_elastic_distance_pl(
-        &c1, &c2, a, b,
+    let cfg = ab_pl_config(
+        rotation,
+        closed,
+        rotation_grid,
+        rotation_tol,
+        max_iter,
+        prune,
+    );
+    to_pyresult(fdars_core::alignment::ab_elastic_distance_pl_with(
+        &c1, &c2, a, b, &cfg,
     ))
 }
 

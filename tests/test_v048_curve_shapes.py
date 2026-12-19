@@ -166,8 +166,9 @@ class TestShapeDistance:
         r = al.curve_shape_align_pair(b1, b2)
         assert set(r) == {
             "beta1", "beta2_aligned", "q1", "q2_aligned", "rotation", "gamma",
-            "seed", "length1", "length2", "distance",
+            "seed", "seed_offset", "length1", "length2", "distance",
         }
+        assert r["seed_offset"] == 0.0
         assert r["beta1"].shape == r["beta2_aligned"].shape == (2, M)
         assert r["rotation"].shape == (2, 2) and r["gamma"].shape == (M,)
         assert r["distance"] < 1e-6
