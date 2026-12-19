@@ -4,15 +4,15 @@ Every elastic aligner in fdars solves the same problem: find the warp $\gamma$ t
 
 ```python
 method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3,
-nbhd_dim=7, dp_scl=1, dp_cost="piecewise_constant", dp_prune=True,
+nbhd_dim=10, dp_scl=1, dp_cost="piecewise_linear", dp_prune=True,
 band_frac=0.0, lambda_scale="native"
 ```
 
-With the defaults they reproduce the classic functions (`elastic_align_pair`, `karcher_mean`, …) bit for bit. This page explains each knob: the dynamic program and its accuracy limits, the Riemannian optimiser, the four warp penalties, the scale of $\lambda$, and the Sakoe–Chiba band.
+With the defaults they reproduce the classic functions (`elastic_align_pair`, `karcher_mean`, …) bit for bit. Since fdars-core 0.49 the default DP is fdasrvf 2.6.0's (`nbhd_dim=10`, piecewise-linear edge cost); passing `nbhd_dim=7, dp_cost="piecewise_constant"` to a `*_with_config` function reproduces the earlier default bit for bit (the classic functions have no such option and always use the new default). This page explains each knob: the dynamic program and its accuracy limits, the Riemannian optimiser, the four warp penalties, the scale of $\lambda$, and the Sakoe–Chiba band.
 
 ![Elastic Warp Optimisers — concept diagram](../assets/diagrams/elastic-optimisers.svg){ .fdars-diagram }
 
-Left: the dynamic program searches monotone paths on the grid made of coprime moves (35 moves for `nbhd_dim=7`, slopes from 1/7 to 7), optionally inside a band. Middle: exact pruning skips a predecessor whose accumulated cost already reaches the target cell's best. Right: RBFGS optimises $\psi = \sqrt{\dot\gamma}$ on the unit sphere, starting from a coarse DP warp.
+Left: the dynamic program searches monotone paths on the grid made of coprime moves (63 moves for the default `nbhd_dim=10`, slopes from 1/10 to 10), optionally inside a band. Middle: exact pruning skips a predecessor whose accumulated cost already reaches the target cell's best. Right: RBFGS optimises $\psi = \sqrt{\dot\gamma}$ on the unit sphere, starting from a coarse DP warp.
 
 ---
 
@@ -32,15 +32,15 @@ where $\bar q_j = q_j/\lVert q_j\rVert$ are the **unit-normalised** SRSFs. Norma
 
 The DP discretises $\gamma$ as a monotone path through the $m\times m$ grid of index pairs and finds the globally optimal path among those it can represent.
 
-**Moves.** From each cell the path may step by $(\Delta r, \Delta c)$ with $1 \le \Delta r, \Delta c \le$ `nbhd_dim` and $\gcd(\Delta r, \Delta c) = 1$. The default `nbhd_dim=7` gives the classic 35 moves; the slope of the warp on each edge is $\Delta r/\Delta c$, so slopes lie between 1/7 and 7. A larger neighbourhood contains the smaller one, so the optimum of its own objective can only decrease; the cost grows roughly with the number of moves, $\approx 0.61\cdot$`nbhd_dim`$^2$.
+**Moves.** From each cell the path may step by $(\Delta r, \Delta c)$ with $1 \le \Delta r, \Delta c \le$ `nbhd_dim` and $\gcd(\Delta r, \Delta c) = 1$. The default `nbhd_dim=10` gives 63 moves (fdasrvf 2.6.0, fdasrsf `DP2`); the slope of the warp on each edge is $\Delta r/\Delta c$, so slopes lie between 1/10 and 10. The classic `nbhd_dim=7` gives 35 moves and slopes between 1/7 and 7. A larger neighbourhood contains the smaller one, so the optimum of its own objective can only decrease; the cost grows roughly with the number of moves, $\approx 0.61\cdot$`nbhd_dim`$^2$.
 
 **Edge costs.** The integral of $(\bar q_1 - \sqrt{\dot\gamma}\,\bar q_2\circ\gamma)^2$ along each edge is computed with
 
-- `dp_cost="piecewise_constant"` (default): SRSFs constant on each grid interval;
-- `dp_cost="piecewise_linear"`: SRSFs linear between samples, integrated exactly. With `nbhd_dim=10` this is fdasrsf's **DP2**;
+- `dp_cost="piecewise_linear"` (default): SRSFs linear between samples, integrated exactly. With `nbhd_dim=10` this is fdasrvf 2.6.0's `DP` and fdasrsf's **DP2**;
+- `dp_cost="piecewise_constant"`: SRSFs constant on each grid interval (the classic cost, the default before fdars-core 0.49);
 - `dp_scl=k`: resample the SRSFs $k$ times finer for the edge integrals while the path stays on the input grid (no effect with the piecewise-linear cost).
 
-**Exact pruning** (`dp_prune=True`, default). When filling cell $T$, a predecessor $s$ whose accumulated cost $e[s]$ already reaches the best value found for $T$ cannot win: every edge cost is non-negative, so $e[s] + w \ge e[T]$. Skipping it without evaluating the edge changes nothing, so the warps are **bit-identical** to the unpruned fill, at about 1.4–1.6 times the speed. The engine only prunes when the edge costs are guaranteed non-negative ($\lambda \ge 0$, strictly increasing `argvals`).
+**Exact pruning** (`dp_prune=True`, default). When filling cell $T$, a predecessor $s$ whose accumulated cost $e[s]$ already reaches the best value found for $T$ cannot win: every edge cost is non-negative, so $e[s] + w \ge e[T]$. Skipping it without evaluating the edge changes nothing, so the warps are **bit-identical** to the unpruned fill, at about 1.6 times the speed. The engine only prunes when the edge costs are guaranteed non-negative ($\lambda \ge 0$, strictly increasing `argvals`).
 
 **The residual floor.** Because the slopes are quantised, the DP cannot represent a smooth warp exactly, and even an exactly warped copy of a curve keeps a non-zero distance. The floor shrinks with a finer neighbourhood, a better edge cost and a finer grid, and RBFGS removes most of it:
 
@@ -51,9 +51,9 @@ from fdars import alignment as A
 
 mu = lambda s: np.exp(-(s - 0.35) ** 2 / 0.01) + 0.7 * np.exp(-(s - 0.7) ** 2 / 0.006)
 configs = {
-    "DP  (nbhd_dim=7)":        dict(),
-    "DP2 (nbhd_dim=10, pw-lin)": dict(nbhd_dim=10, dp_cost="piecewise_linear"),
-    "RBFGS":                   dict(method="rbfgs"),
+    "DP default (10, pw-linear)":   dict(),
+    "DP legacy  (7, pw-constant)":  dict(nbhd_dim=7, dp_cost="piecewise_constant"),
+    "RBFGS":                        dict(method="rbfgs"),
 }
 for m in (101, 201):
     t = np.linspace(0, 1, m)
@@ -61,7 +61,7 @@ for m in (101, 201):
     for name, cfg in configs.items():
         t0 = time.perf_counter()
         d = A.elastic_distance_with_config(f, g, t, **cfg)
-        print(f"m={m}  {name:27s} distance {d:.4f}   {1e3 * (time.perf_counter() - t0):5.1f} ms")
+        print(f"m={m}  {name:28s} distance {d:.4f}   {1e3 * (time.perf_counter() - t0):5.1f} ms")
 
 t = np.linspace(0, 1, 101)
 a = A.elastic_align_pair_with_config(mu(t), mu(t + 0.3 * t * (1 - t)), t, dp_prune=True)
@@ -70,7 +70,7 @@ print(f"pruning on vs off: identical warps = {np.array_equal(a['gamma'], b['gamm
 print("FDARS_FENCE_OK")
 ```
 
-The true distance is 0. On these sharp two-bump curves DP2 cuts the default DP's floor by 40–50 %, and RBFGS by about 65 %, while being the fastest of the three on a single pair. Doubling the grid roughly halves every floor. On smoother curves all floors are lower.
+The true distance is 0. On these sharp two-bump curves the default DP has a 40–50 % lower floor than the legacy 35-move piecewise-constant DP, at roughly 1.6 times its time per pair; RBFGS cuts the legacy floor by about 65 % (the default's by 43–46 %) and is the fastest of the three on a single pair. Doubling the grid roughly halves every floor. On smoother curves all floors are lower.
 
 ---
 
@@ -137,10 +137,10 @@ print("FDARS_FENCE_OK")
 
 Reading it (the true warp has complexity 0.087 and bending energy 0.56):
 
-- At $\lambda = 0$ both optimisers chase the noise: complexity 0.32–0.34, four times the truth, with huge bending energy (the DP's twice the RBFGS's).
-- `l2gam` with $\lambda = 0.01$ cuts the bending by more than an order of magnitude but the warp is still too large (0.13–0.15); at $\lambda = 0.1$ it is too small, and at $\lambda = 1$ it collapses to the identity. The penalty shrinks the *size* and the *roughness* of the warp together.
+- At $\lambda = 0$ both optimisers chase the noise: complexity 0.28–0.33, three to four times the truth, with huge bending energy (the DP's more than twice the RBFGS's).
+- `l2gam` with $\lambda = 0.01$ cuts the bending ten- to twenty-five-fold but the warp is still too large (0.13–0.14); at $\lambda = 0.1$ it is too small, and at $\lambda = 1$ it nearly collapses to the identity. The penalty shrinks the *size* and the *roughness* of the warp together.
 - The roughness penalty only targets the wiggles: at $\lambda = 10^{-4}$ it returns a warp with the true complexity (0.093) and bending energy (1.4). It lives on a different scale, an absolute $\int\ddot\gamma^2$: at $10^{-2}$ it already flattens the warp, and on narrow features values like 0.1 give an essentially identity warp.
-- The reported distance is not monotone in $\lambda$: it is the post-hoc un-normalised elastic distance, not the penalised objective.
+- The reported distance is the post-hoc un-normalised elastic distance, not the penalised objective; here it grows with $\lambda$, but it is not guaranteed to.
 
 ---
 
@@ -196,7 +196,7 @@ for bf in (0.0, 0.3, 0.1, 0.05, 0.02):
 print("FDARS_FENCE_OK")
 ```
 
-While the band contains the true displacement (about 0.1 here), the banded Karcher mean is **identical** to the unbanded one and up to four times faster. At `band_frac=0.05` the warps are clipped, 8 % of the variance stays, and the mean changes; at 0.02 the alignment mostly fails. Choose `band_frac` above the largest plausible displacement, or pre-align large shifts with a [shift model](shift-registration.md). [Banded Elastic Alignment](banded-alignment.md) has more on the band and the older `*_with_band` functions.
+While the band contains the true displacement (about 0.1 here), the banded Karcher mean is **identical** to the unbanded one and up to about three times faster. At `band_frac=0.05` the warps are clipped, 8 % of the variance stays, and the mean changes; at 0.02 the alignment mostly fails. Choose `band_frac` above the largest plausible displacement, or pre-align large shifts with a [shift model](shift-registration.md). [Banded Elastic Alignment](banded-alignment.md) has more on the band and the older `*_with_band` functions.
 
 ---
 
@@ -205,13 +205,14 @@ While the band contains the true displacement (about 0.1 here), the banded Karch
 | Situation | Setting |
 |---|---|
 | Default; reference results; global optimum among quantised warps | `method="dp"` |
-| fdasrsf parity, lower residual floor at DP's guarantees | `nbhd_dim=10, dp_cost="piecewise_linear"` (DP2) |
+| fdasrvf 2.6.0 / fdasrsf `DP2` parity (the default DP) | `nbhd_dim=10, dp_cost="piecewise_linear"` (defaults) |
+| Reproduce results of fdars-core ≤ 0.48; compare with tools on the classic 35-move DP (fdasrvf 2.5, scikit-fda 0.10) | `nbhd_dim=7, dp_cost="piecewise_constant"` |
 | Smooth warps, lowest cost, exact constrained segments | `method="rbfgs"` |
 | Noisy curves | $\lambda > 0$ with `"l2gam"` (DP or RBFGS) or `"roughness"` (RBFGS), after pre-smoothing |
 | Long curves with small phase | `band_frac` above the largest displacement |
 | Tuning $\lambda$ under one optimiser, running under another | `lambda_scale="dp"` or `"fdasrsf"` |
 
-RBFGS is not only more accurate: for group alignment it can also be faster than DP, because its coarse DP seed is cheap. In the band example above, `karcher_mean_with_config(X, t, method="rbfgs")` takes about a third of the unbanded DP's time.
+RBFGS is not only more accurate: for group alignment it can also be faster than DP, because its coarse DP seed is cheap. In the band example above, `karcher_mean_with_config(X, t, method="rbfgs")` takes about a third to a half of the unbanded DP's time.
 
 ## See also
 

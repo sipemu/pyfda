@@ -73,18 +73,79 @@ a1.set(title="Phase: warps, shown as gamma(t) - t", xlabel="t")
 a1.legend(fontsize=8)
 print(render(f))
 inside = np.mean((truth["f_aligned"] >= pred["amplitude_lower"]) & (truth["f_aligned"] <= pred["amplitude_upper"]))
+in_env = np.mean((truth["gamma"] >= pred["phase_lower"]) & (truth["gamma"] <= pred["phase_upper"]))
 print(f"<p>observed {pred['n_observed']} of {m} points (up to t = {pred['observed_end']:.2f}); "
       f"{len(model.calibration_indices)} calibration curves; bandwidth {pred['bandwidth']:.3f}; "
       f"aligned complete curve inside the band at {inside:.0%} of grid points; "
-      f"its warp in the phase set: {pred['prediction'].phase_set_contains(truth['gamma'])}</p>")
+      f"its warp inside the envelope at {in_env:.0%} of grid points, "
+      f"in the phase set: {pred['prediction'].phase_set_contains(truth['gamma'])}</p>")
 print("FDARS_FENCE_OK")
 ```
 
-The grey curves are the registered calibration curves. The band covers where the *registered* complete curve will lie, including the shoulder at $t \approx 0.8$, which has not been observed yet. The raw prefix (orange) need not lie inside the band, because it has not been aligned. On the right, the phase set is drawn through its accepted members: geodesics on the space of warps from the predicted warp towards each calibration warp, kept when they pass the conformal test. The exact set is available as `pred["prediction"].phase_set_contains(gamma)`. The envelope `phase_lower`/`phase_upper` is a pointwise summary for display, not the set itself. In this draw the warp of the complete curve (dashed) stays inside the envelope but is *not* in the 80% phase set: its Fisher–Rao distance from the predicted warp is too large compared with the calibration residuals. The guarantee allows that about one time in five; the simulation below shows the long-run rate.
+The grey curves are the registered calibration curves. The band covers where the *registered* complete curve will lie, including the shoulder at $t \approx 0.8$, which has not been observed yet. The raw prefix (orange) need not lie inside the band, because it has not been aligned. On the right, the phase set is drawn through its accepted members: geodesics on the space of warps from the predicted warp towards each calibration warp, kept when they pass the conformal test. The exact set is available as `pred["prediction"].phase_set_contains(gamma)`. The envelope `phase_lower`/`phase_upper` is a pointwise summary for display, not the set itself. In this draw the aligned complete curve leaves the amplitude band at one grid point ($t = 0.72$, see [Where a curve leaves the band](#where-a-curve-leaves-the-band)), and its warp (dashed) lies inside the envelope at 98% of the grid points but is *not* in the 80% phase set: its Fisher–Rao distance from the predicted warp is too large compared with the calibration residuals. The guarantee allows that about one time in five; the simulation below shows the long-run rate.
 
 ### Checking the coverage
 
-The guarantee is about repeated use, so check it by simulation: draw fresh curves, observe the same prefix, and count how often the band contains the registered complete curve.
+The guarantee is about repeated use, so check it by simulation: draw a fresh reference sample (and with it a fresh split and template), then fresh new curves, observe the same prefix, and count how often the band contains the registered complete curve. The probability in the guarantee is over the calibration curves *and* the new curve, so the reference sample has to be redrawn too. With only 15 calibration curves the coverage conditional on one fixed reference sample scatters widely around the target, below it for some samples and above it for others.
+
+```python exec="1" source="above" result="text"
+import numpy as np
+import fdars.conformal as cf
+from fdars.alignment import elastic_align_pair
+from docs_fig import fast
+
+rng = np.random.default_rng(7)
+m = 51
+t = np.linspace(0, 1, m)
+def curve():
+    a, s = rng.uniform(0.8, 1.2), rng.uniform(-0.08, 0.08)
+    w = t + s * np.sin(np.pi * t)
+    return a * np.exp(-0.5 * ((w - 0.5) / 0.12) ** 2) + 0.3 * a * np.exp(-0.5 * ((w - 0.8) / 0.06) ** 2)
+
+hits_pw, hits_sim, hits_phase, width_pw, width_sim = [], [], [], [], []
+for _ in range(fast(50, 4)):                       # fresh reference sample (split, template) ...
+    X = np.array([curve() for _ in range(30)])
+    pointwise = cf.partial_conformal_fit(X, t, alpha=0.2, seed=1)
+    simultaneous = cf.partial_conformal_fit(X, t, alpha=0.2, seed=1, band="simultaneous")
+    for _ in range(10):                            # ... and fresh new curves
+        c = curve()
+        full = elastic_align_pair(pointwise.template, c, t)
+        target = full["f_aligned"]
+        p = cf.partial_conformal_predict(pointwise, c[:30])
+        hits_phase.append(p["prediction"].phase_set_contains(full["gamma"]))
+        s = cf.partial_conformal_predict(simultaneous, c[:30])
+        hits_pw.append(np.mean((target >= p["amplitude_lower"]) & (target <= p["amplitude_upper"])))
+        hits_sim.append(np.all((target >= s["amplitude_lower"]) & (target <= s["amplitude_upper"])))
+        width_pw.append(np.mean(p["amplitude_upper"] - p["amplitude_lower"]))
+        width_sim.append(np.mean(s["amplitude_upper"] - s["amplitude_lower"]))
+print(f"pointwise band   : average pointwise coverage {np.mean(hits_pw):.2f}   (target >= 0.80), mean width {np.mean(width_pw):.3f}")
+print(f"simultaneous band: whole curve inside        {np.mean(hits_sim):.2f}   (target >= 0.80), mean width {np.mean(width_sim):.3f}")
+print(f"phase set        : warp inside               {np.mean(hits_phase):.2f}   (target >= 0.80)")
+print("FDARS_FENCE_OK")
+```
+
+All three sets are at their target within Monte Carlo error (500 new curves from 50 reference samples; the phase set's 0.79 is less than one binomial standard error, about 0.02, below 0.80). They promise different things: the **pointwise** band covers the curve at each $t$ separately, while the **simultaneous** band covers the whole curve at once and is about 3 times wider here. Both models use the same `seed`, so they share the split and template.
+
+## Band types
+
+| `band=` | Score | Guarantee | Use when |
+|---|---|---|---|
+| `"pointwise"` (default) | $\lvert Y_i(t) - \hat Y_i(t)\rvert$ at each $t$ | each $t$ covered with probability $\ge 1-\alpha$ | you look at the band one time point at a time |
+| `"simultaneous"` | $\sup_t \lvert Y_i(t) - \hat Y_i(t)\rvert / \sigma(t)$ | the whole curve inside with probability $\ge 1-\alpha$ | decisions depend on the entire remaining trajectory |
+
+For the simultaneous band, `band_scale` sets the shape $\sigma(t)$ of the band, which also standardises the score $\sup_t \lvert Y_i(t) - \hat Y_i(t)\rvert / \sigma(t)$:
+
+- `"constant"` (default): equal width;
+- `"training_sd"`: the pointwise SD of the aligned training curves, floored at 5% of its maximum, so wider where curves vary more;
+- `"training_residual_sd"`: the root mean square of the leave-one-out Nadaraya–Watson residuals $Y_i(t) - \hat Y_{-i}(t)$ of the aligned training curves, computed under the new curve's observation pattern (floored at 5% of its maximum; needs at least 3 training curves). The band is then narrow where the observed part predicts the rest well and wide where it does not, instead of letting the noisiest region set the width everywhere;
+- `"tuning_residual_sd"`: the same, estimated on the held-out tuning split (needs `tuning_fraction` and at least 3 tuning curves);
+- a positive array of length $m$.
+
+Every option depends only on curves disjoint from the calibration set (and on the observation pattern), so the finite-sample coverage is kept. The result's `amplitude_radius` is the calibrated multiplier $R$, and the band is $\hat c(t) \pm R\,\sigma(t)$.
+
+## Where a curve leaves the band
+
+Once the complete curve has been observed and registered, `pred["prediction"].exceedance_regions(aligned, argvals, min_duration=0.0)` reports where it lies outside the amplitude band: per curve the maximal intervals above or below the band, with linearly interpolated start and end, duration, side, largest deviation (absolute and in band half-widths) and the area outside, in the format of [`tolerance.band_exceedance_regions`](../analyze/tolerance-bands.md#where-curves-leave-a-band). `aligned` are curves already registered to `model.template` (e.g. `elastic_align_pair(model.template, f, t)["f_aligned"]`). For `band="simultaneous"` the per-curve `flagged` is the calibrated decision (a curve like the calibration curves is flagged with probability at most `alpha`); for the pointwise band, flags and regions are descriptive only. The regions are descriptive in both cases.
 
 ```python exec="1" source="above" result="text"
 import numpy as np
@@ -100,37 +161,20 @@ def curve():
     return a * np.exp(-0.5 * ((w - 0.5) / 0.12) ** 2) + 0.3 * a * np.exp(-0.5 * ((w - 0.8) / 0.06) ** 2)
 
 X = np.array([curve() for _ in range(30)])
-pointwise = cf.partial_conformal_fit(X, t, alpha=0.2, seed=1)
-simultaneous = cf.partial_conformal_fit(X, t, alpha=0.2, seed=1, band="simultaneous")
-
-hits_pw, hits_sim, hits_phase, width_pw, width_sim = [], [], [], [], []
-for _ in range(60):
-    c = curve()
-    full = elastic_align_pair(pointwise.template, c, t)
-    target = full["f_aligned"]
-    p = cf.partial_conformal_predict(pointwise, c[:30])
-    hits_phase.append(p["prediction"].phase_set_contains(full["gamma"]))
-    s = cf.partial_conformal_predict(simultaneous, c[:30])
-    hits_pw.append(np.mean((target >= p["amplitude_lower"]) & (target <= p["amplitude_upper"])))
-    hits_sim.append(np.all((target >= s["amplitude_lower"]) & (target <= s["amplitude_upper"])))
-    width_pw.append(np.mean(p["amplitude_upper"] - p["amplitude_lower"]))
-    width_sim.append(np.mean(s["amplitude_upper"] - s["amplitude_lower"]))
-print(f"pointwise band   : average pointwise coverage {np.mean(hits_pw):.2f}   (target >= 0.80), mean width {np.mean(width_pw):.3f}")
-print(f"simultaneous band: whole curve inside        {np.mean(hits_sim):.2f}   (target >= 0.80), mean width {np.mean(width_sim):.3f}")
-print(f"phase set        : warp inside               {np.mean(hits_phase):.2f}   (target >= 0.80)")
+new = curve()                                      # the curve of the first example
+for band in ("pointwise", "simultaneous"):
+    model = cf.partial_conformal_fit(X, t, alpha=0.2, seed=1, band=band)
+    pred = cf.partial_conformal_predict(model, new[:30])
+    aligned = elastic_align_pair(model.template, new, t)["f_aligned"][None, :]
+    c = pred["prediction"].exceedance_regions(aligned, t)["curves"][0]
+    print(f"{band:12s}: flagged={c['flagged']}, {len(c['regions'])} region(s)")
+    for r in c["regions"]:
+        print(f"    {r['side']} on [{r['start']:.3f}, {r['end']:.3f}], max deviation {r['max_deviation']:.4f} "
+              f"at t = {r['max_deviation_t']:.2f} ({r['max_deviation_bandwidths']:.2f} half-widths)")
 print("FDARS_FENCE_OK")
 ```
 
-All three sets meet their target. They promise different things: the **pointwise** band covers the curve at each $t$ separately, while the **simultaneous** band covers the whole curve at once and is about 3 times wider here. Both models use the same `seed`, so they share the split and template.
-
-## Band types
-
-| `band=` | Score | Guarantee | Use when |
-|---|---|---|---|
-| `"pointwise"` (default) | $\lvert Y_i(t) - \hat Y_i(t)\rvert$ at each $t$ | each $t$ covered with probability $\ge 1-\alpha$ | you look at the band one time point at a time |
-| `"simultaneous"` | $\sup_t \lvert Y_i(t) - \hat Y_i(t)\rvert / \sigma(t)$ | the whole curve inside with probability $\ge 1-\alpha$ | decisions depend on the entire remaining trajectory |
-
-For the simultaneous band, `band_scale` sets the shape $\sigma(t)$ of the band: `"constant"` (default, equal width), `"training_sd"` (the pointwise SD of the aligned training curves, floored at 5% of its maximum, so wider where curves vary more) or a positive array of length $m$. The result's `amplitude_radius` is the calibrated multiplier $R$, and the band is $\hat c(t) \pm R\,\sigma(t)$.
+The complete curve of the first example pokes above the pointwise band on $[0.705, 0.735]$, by 0.05 half-widths at most: a marginal miss at one grid point, which a pointwise band is allowed to have. The simultaneous band contains the whole curve, so it is not flagged.
 
 ## Observation patterns
 
@@ -173,6 +217,52 @@ print("fragment registrations:", len(fr["fragment_registrations"]))
 print("FDARS_FENCE_OK")
 ```
 
+## Fragmented or sparse reference curves
+
+By default every training and calibration value must be finite: a `NaN` in the reference curves raises a `ValueError` (`reference_missing="reject"`). When the reference curves are themselves fragmented or sparse, pass `reference_missing="observed_support"` and code the unobserved values as `NaN`:
+
+- the template and the registrations use the linearly completed curves;
+- each calibration curve's amplitude response is kept only where that curve was observed (its observed response support);
+- only calibration curves observed on the new curve's observation pattern enter a prediction; their number is `n_calibration_used` (the others get kernel weight 0 in `weights`);
+- pointwise intervals use the calibration curves with a response at $t$; simultaneous bands use a bound that is valid for any response support of the new curve.
+
+Coverage stays finite-sample valid when the values are missing completely at random, i.e. which values are missing does not depend on the values. `min_reference_observed` (default 0.5) is the smallest observed fraction of the grid a reference curve may have (at least 3 points); a curve with less raises a clear `ValueError`. With complete data both settings give identical results.
+
+```python exec="1" source="above" result="text"
+import numpy as np
+import fdars.conformal as cf
+
+rng = np.random.default_rng(7)
+m = 51
+t = np.linspace(0, 1, m)
+def curve():
+    a, s = rng.uniform(0.8, 1.2), rng.uniform(-0.08, 0.08)
+    w = t + s * np.sin(np.pi * t)
+    return a * np.exp(-0.5 * ((w - 0.5) / 0.12) ** 2) + 0.3 * a * np.exp(-0.5 * ((w - 0.8) / 0.06) ** 2)
+
+X = np.array([curve() for _ in range(30)])
+new = curve()
+X_frag = X.copy()
+for row in X_frag[::2]:                    # every other reference curve misses 10 consecutive points
+    start = rng.integers(0, m - 10)
+    row[start:start + 10] = np.nan
+
+try:
+    cf.partial_conformal_fit(X_frag, t, alpha=0.2, seed=1)
+except ValueError as e:
+    print("reference_missing='reject' -> ValueError:", str(e).split(": ")[1])
+complete = cf.partial_conformal_fit(X, t, alpha=0.2, seed=1)
+fragmented = cf.partial_conformal_fit(X_frag, t, alpha=0.2, seed=1, reference_missing="observed_support")
+for name, model in [("complete references  ", complete), ("fragmented references", fragmented)]:
+    p = cf.partial_conformal_predict(model, new[:30])
+    print(f"{name}: {p['n_calibration_used']} of {len(model.calibration_indices)} calibration curves used, "
+          f"mean band width {np.mean(p['amplitude_upper'] - p['amplitude_lower']):.3f}, "
+          f"phase radius {p['phase_radius']:.3f}")
+print("FDARS_FENCE_OK")
+```
+
+The new curve is observed on the first 30 grid points, so the 6 calibration curves with a gap inside that prefix drop out; with 9 instead of 15 calibration curves both sets are wider.
+
 ## Choosing the bandwidth
 
 The kernel bandwidth decides how many calibration curves contribute to the prediction. Choosing it by minimising band width on the calibration curves themselves would break the coverage guarantee. fdars therefore offers a **held-out** selector:
@@ -206,7 +296,7 @@ print("FDARS_FENCE_OK")
 
 ## Using a known template
 
-If a template is available from earlier, independent data, `partial_conformal_fit_with_template(calibration, argvals, template, ...)` skips the split: every curve passed is used for calibration. The template must not be estimated from those calibration curves, otherwise exchangeability, and with it the guarantee, is lost. `band_scale="training_sd"` is unavailable here, since there are no training curves.
+If a template is available from earlier, independent data, `partial_conformal_fit_with_template(calibration, argvals, template, ...)` skips the split: every curve passed is used for calibration. The template must not be estimated from those calibration curves, otherwise exchangeability, and with it the guarantee, is lost. `band_scale="training_sd"` and `"training_residual_sd"` are unavailable here, since there are no training curves.
 
 ## Parameters and results
 
@@ -221,8 +311,9 @@ If a template is available from earlier, independent data, `partial_conformal_fi
 | `n_phase_radii` | 25 | radii per geodesic direction when listing accepted warps |
 | `band`, `band_scale` | `"pointwise"`, `None` | see [Band types](#band-types) |
 | `tuning_fraction`, `bandwidth_candidates` | `None` | see [Choosing the bandwidth](#choosing-the-bandwidth) |
+| `reference_missing`, `min_reference_observed` | `"reject"`, 0.5 | see [Fragmented or sparse reference curves](#fragmented-or-sparse-reference-curves) |
 
-The fitted model exposes `template`, `calibration_indices`, `training_indices`, `tuning_indices`, `calibration_data`, `calibration_aligned`, `calibration_gammas` and `training_sd`. A prediction returns `amplitude_center/lower/upper`, `phase_center/lower/upper`, `phase_radius`, `phase_accepted`, `weights` (the kernel weights of the calibration curves), `registration` (partial match of the observed part to the template: `start_index`, `end_index`, `gamma`, `distance`, `domain_fraction`), `full_registration` (only for a fully observed curve), `bandwidth`, `bandwidth_selection` and `prediction` (the handle with `phase_set_contains`).
+The fitted model exposes `template`, `calibration_indices`, `training_indices`, `tuning_indices`, `calibration_data`, `calibration_aligned`, `calibration_gammas` and `training_sd`. A prediction returns `amplitude_center/lower/upper`, `phase_center/lower/upper`, `phase_radius`, `phase_accepted`, `weights` (the kernel weights of the calibration curves, 0 for those not observed on the new curve's pattern), `n_calibration_used`, `registration` (partial match of the observed part to the template: `start_index`, `end_index`, `gamma`, `distance`, `domain_fraction`), `full_registration` (only for a fully observed curve), `bandwidth`, `bandwidth_selection` and `prediction` (the handle with `phase_set_contains` and `exceedance_regions`).
 
 !!! warning "What the guarantee does not cover"
     Coverage is marginal over new curves drawn like the calibration curves, and it is about the **registered** curve and the warp to *this* template. It does not cover the raw, unaligned curve, and it does not hold if the new curve comes from a different population (drift) or if its observation pattern depends on its values. With few calibration curves the bands are wide and very small `alpha` is not attainable.

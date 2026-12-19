@@ -101,7 +101,39 @@ print(f"variance after/before: closed {ratio(np.asarray(closed['aligned_data']))
 print("FDARS_FENCE_OK")
 ```
 
-The closed aligner recovers the 0.2-cycle start shift exactly and removes almost all the variance; the interval aligner, which must keep $\gamma(0)=0$, cannot move features across the boundary. The start-point search costs roughly $(20 + m/10)$ ordinary alignments per pair, so the closed Karcher mean is about 40 times slower than `karcher_mean` at $m = 101$. Returns `f_aligned`, `gamma`, `distance`, `optimal_rotation` (pair) and `mean`, `aligned_data`, `gammas`, `rotations`, `n_iter`, `converged` (Karcher).
+The closed aligner recovers the 0.2-cycle start shift exactly and removes almost all the variance; the interval aligner, which must keep $\gamma(0)=0$, cannot move features across the boundary. The start-point search costs roughly $(20 + m/10)$ ordinary alignments per pair, so a closed Karcher-mean iteration costs about 30 times as much as a `karcher_mean` iteration at $m = 101$. Returns `f_aligned`, `gamma`, `distance`, `optimal_rotation`, `rotation_offset` (pair) and `mean`, `aligned_data`, `gammas`, `rotations`, `rotation_offsets`, `n_iter`, `converged` (Karcher).
+
+### Sub-sample start refinement (`seed_refine`)
+
+The start-point search only tries whole-sample shifts, so a cycle that starts *between* two grid points leaves a residual shift of up to half a sample, and the warp has to absorb it. `seed_refine=True` (default `False`) adds a refinement step. After the best integer shift $k$ is found, it searches a fractional offset $\delta\in(-1, 1)$ samples: first a grid pre-scan, then a golden-section search around the best grid point, about 23 extra pair alignments in all. For each candidate it restarts $f_2$ at $k+\delta$ by periodic cubic-spline interpolation (period $m$ samples) and re-runs the full pair alignment. The refined result is kept only if it strictly lowers the distance, so the option **never makes the alignment worse**. The fractional part is reported in `rotation_offset`, so the total shift is `optimal_rotation + rotation_offset` samples (always `0.0` without the option). With `seed_refine=True`, `argvals` must be strictly increasing.
+
+The option is available on `elastic_align_pair_closed`, `elastic_distance_closed` and `karcher_mean_closed` and on their `_with_config` twins, where every refinement evaluation uses the chosen warp optimiser. In `karcher_mean_closed` it refines every curve-to-mean alignment, reports the offsets per curve in `rotation_offsets` and applies them to `aligned_data`. Because the shift is periodic in $m$ samples, the grid should hold exactly one period without repeating the end point, as `np.arange(m) / m` does below.
+
+```python exec="1" source="above" result="text"
+import numpy as np
+from fdars.alignment import elastic_align_pair_closed, karcher_mean_closed
+
+m = 100
+t = np.arange(m) / m                  # one full period, endpoint not repeated (period = m samples)
+cycle = lambda s: np.sin(2 * np.pi * s) + 0.5 * np.cos(4 * np.pi * s)
+f1, f2 = cycle(t), cycle(t - 20.4 / m)   # same cycle, started 20.4 samples later
+
+for refine in (False, True):
+    r = elastic_align_pair_closed(f1, f2, t, seed_refine=refine)
+    print(f"seed_refine={refine!s:5}  shift {r['optimal_rotation']} + {r['rotation_offset']:.3f} samples   "
+          f"distance {r['distance']:.4f}")
+
+rng = np.random.default_rng(3)
+X = np.array([cycle(t - rng.uniform(-25, 25) / m) for _ in range(6)])
+for refine in (False, True):
+    km = karcher_mean_closed(X, t, max_iter=10, seed_refine=refine)
+    R = np.asarray(km["aligned_data"])
+    print(f"karcher seed_refine={refine!s:5}  max |rotation_offsets| {np.abs(km['rotation_offsets']).max():.3f}   "
+          f"variance after/before {np.var(R, 0).mean() / np.var(X, 0).mean():.1e}")
+print("FDARS_FENCE_OK")
+```
+
+The integer search stops at 20 samples and leaves a distance of 0.092. The refinement recovers the true start, 20 + 0.400 samples, and the distance falls to 0.001. For six cycles with random fractional starts, the closed Karcher mean with `seed_refine=True` applies fractional offsets of up to 0.558 samples, and the remaining variance falls from $7\times10^{-4}$ of the raw variance to essentially zero. The cost is about 23 extra pair alignments per refined pair, on top of the integer search. The same option for planar contours is described in [Shapes of Curves](curve-shapes.md#sub-sample-starting-points-seed_refine).
 
 For curves in the plane (outlines), where rotation and scale are also nuisance, use the shape-space functions `curve_shape_*(closed=True)` instead.
 
@@ -188,7 +220,7 @@ print(f"bridging warp: max |gamma_B(t) - t| = {np.abs(np.asarray(r['bridging_gam
 print("FDARS_FENCE_OK")
 ```
 
-The transferred target curves lie within about 0.05 of the source mean everywhere (against up to 0.96 before), and the bridging warp carries the population-level clock difference. Aligning the target curves straight to the source mean with `align_to_target(target_data, source_mean, t)` gives a similar result on data like these; the two-step transfer additionally returns the population-level warp $\gamma_B$ separately from the individual warps, and its within-population step is anchored at the target's own mean.
+The transferred target curves lie within about 0.04 of the source mean everywhere (against up to 0.96 before), and the bridging warp carries the population-level clock difference. Aligning the target curves straight to the source mean with `align_to_target(target_data, source_mean, t)` gives a similar result on data like these; the two-step transfer additionally returns the population-level warp $\gamma_B$ separately from the individual warps, and its within-population step is anchored at the target's own mean.
 
 | `transfer_alignment` key | Description |
 |-----|-------------|

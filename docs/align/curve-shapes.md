@@ -94,13 +94,13 @@ for rot in (True, False):
 print("FDARS_FENCE_OK")
 ```
 
-With rotation removed, the largest within-class distance is far below the smallest between-class distance, so any distance-based method (k-medoids, hierarchical clustering, 1-NN) separates the two shapes perfectly. Without the rotation quotient, the within-class distances grow five-fold, because they now include the arbitrary orientation, and they overlap the between-class distances: the classes are no longer separable by distance. (The remaining within-class distances of about 0.06 with rotation removed are mostly the DP residual discussed next.)
+With rotation removed, the largest within-class distance is far below the smallest between-class distance, so any distance-based method (k-medoids, hierarchical clustering, 1-NN) separates the two shapes perfectly. Without the rotation quotient, the within-class distances grow about seven-fold, because they now include the arbitrary orientation, and they overlap the between-class distances: the classes are no longer separable by distance. (The remaining within-class distances of about 0.05 with rotation removed are mostly the DP residual discussed next.)
 
 ---
 
-## Getting the warp right: DP floor, RBFGS and DP2
+## Getting the warp right: DP floor and RBFGS
 
-The elastic dynamic program only allows warp slopes from a small set of ratios, so even an *exactly* re-parametrised copy is not matched exactly: the distance stalls at a grid-independent floor of about 0.02 for smooth curves, and more for sharp features. The fix is the same as for 1-D curves (see [Elastic Optimisers](elastic-optimisers.md)): refine with RBFGS (`warp_optim={"method": "rbfgs"}`) and give rotation and warp more alternation rounds (`align_iter >= 4`), or use the finer DP2 lattice.
+The elastic dynamic program only allows warp slopes from a small set of ratios, so even an *exactly* re-parametrised copy is not matched exactly: the distance stalls at a floor (about 0.01–0.02 for a smooth outline, more for sharp features) that shrinks only slowly as the grid is refined. The fix is the same as for 1-D curves (see [Elastic Optimisers](elastic-optimisers.md)): refine with RBFGS (`warp_optim={"method": "rbfgs"}`) and give rotation and warp more alternation rounds (`align_iter >= 4`). Since fdars-core 0.49 the default DP is the finer fdasrvf 2.6.0 lattice (`nbhd_dim=10`, piecewise-linear edge cost, the former "DP2"); `warp_optim={"nbhd_dim": 7, "dp_cost": "piecewise_constant"}` gives the coarser DP that was the default before and reproduces earlier results.
 
 ```python exec="1" source="above" result="text"
 import time
@@ -117,7 +117,7 @@ def star(w):
 b1 = star(s)
 b2 = star(s + 0.06 * np.sin(2 * np.pi * s))          # the same outline, traced at a different speed
 for name, kw in [("DP (default)", {}),
-                 ("DP2: nbhd_dim=10, piecewise_linear", {"warp_optim": {"nbhd_dim": 10, "dp_cost": "piecewise_linear"}}),
+                 ("legacy DP: nbhd_dim=7, pw-constant", {"warp_optim": {"nbhd_dim": 7, "dp_cost": "piecewise_constant"}}),
                  ("RBFGS, align_iter=4", {"warp_optim": {"method": "rbfgs"}, "align_iter": 4})]:
     t0 = time.perf_counter()
     d = A.curve_shape_distance(b1, b2, closed=True, **kw)
@@ -125,7 +125,33 @@ for name, kw in [("DP (default)", {}),
 print("FDARS_FENCE_OK")
 ```
 
-The true distance is 0. RBFGS cuts the DP residual about three-fold at no extra cost; DP2 halves it at several times the cost. In `warp_optim`, leave `lambda_` at 0 (the penalty weight is the top-level `lambda_`) and do not set `band_frac` (curves reject a band).
+The true distance is 0. The default DP leaves about 40 % less residual than the legacy DP, and RBFGS with four alternation rounds roughly halves it again at a similar cost. In `warp_optim`, leave `lambda_` at 0 (the penalty weight is the top-level `lambda_`) and do not set `band_frac` (curves reject a band).
+
+### Sub-sample starting points (`seed_refine`)
+
+For closed contours the starting-point search only tries whole samples (a coarse pass every `seed_step` samples, then the neighbours of the best). When the true start falls between two samples, the remaining fraction has to be absorbed by the warp. `seed_refine=True` adds a golden-section search over a fractional offset $\delta \in (-1, 1)$: `beta2` is restarted at `seed + δ` by periodic cubic-spline interpolation and the rotation / warp alternation is re-run (about 16 extra fixed-seed alignments per pair). The refined alignment is kept only if it strictly lowers the distance, so it is never worse; the offset is returned as `seed_offset` (`seed_offsets` for the Karcher mean and median). It applies to every closed-contour function (distance matrices, means, PCA, depth, outliers, box plot, confidence regions).
+
+```python exec="1" source="above" result="text"
+import numpy as np
+from fdars import alignment as A
+
+m = 81
+s = np.linspace(0, 1, m)
+def outline(w):                                       # a five-lobed contour without rotational symmetry
+    th = 2 * np.pi * w
+    r = 1 + 0.25 * np.cos(5 * th) + 0.1 * np.cos(2 * th)
+    return np.stack([r * np.cos(th), r * np.sin(th)])
+
+b1 = outline(s)
+b2 = outline(s + 10.4 / (m - 1))                      # same outline, traced from 10.4 samples further on
+for name, kw in [("DP", {}), ("RBFGS, align_iter=4", {"warp_optim": {"method": "rbfgs"}, "align_iter": 4})]:
+    for refine in (False, True):
+        r = A.curve_shape_align_pair(b1, b2, closed=True, seed_refine=refine, **kw)
+        print(f"{name:20s} seed_refine={refine!s:5}  start {r['seed']} + {r['seed_offset']:.3f}   distance {r['distance']:.4f}")
+print("FDARS_FENCE_OK")
+```
+
+With RBFGS the refinement finds the true start, 10 + 0.4 samples, and the distance drops from 0.03 to zero. With the DP the quantised warp slopes dominate: the refinement still lowers the distance (0.085 to 0.071), but the DP warp has already absorbed part of the shift and the start lands about one sample off. The 1-D closed aligners `elastic_align_pair_closed` and `karcher_mean_closed` have the same option (see [Advanced Elastic Alignment](advanced-alignment.md#2-closed-and-periodic-curves)).
 
 ---
 
@@ -297,7 +323,31 @@ The weights change not only the scale of the distances but **which shapes count 
 
 ## Exact distance for polygons
 
-For piecewise-linear curves the $(a,b)$ distance (quotient by translation and re-parametrisation only, **no rotation or scale**) can be computed exactly: `ab_elastic_distance_pl(c1, c2, a, b)` and `ab_elastic_match_pl` (which also returns the optimal matching `path` in normalised arc length and the `similarity`) implement the algorithm of Lahiri, Robinson & Klassen and Bauer et al. (2024). The vertex arrays may have different lengths, in any dimension. The cost is $O(N_1^2 N_2^2 (N_1+N_2))$ for $N_1$, $N_2$ vertices, so it is meant for polygons with tens of vertices; for densely sampled curves use `curve_shape_distance`.
+For piecewise-linear curves the $(a,b)$ distance (by default quotient by translation and re-parametrisation only, **never scale**) can be computed exactly: `ab_elastic_distance_pl(c1, c2, a, b)` and `ab_elastic_match_pl` (which also returns the optimal matching `path` in normalised arc length and the `similarity`) implement the algorithm of Lahiri, Robinson & Klassen and Bauer et al. (2024). The vertex arrays may have different lengths, in any dimension. The cost is $O(N_1^2 N_2^2 (N_1+N_2))$ for $N_1$, $N_2$ vertices, so it is meant for polygons with tens of vertices; for densely sampled curves use `curve_shape_distance`. Three options extend it:
+
+- `closed=True` closes both polygons (last to first vertex) and minimises over all $N_1 N_2$ pairs of starting vertices, so the distance does not depend on how the vertices are labelled; `start1`, `start2` report the matched start vertices;
+- `rotation=True` adds the rotation quotient: for planar polygons a grid of `rotation_grid` angles (default 36, including the identity) refined by golden section to `rotation_tol`; for $d \ge 3$ a multi-start alternation of exact matching and weighted Kabsch (at most `max_iter` rounds per start) with a final polish, never worse than the unrotated distance. The optimal rotation is returned as `rotation`, applied as `R @ c2`;
+- `prune=True` (default) skips matchings that cannot be optimal (Lahiri, Robinson & Klassen, Theorem 6(3)). The result is unchanged; `prune=False` enumerates everything, for reference.
+
+Each option multiplies the cost: the rotation search by the number of angles tried, `closed=True` by the $N_1 N_2$ vertex cuts.
+
+```python exec="1" source="above" result="text"
+import numpy as np
+from fdars import alignment as A
+
+th = np.linspace(0, 2 * np.pi, 10, endpoint=False)
+Q1 = np.stack([(1 + 0.3 * np.cos(3 * th)) * np.cos(th), (1 + 0.3 * np.cos(3 * th)) * np.sin(th)])   # closed 10-gon
+a = 0.7
+R = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+Q2 = R @ np.roll(Q1, -4, axis=1) + np.array([[2.0], [1.0]])     # rotated, shifted, vertices relabelled
+for kw in [{}, {"closed": True}, {"closed": True, "rotation": True}]:
+    r = A.ab_elastic_match_pl(Q1, Q2, 1.0, 0.5, **kw)
+    print(f"{str(kw):36s} distance {r['distance']:.4f}   start vertices {r['start1']}, {r['start2']}")
+print("recovered rotation = inverse of R:", np.allclose(r["rotation"], R.T, atol=1e-6))
+print("FDARS_FENCE_OK")
+```
+
+Treated as open polylines starting at vertex 0, the two polygons look very different; closing them removes the labelling but not the turn; with both options the distance is zero and the optimal rotation undoes the 0.7 rad turn.
 
 It is a useful ground truth for the discretised DP:
 
@@ -325,7 +375,7 @@ for k in (5, 20, 60):
 print("FDARS_FENCE_OK")
 ```
 
-As the polygons are sampled more finely, the DP distance approaches the exact value, but only to within the DP's own error, in both directions: on coarse samples it comes out *below* the exact value, because the DP differentiates the sampled curve with central differences, which rounds the polygon's corners and makes two polygons look more alike; on fine samples its restricted warp slopes push it slightly *above* (the residual floor of the previous section). Use the exact distance when small differences between polygons matter, or to check a DP configuration.
+As the polygons are sampled more finely, the DP distance approaches the exact value from below (0.366, 0.383, 0.388 against 0.389). On coarse samples it comes out clearly *below* the exact value, because the DP differentiates the sampled curve with central differences, which rounds the polygon's corners and makes two polygons look more alike. The DP's restricted warp slopes push the other way (the residual floor of the previous section); with the pre-0.49 DP (`warp_optim={"nbhd_dim": 7, "dp_cost": "piecewise_constant"}`) that floor is larger and the 421-point copies already overshoot the exact value slightly (0.390). Use the exact distance when small differences between polygons matter, or to check a DP configuration.
 
 ---
 
@@ -341,25 +391,26 @@ Every `curve_shape_*` function takes the same shape options:
 | `include_length` | `False` | add the log length ratio to the distance |
 | `closed` | `False` | closed contours: closure projection and start-point search |
 | `seed_search`, `seed_step` | `True`, 4 | start-point search (closed curves), coarse stride then refinement |
+| `seed_refine` | `False` | sub-sample start-point refinement after the integer search (closed curves) |
 | `reparam` | `True` | `False` gives rigid Procrustes shape analysis |
 | `lambda_` | 0 | warp penalty $\lambda\int(\gamma'-1)^2$ |
 | `align_iter` | 2 | Procrustes ↔ warp alternation rounds |
 | `metric`, `a`, `b` | `"srvf"` | `"elastic"` with weights `a`, `b` (planar) |
 | `branch_search` | `False` | try neighbouring F-transform branches (`metric="elastic"`, `rotation=False`) |
-| `warp_optim` | `None` (classic DP) | dict of warp-optimiser options, e.g. `{"method": "rbfgs"}` or `{"nbhd_dim": 10, "dp_cost": "piecewise_linear"}` |
+| `warp_optim` | `None` (default DP: `nbhd_dim=10`, piecewise-linear) | dict of warp-optimiser options, e.g. `{"method": "rbfgs"}` or the pre-0.49 DP `{"nbhd_dim": 7, "dp_cost": "piecewise_constant"}` |
 
 | Function | Returns |
 |---|---|
-| `curve_shape_align_pair(b1, b2)` | `beta2_aligned`, `q1`, `q2_aligned`, `rotation`, `gamma`, `seed`, `length1/2`, `distance` |
+| `curve_shape_align_pair(b1, b2)` | `beta2_aligned`, `q1`, `q2_aligned`, `rotation`, `gamma`, `seed`, `seed_offset`, `length1/2`, `distance` |
 | `curve_shape_distance`, `curve_shape_self_distance_matrix` | float, $(n, n)$ |
-| `curve_shape_karcher_mean` / `_median` | `mean`, `mean_srvf`, `aligned_curves`, `rotations`, `gammas`, `seeds`, `shooting_vectors`, `distances`, `energy`, `n_iter`, `converged`, `model` |
+| `curve_shape_karcher_mean` / `_median` | `mean`, `mean_srvf`, `aligned_curves`, `rotations`, `gammas`, `seeds`, `seed_offsets`, `shooting_vectors`, `distances`, `energy`, `n_iter`, `converged`, `model` |
 | `curve_shape_pca(model, ncomp)` | `scores`, `components`, `eigenvalues`, `cumulative_variance`, `model` (`mode_shape`) |
 | `curve_shape_tsrvf(model, curves)`, `curve_shape_tangent_to_curve` | tangent vectors and back |
 | `curve_shape_depth`, `curve_shape_outlier_detection`, `curve_shape_boxplot` | see above |
 | `curve_shape_confidence_interval` | `mean`, `radius`, `lower_band`, `upper_band`, `bootstrap_means`, `model` |
 | `curve_srvf`, `srvf_to_curve`, `optimal_rotation`, `closure_residual`, `project_closed_srvf` | building blocks |
 | `ab_transform`, `ab_transform_inverse`, `ab_closure_residual`, `ab_project_closed` | $(a,b)$ building blocks |
-| `ab_elastic_distance_pl`, `ab_elastic_match_pl` | exact polygon distance and matching |
+| `ab_elastic_distance_pl`, `ab_elastic_match_pl` | exact polygon distance; matching (`distance`, `similarity`, `path`, `rotation`, `start1`, `start2`, `length1/2`) |
 
 ---
 
@@ -376,7 +427,7 @@ Every `curve_shape_*` function takes the same shape options:
 
 - [Shape Analysis (1-D)](shape-analysis.md) — shape quotients of real-valued curves.
 - [Sparse & Irregular Curves](sparse-elastic.md) — elastic means of curves observed at a few points.
-- [Elastic Optimisers & Penalties](elastic-optimisers.md) — DP, DP2, RBFGS and the residual floor.
+- [Elastic Optimisers & Penalties](elastic-optimisers.md) — the default and legacy DP, RBFGS and the residual floor.
 - [Scalar-on-Shape Regression](../regression/scalar-on-shape.md) — shapes as predictors.
 - [Choosing an Alignment Method](choosing-a-method.md).
 

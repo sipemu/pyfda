@@ -89,10 +89,13 @@ print(render(f))
 ```
 
 The rule of thumb: below ~5% phase, standard $L^2$ methods are preferred; above
-~15%, elastic alignment likely pays off; in between, test both. Every class here
-clears the 15% line — the phase fractions run from 16% (iy) to 28% (aa, sh) — so
-there *is* real peak-position variation within a phoneme, and taken at face value
-this whole panel argues *for* shape analysis. But a per-class ratio can mislead,
+~15%, elastic alignment likely pays off; in between, test both. The panel is
+mixed. Two classes clear the 15% line — **dcl** (18%) and **sh** (31%) — so there
+*is* real peak-position variation within some phonemes, and taken at face value
+those bars argue *for* shape analysis. **aa** and **iy** (6% each) sit in the
+"test both" band, and for **ao** the split finds no phase share at all (0%: after
+alignment its amplitude variance exceeds the raw total variance, so the phase
+part is clipped at zero). But a per-class ratio can mislead in either direction,
 because the real task pools *all five classes together*, where the story changes.
 
 ## Shape distance vs $L^2$ distance
@@ -298,10 +301,9 @@ print(render(f))
 ```
 
 The verdict is stark and reproducible: **$L^2$ k-medoids reaches ~84% purity**,
-while **elastic k-medoids languishes near ~38%** — worse than some naive
-baselines. Switching to hierarchical (complete-linkage) clustering on the same
-shape distances lands in between at ~48%: better than elastic k-medoids but still
-far below $L^2$. Neither shape-based partition comes close. The diagnostic at the
+while **elastic k-medoids stalls near ~54%**. Switching to hierarchical
+(complete-linkage) clustering on the same shape distances does not rescue it
+(~48%). Neither shape-based partition comes close to $L^2$. The diagnostic at the
 top of the page predicted this: once all five classes are pooled, the
 *discriminative* variation is amplitude, not phase, and elastic alignment spends
 its freedom *erasing* the peak positions that separate phonemes.

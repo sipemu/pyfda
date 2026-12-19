@@ -10,9 +10,9 @@
   </style>
 
   <!-- Title -->
-  <text class="ttl" x="360" y="28" text-anchor="middle">Growth Curve Alignment</text>
-  <text class="sub" x="360" y="38" text-anchor="middle">deriv_1d velocity · alignment_quality phase/amplitude split · karcher_mean sharpens spurt</text>
-  <text class="sub" x="360" y="52" text-anchor="middle">warping functions γ(t) reveal sex-timing difference · equivalence_test confirms 2.1-yr gap</text>
+  <text class="ttl" x="360" y="24" text-anchor="middle">Growth Curve Alignment</text>
+  <text class="sub" x="360" y="41" text-anchor="middle">deriv_1d velocity · alignment_quality phase/amplitude split · karcher_mean sharpens spurt</text>
+  <text class="sub" x="360" y="55" text-anchor="middle">warping functions γ(t) reveal sex-timing difference · equivalence_test confirms 2.1-yr gap</text>
 
   <!-- Dataset panel -->
   <rect x="24" y="62" width="200" height="72" rx="8" fill="#f8f9fa" stroke="#ced4da" stroke-width="1.5"/>
@@ -29,7 +29,7 @@
   <rect x="254" y="62" width="220" height="72" rx="8" fill="#fff4ea" stroke="#fd7e14" stroke-width="1.5"/>
   <text class="lab" x="364" y="82" text-anchor="middle" fill="#fd7e14">alignment_quality</text>
   <text class="sm" x="364" y="97" text-anchor="middle">full range + pubertal (age≥8) separately</text>
-  <text class="sm" x="364" y="111" text-anchor="middle">phase_amplitude_ratio: rises 0.57→0.82</text>
+  <text class="sm" x="364" y="111" text-anchor="middle">phase_amplitude_ratio: rises 0.54→0.81</text>
   <text class="sm" x="364" y="125" text-anchor="middle">dominant spread = WHEN spurt happens</text>
 
   <!-- Arrow -->

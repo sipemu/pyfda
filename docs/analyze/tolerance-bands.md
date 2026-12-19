@@ -11,8 +11,8 @@ the *spread* of individual curves. Because individual-curve variability always e
 mean-estimation uncertainty, tolerance bands are wider than confidence bands -- and,
 crucially, they do **not** shrink as the sample size grows.
 
-`fdars` provides four tolerance-band constructions plus one simultaneous confidence
-band for the mean:
+`fdars` provides four tolerance-band constructions, one elastic tolerance *region* on
+joint amplitude + phase scores, and one simultaneous confidence band for the mean:
 
 | Construction | Function | Idea |
 |---|---|---|
@@ -20,6 +20,7 @@ band for the mean:
 | Conformal | `conformal_prediction_band` | Distribution-free calibration split |
 | Exponential family | `exponential_family_tolerance_band` | Transform to a natural-parameter scale |
 | Elastic | `elastic_tolerance_band` | Align away phase, then band the amplitude |
+| Elastic PCA region (fdasrvf `pcaTB`) | `elastic_pca_tolerance_region` | Ellipsoid on joint amplitude + phase FPCA scores |
 | SCB (Degras) *(mean)* | `scb_mean_degras` | Multiplier bootstrap for $\mu(t)$ |
 
 ---
@@ -469,6 +470,179 @@ deviations -- a decomposition that a single amplitude-only band cannot provide.
 
 ---
 
+## Elastic PCA tolerance region (fdasrvf `pcaTB`)
+
+`elastic_pca_tolerance_region` ports `pcaTB` from the R package fdasrvf 2.6.0. It is not a
+band over $t$ but a single region in score space:
+
+1. Karcher alignment of the curves (default DP = fdasrvf 2.6.0's, `nbhd_dim=10` with the
+   piecewise-linear edge cost; `warp_optim=` takes the keys of
+   `karcher_mean_with_config`);
+2. **joint** amplitude + phase FPCA of the aligned curves and their warps, with
+   fdasrvf's augmentation coordinate at grid index $\mathrm{round}(m/2)$ and the
+   phase/amplitude balance `balance_c` (default: chosen automatically, as fdasrsf
+   `find_C`);
+3. the multivariate normal tolerance region on the $n \times p$ scores $x_i$,
+
+$$
+\big\{x : (x - \bar x)^\top S^{-1} (x - \bar x) \le k\big\},
+$$
+
+where $S$ is the sample covariance and the factor $k$ (`tolerance_factor`, from
+`mvnorm_tolerance_factor`) makes the ellipsoid contain at least a fraction `coverage` of
+the score population with confidence $1-\alpha$ (pcaTB defaults: `ncomp=4`, `alpha=0.05`,
+`coverage=0.99`).
+
+The difference from `elastic_tolerance_band` is what is bounded. `elastic_tolerance_band`
+aligns the curves and bands the **amplitude** only, pointwise or simultaneously over $t$:
+how late a curve is does not matter once it has been aligned. The `pcaTB` region bounds
+amplitude **and** phase together, so a curve with a typical shape but unusual timing falls
+outside it. It constrains only the `ncomp` retained score directions: a deviation in a
+direction the joint FPCA did not retain has a small score and is not detected.
+
+`elastic_pca_tolerance_region_from_karcher(karcher, argvals, ...)` skips the alignment and
+takes a `karcher_mean` result (or any dict with `mean`, `aligned_data`, `gammas`), e.g. to
+reuse one alignment or to reproduce an fdasrvf `time_warping` run (with the same
+`balance_c`). The returned `model` scores new curves without refitting: `project` (align to
+the template, then joint scores), `project_aligned` (curves already aligned, with their
+warps), `contains_curves`, `contains_scores` and `mahalanobis_sq`.
+
+Below, a typical curve, a late curve with a typical shape, and a tall curve are tested
+against the 99% `pcaTB` region (built from a `karcher_mean` result) and a 99% simultaneous
+amplitude band. For the band check the new curves are first aligned to the Karcher mean,
+because the band refers to aligned curves.
+
+```python exec="1" source="above" result="text"
+import numpy as np
+from fdars.alignment import karcher_mean, elastic_align_pair
+from fdars.tolerance import elastic_pca_tolerance_region_from_karcher, elastic_tolerance_band
+
+rng = np.random.default_rng(42)
+t = np.linspace(0, 1, 50)
+def peak(shift=None, height=None):            # a Gaussian peak with random timing, height and level
+    s = rng.uniform(-0.05, 0.05) if shift is None else shift
+    h = rng.normal(1.0, 0.1) if height is None else height
+    return h * np.exp(-0.5 * ((t - 0.5 - s) / 0.1) ** 2) + rng.normal(0, 0.05)
+
+X = np.array([peak() for _ in range(40)])
+km = karcher_mean(X, t)                        # alignment for the region and the new curves
+region = elastic_pca_tolerance_region_from_karcher(km, t, ncomp=3, alpha=0.05, coverage=0.99, seed=42)
+band = elastic_tolerance_band(X, t, ncomp=3, nb=200, coverage=0.99, band_type="simultaneous", seed=42)
+k = region["tolerance_factor"]
+print(f"k = {k:.2f} on {region['ncomp']} joint scores; largest training distance "
+      f"{region['training_mahalanobis_sq'].max():.2f}")
+
+new = {"typical": peak(), "late (shift 0.2)": peak(shift=0.2, height=1.0),
+       "tall (height 1.5)": peak(shift=0.0, height=1.5)}
+model = region["model"]
+for name, curve in new.items():
+    d2 = model.mahalanobis_sq(model.project(curve[None, :])[0])
+    aligned = elastic_align_pair(km["mean"], curve, t)["f_aligned"]
+    in_band = bool(np.all((aligned >= band["lower"]) & (aligned <= band["upper"])))
+    print(f"{name:18s}: d2 = {d2:6.2f}  in pcaTB region: {d2 <= k!s:5}  in amplitude band: {in_band}")
+print("FDARS_FENCE_OK")
+```
+
+All training curves lie well inside the region ($d^2 \le 5.60$ against $k = 17.79$). The
+typical curve is inside both. The late curve has the shape of the training curves, so
+after alignment it lies inside the amplitude band, but its warp is far from the training
+warps and its $d^2 = 38.37$ puts it outside the region. The tall curve is outside both.
+`project` re-aligns each curve to the template, so even for a training curve its scores
+are close to, but not equal to, the training `scores`, which come from the Karcher
+iteration's own warps; `project_aligned` with those warps reproduces them exactly.
+
+### The tolerance factor
+
+`mvnorm_tolerance_factor(n, p, alpha=0.05, coverage=0.99, method="km")` is the factor $k$
+on its own, a port of `mvtol.region` from the R package tolerance 3.0.0. It depends only on
+$(n, p, \alpha, P)$, not on the data. `method="km"` (default, as in the R package and
+pcaTB) is the Krishnamoorthy–Mondal Monte Carlo estimate (`n_mc` draws, default 100000,
+seeded by `seed`; the draws are fdars' own, so it agrees with R in distribution, and the
+result does not depend on the thread count). The closed-form approximations `"am"`, `"gm"`,
+`"hm"`, `"mhm"`, `"v11"` and `"hm_v11"` (R's `"HM.V11"`; `"mhm"` and `"hm_v11"` need
+$n > p + 2$) match R to about $10^{-9}$.
+
+```python exec="1" source="above" result="text"
+from scipy.stats import chi2
+from fdars.tolerance import mvnorm_tolerance_factor
+
+p = 3
+for n in (40, 400):
+    row = {m: mvnorm_tolerance_factor(n, p, alpha=0.05, coverage=0.99, method=m)
+           for m in ("km", "am", "gm", "hm", "mhm", "v11", "hm_v11")}
+    print(f"n = {n:3d}: " + "  ".join(f"{m} {v:.2f}" for m, v in row.items()))
+print(f"n -> inf: chi-square 0.99 quantile, {p} df = {chi2.ppf(0.99, p):.2f}")
+print("FDARS_FENCE_OK")
+```
+
+For small samples $k$ is much larger than the chi-square quantile that would apply if the
+mean and covariance were known, because it has to cover their estimation error; the
+approximations differ most there (14.62 to 18.83 against 17.79 for KM at $n = 40$). As $n$
+grows they agree and approach the chi-square limit 11.34.
+
+---
+
+## Where curves leave a band
+
+A band answers *whether* a curve is inside. `band_exceedance_regions(data, argvals, lower,
+upper, min_duration=0.0)` says *where* it is not: for every curve, the maximal intervals in
+which it lies strictly above `upper` or below `lower`. Curve and band limits are treated as
+piecewise linear in $t$, so each region has interpolated crossing points `start` / `end`
+and a `duration`, plus its `side` (`"above"` / `"below"`), the largest deviation
+`max_deviation` at `max_deviation_t` (also in band half-widths $(u - \ell)/2$,
+`max_deviation_bandwidths`) and the exact `area` outside the band. Per curve the result
+adds `any_exceedance`, `total_time_outside`, `total_area` and `max_deviation`; overall,
+`n_flagged` and `n_with_regions`.
+
+Two outputs answer different questions:
+
+- `flagged` (outside the band at one or more grid points) is the band's own decision. For a
+  sup-norm `conformal_prediction_band` it is exactly the conformal flag, so it inherits the
+  band's calibration. `min_duration` does not change it.
+- The regions are **descriptive**. `min_duration` drops regions shorter than the given
+  length (in `argvals` units), to hide one-sample blips in a report without changing the
+  decision.
+
+It works with the `lower` / `upper` of every band on this page (for
+`elastic_tolerance_band`, pass curves aligned to the Karcher mean). Elastic conformal
+anomaly detection can attach the same regions to its flags, see
+[Outlier Detection](outlier-detection.md#locating-the-anomaly-in-time), and partial-curve
+conformal predictions have `prediction.exceedance_regions`, see
+[Partial-Curve Conformal Prediction](../regression/partial-conformal.md#where-a-curve-leaves-the-band).
+
+```python exec="1" source="above" result="text"
+import numpy as np
+from fdars.simulation import simulate
+from fdars.tolerance import conformal_prediction_band, band_exceedance_regions
+
+t = np.linspace(0, 1, 80)
+X = np.asarray(simulate(60, t, n_basis=5, seed=1))
+band = conformal_prediction_band(X, coverage=0.95, cal_fraction=0.25, seed=42)
+
+new = np.asarray(simulate(3, t, n_basis=5, seed=2))
+new[1, (t > 0.55) & (t < 0.8)] -= 6.0          # a sustained dip
+new[2, 24] += 8.0                               # a one-sample spike at t = 0.30
+
+for min_duration in (0.0, 0.05):
+    ex = band_exceedance_regions(new, t, band["lower"], band["upper"], min_duration=min_duration)
+    print(f"min_duration = {min_duration}: n_flagged = {ex['n_flagged']}, "
+          f"n_with_regions = {ex['n_with_regions']}")
+    for i, c in enumerate(ex["curves"]):
+        for r in c["regions"]:
+            print(f"  curve {i} {r['side']:5s} [{r['start']:.3f}, {r['end']:.3f}]  "
+                  f"duration {r['duration']:.3f}  max deviation {r['max_deviation']:.2f} "
+                  f"({r['max_deviation_bandwidths']:.2f} half-widths)  area {r['area']:.3f}")
+        if c["flagged"] and not c["regions"]:
+            print(f"  curve {i} flagged, no region left after the filter")
+print("FDARS_FENCE_OK")
+```
+
+Curve 1 lies below the band on $[0.551, 0.802]$, by up to 0.57 half-widths. The spike
+of curve 2 is outside for only 0.008 time units around $t = 0.30$; `min_duration = 0.05`
+removes that region, but the curve stays flagged.
+
+---
+
 ## Choosing a method
 
 | Your goal | Recommended construction |
@@ -478,6 +652,8 @@ deviations -- a decomposition that a single amplitude-only band cannot provide.
 | Data with timing differences | `elastic_tolerance_band` |
 | Bound timing variation only | `phase_tolerance_band` |
 | Separate amplitude + phase bounds | `elastic_tolerance_band_with_config` |
+| One region over amplitude **and** phase (fdasrvf `pcaTB`) | `elastic_pca_tolerance_region` |
+| Where a curve leaves a band | `band_exceedance_regions` |
 | Count or proportion functional data | `exponential_family_tolerance_band` |
 | Confidence band for the **mean** | `scb_mean_degras` |
 
@@ -501,3 +677,11 @@ deviations -- a decomposition that a single amplitude-only band cannot provide.
   regression. *JRSS-B*.
 - Degras, D. (2011). Simultaneous confidence bands for nonparametric regression with
   functional data. *Statistica Sinica*.
+- Krishnamoorthy, K. & Mondal, S. (2006). Improved tolerance factors for multivariate
+  normal distributions. *Communications in Statistics -- Simulation and Computation*,
+  35(2), 461--478. -- the KM factor of `mvnorm_tolerance_factor`.
+- Young, D. S. (2010). tolerance: An R package for estimating tolerance intervals.
+  *Journal of Statistical Software*, 36(5), 1--39. -- `mvtol.region`, ported by
+  `mvnorm_tolerance_factor`.
+- Tucker, J. D. *fdasrvf*: Elastic functional data analysis (R package, version 2.6.0;
+  `pcaTB`, `jointFPCA`). -- ported by `elastic_pca_tolerance_region`.

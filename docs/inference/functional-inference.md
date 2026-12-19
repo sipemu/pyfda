@@ -1,13 +1,17 @@
 # Functional Inference
 
-Functional inference extends classical hypothesis testing to data where each observation is a curve. Instead of comparing scalar means with a $t$-test, you compare mean *functions*; instead of a pointwise confidence interval, you build a band that covers the entire domain simultaneously. The `fdars.inference` module provides four families of procedures:
+Functional inference extends classical hypothesis testing to data where each observation is a curve. Instead of comparing scalar means with a $t$-test, you compare mean *functions*; instead of a pointwise confidence interval, you build a band that covers the entire domain simultaneously. The `fdars.inference` module provides these families of procedures:
 
 | Family | Functions | What it tests | Returns |
 |---|---|---|---|
 | **Two-sample tests** | `t_perm_test`, `f_perm_test`, `two_sample_mean_test` | Equal mean curves between two groups | `{"statistic", "p_value", "n_perm"}` |
 | **Simultaneous confidence bands** | `mean_scb`, `scb_two_sample_test` | Coverage of the mean curve / mean-difference curve | `{"lower","upper","center","half_width"}` or `{"statistic","p_value","n_perm"}` |
 | **One-way functional ANOVA** | `oneway_anova_vstat` | Equal mean curves across $k \ge 2$ groups | `{"statistic", "p_value", "n_perm"}` |
-| **PERMANOVA** | `permanova` | No group difference under **any** distance matrix ($k \ge 2$ groups) | `{"statistic", "p_value", "r_squared", "ss_*", "df_*", "n_perm"}` |
+| **PERMANOVA** | `permanova` | No difference in group centroids under **any** distance matrix ($k \ge 2$ groups; optional blocked permutations) | `{"statistic", "p_value", "r_squared", "ss_*", "df_*", "n_perm"}` |
+| **PERMDISP** | `permdisp` | Equal dispersion (spread around the group centre) under any distance matrix | `{"statistic", "p_value", "parametric_p_value", "distances", "group_mean_distances", "df_*", "n_perm"}` |
+| **Energy test** | `energy_test` | Equal distributions (location, spread or shape) under any distance matrix | `{"statistic", "p_value", "pairwise", "group_sizes", "n_perm"}` |
+
+*Where* along the domain two mean curves differ is the subject of the [Interval-wise Inference](interval-inference.md) page (ITP regions, simultaneous bands with exceedance regions).
 
 ---
 
@@ -341,6 +345,7 @@ For Euclidean distances this is the classical one-way ANOVA $F$ on the points; f
 | `labels` | — | non-negative integer group labels (any integer dtype), at least 2 groups and $N > k$ |
 | `n_perm` | `999` | permutations; `0` skips them and reports `p_value = 1.0` |
 | `seed` | `42` | permutation seed |
+| `strata` | `None` | non-negative integer stratum per observation; labels are then permuted only within strata (see [Blocked permutations](#blocked-permutations-with-strata)) |
 
 The 24 curves below fall into three groups that differ **only in when** the peak occurs; peak heights vary within each group.
 
@@ -365,10 +370,110 @@ for name, D in [("L2", lp_self_1d(X, t)),
 print("FDARS_FENCE_OK")
 ```
 
-The $L^2$ test detects a difference but cannot say what kind. The elastic decomposition can: after alignment the group shapes are indistinguishable (amplitude: $p \approx 0.4$), while the timing differs strongly (phase: $R^2 = 0.86$). The Align section's `elastic_phase_amplitude_test` runs both tests, plus a joint one, from the raw curves in one call.
+The $L^2$ test detects a difference but cannot say what kind. The elastic decomposition can: after alignment the group shapes are indistinguishable (amplitude: $p \approx 0.4$), while the timing differs strongly (phase: $R^2 = 0.85$). The Align section's `elastic_phase_amplitude_test` runs both tests, plus a joint one, from the raw curves in one call.
 
 !!! warning "Location or spread?"
-    PERMANOVA tests whether the group centroids differ, but with unbalanced group sizes it is also sensitive to differences in **dispersion** (Anderson 2001). If one group is merely more variable, a significant result does not imply that its centre is shifted.
+    PERMANOVA tests whether the group centroids differ, but with unbalanced group sizes it is also sensitive to differences in **dispersion** (Anderson 2001). If one group is merely more variable, a significant result does not imply that its centre is shifted. Run `permdisp` next to it ([below](#permdisp-differences-in-dispersion)).
+
+### Blocked permutations with `strata`
+
+When a nuisance factor (batch, site, operator, day) shifts the curves and is unevenly spread over the groups, free relabelling breaks the link between the nuisance factor and the curves, and its effect is counted as a group effect. With `strata=` a stratum label per observation, `permanova` permutes the group labels only within strata (blocked permutations, as `vegan::adonis2(..., permutations = how(blocks = strata))`). Every permuted data set then keeps the stratum composition of each group, so the reference distribution includes the nuisance effect, and the test is exact for "no group effect within strata". The statistic, sums of squares and $R^2$ are unchanged; only the p-value differs. `energy_test` and `permdisp` take the same argument.
+
+Below, batch 1 reads 0.3 higher everywhere, and 15 of the 20 treated curves are in batch 1:
+
+```python exec="1" source="above" result="text"
+import numpy as np
+import fdars.inference as fi
+from fdars.metric import lp_self_1d
+
+rng = np.random.default_rng(4)
+t = np.linspace(0, 1, 60)
+shape = np.exp(-0.5 * ((t - 0.5) / 0.12) ** 2)
+# Two batches of 20 curves; batch 1 reads 0.3 higher everywhere.
+# The treatment has no effect, but it is unevenly spread over the batches.
+batch = np.repeat([0, 1], 20)
+treat = np.concatenate([np.repeat([0, 1], [15, 5]), np.repeat([0, 1], [5, 15])])
+X = (rng.normal(1.0, 0.15, 40)[:, None] * shape + 0.3 * batch[:, None]
+     + rng.normal(0, 0.05, (40, t.size)))
+
+for name, data in [("no treatment effect", X), ("treatment +0.15 at the peak", X + 0.15 * treat[:, None] * shape)]:
+    D = np.asarray(lp_self_1d(data, t))
+    free = fi.permanova(D, treat, n_perm=999, seed=1)
+    blocked = fi.permanova(D, treat, n_perm=999, seed=1, strata=batch)
+    print(f"{name:28s} pseudo-F={free['statistic']:5.2f}  free p={free['p_value']:.3f}  "
+          f"within-batch p={blocked['p_value']:.3f}")
+print("FDARS_FENCE_OK")
+```
+
+Without any treatment effect, free permutations report a treatment effect ($p = 0.006$), because the treated group is mostly batch 1; within batches, there is none ($p = 0.685$). With a real effect of 0.15 at the peak, the blocked test detects it ($p = 0.026$). Blocking needs both groups present in each stratum: within a stratum that holds only one group, permuting changes nothing.
+
+### PERMDISP: differences in dispersion
+
+**PERMDISP** (Anderson 2006) tests whether the groups are equally spread around their centres. The distance matrix is embedded in principal coordinates (PCoA; axes with negative eigenvalues are kept as imaginary axes, so non-Euclidean distances are handled), each observation's distance $z_i$ to its group centre is computed, and a one-way ANOVA $F$ statistic compares the mean $z_i$ across groups. The p-value comes from permuting the residuals $z_i - \bar z_g$; `parametric_p_value` is the $F$-distribution p-value on $(k-1, N-k)$ degrees of freedom. This is R's `vegan::betadisper` followed by `permutest`.
+
+| Parameter | Default | Description |
+|---|---|---|
+| `dist`, `labels`, `n_perm`, `seed`, `strata` | | as for `permanova` (residuals are permuted within strata) |
+| `kind` | `"centroid"` | group centre: `"centroid"` (Anderson's centroid) or `"median"` (spatial median, vegan's default) |
+| `bias_adjust` | `False` | multiply each $z_i$ by $\sqrt{n_g/(n_g-1)}$ before the ANOVA (vegan `bias.adjust = TRUE`, Stier et al. 2013); corrects the downward bias of the dispersion of small groups; needs at least 2 observations per group |
+
+`group_mean_distances` are the group dispersions (mean $z_i$), in increasing label order; `distances` are the $z_i$ in input order.
+
+### Energy test: any difference in distribution
+
+PERMANOVA compares centres and PERMDISP compares spreads. The **energy test** (Székely and Rizzo 2004; the $k$-sample form in Rizzo and Székely 2010) compares whole distributions. With $M_{gh}$ the mean distance between members of groups $g$ and $h$ (for $g = h$ including the zero diagonal), the energy distance between two groups is
+
+$$
+e(g, h) = \frac{n_g n_h}{n_g + n_h}\bigl(2M_{gh} - M_{gg} - M_{hh}\bigr),
+\qquad E = \sum_{g<h} e(g, h),
+$$
+
+and the p-value is $(1 + \#\{E^* \ge E\})/(n_{\text{perm}} + 1)$ over `n_perm` label permutations. For distances of negative type, which include the Euclidean and any $L^2$ distance, $e(g, h)$ is zero only when the two distributions are equal, so the test is consistent against any difference: location, spread or shape. For other distances it is still a valid permutation test, but it can miss some differences. `pairwise` holds the $k \times k$ matrix of $e(g, h)$, in increasing label order, to see which groups differ. Statistic and pairwise values match R's `energy::eqdist.etest` and `energy::edist`. The parameters are `dist`, `labels`, `strata`, `n_perm` and `seed`, as for `permanova`.
+
+### Location, dispersion, or both
+
+Three groups of 20 curves share one peak shape and differ in its height: a control group, a group whose peak is 25 % higher on average, and a group with the same mean height whose heights vary four times as much. Each test is run on $L^2$ distances, first for control against each other group, then for all three groups at once.
+
+```python exec="1" source="above" result="text"
+import numpy as np
+import fdars.inference as fi
+from fdars.metric import lp_self_1d
+
+rng = np.random.default_rng(3)
+t = np.linspace(0, 1, 60)
+shape = np.exp(-0.5 * ((t - 0.5) / 0.12) ** 2)
+
+def curves(height_mean, height_sd, n=20):
+    heights = rng.normal(height_mean, height_sd, n)
+    return heights[:, None] * shape + rng.normal(0, 0.05, (n, t.size))
+
+control = curves(1.0, 0.10)
+higher = curves(1.25, 0.10)      # location: peak 25 % higher on average
+spread = curves(1.0, 0.40)       # dispersion: same mean, heights vary 4x more
+
+labels = np.repeat([0, 1], 20)
+for name, other in [("location", higher), ("dispersion", spread)]:
+    D = np.asarray(lp_self_1d(np.vstack([control, other]), t))
+    pa = fi.permanova(D, labels, n_perm=999, seed=1)
+    pd = fi.permdisp(D, labels, n_perm=999, seed=1)
+    en = fi.energy_test(D, labels, n_perm=999, seed=1)
+    print(f"{name:10s}  PERMANOVA p={pa['p_value']:.3f}  PERMDISP p={pd['p_value']:.3f} "
+          f"(dispersions {np.round(pd['group_mean_distances'], 3).tolist()})  energy p={en['p_value']:.3f}")
+
+# all three groups at once: which pairs differ?
+D3 = np.asarray(lp_self_1d(np.vstack([control, higher, spread]), t))
+labels3 = np.repeat([0, 1, 2], 20)
+en = fi.energy_test(D3, labels3, n_perm=999, seed=1)
+print(f"\n3 groups: E={en['statistic']:.2f}  p={en['p_value']:.3f}  sizes={en['group_sizes'].tolist()}")
+print("pairwise e-distances (control, higher, spread):")
+print(np.round(en["pairwise"], 2))
+pdm = fi.permdisp(D3, labels3, n_perm=999, seed=1, kind="median", bias_adjust=True)
+print(f"PERMDISP (spatial median, bias-adjusted): F={pdm['statistic']:.1f}  p={pdm['p_value']:.3f}  "
+      f"dispersions {np.round(pdm['group_mean_distances'], 3).tolist()}")
+print("FDARS_FENCE_OK")
+```
+
+The three tests separate the two kinds of difference. A shift in location is detected by PERMANOVA and the energy test, not by PERMDISP. A difference in spread is detected by PERMDISP and the energy test, not by PERMANOVA (here, with equal group sizes, PERMANOVA does not react to the spread). The energy test detects both, but by itself it does not say which kind of difference it found. With three groups, the pairwise e-distances are largest for control against the shifted group (1.0), and the spatial-median PERMDISP finds the larger dispersion of the third group. A practical order: energy test for "is there any difference", then PERMANOVA and PERMDISP for "in location, in spread, or both". If PERMDISP rejects, read a significant PERMANOVA with care, especially with unequal group sizes.
 
 ---
 
@@ -379,3 +484,5 @@ The $L^2$ test detects a difference but cannot say what kind. The elastic decomp
 3. Zhang, J.-T. (2014). *Analysis of Variance for Functional Data*. CRC Press. — the asymptotic V-statistic for functional ANOVA underlying `oneway_anova_vstat`.
 4. Phipson, B., and Smyth, G. K. (2010). "Permutation P-values should never be zero: calculating exact P-values when permutations are randomly drawn." *Statistical Applications in Genetics and Molecular Biology*, 9(1). — justification of the `(#perm ≥ T_obs + 1) / (n_perm + 1)` convention.
 5. Anderson, M. J. (2001). "A new method for non-parametric multivariate analysis of variance." *Austral Ecology*, 26(1), 32–46. — the distance-based pseudo-F behind `permanova`.
+6. Anderson, M. J. (2006). "Distance-based tests for homogeneity of multivariate dispersions." — the PCoA distances to group centres behind `permdisp`.
+7. Rizzo, M. L., and Székely, G. J. (2010). "DISCO analysis: A nonparametric extension of analysis of variance." *The Annals of Applied Statistics*, 4(2), 1034–1055. — the $k$-sample energy statistic behind `energy_test`.

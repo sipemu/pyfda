@@ -358,7 +358,7 @@ print(f"<p>automatic balance_c = {float(joint['balance_c']):.2f}; phase share of
       f"{', '.join(f'{v:.0%}' for v in phase_part)}; amplitude share of total variance (vert/horiz spectra): {amp_share:.0%}</p>")
 ```
 
-With this phase-rich sample the two blocks are near-balanced -- phase accounts for close to half the total variation, exactly the regime where separating amplitude and phase pays off. The joint decomposition puts the first component almost entirely in the amplitude block and brings the phase block in from the second component on: the joint modes describe how timing and height vary *together*, not how much of each there is.
+With this phase-rich sample the two blocks are of similar size -- phase accounts for a little more than half the total variation (amplitude about 44 %), exactly the regime where separating amplitude and phase pays off. The joint decomposition puts the first component almost entirely in the phase block (94 %), the second mostly in the amplitude block, and the third again mostly in phase: the joint modes describe how timing and height vary *together*, not how much of each there is.
 
 ## Contrast with ordinary FPCA
 

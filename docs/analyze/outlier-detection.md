@@ -669,7 +669,7 @@ The detectors above rank curves *within* one sample. A common monitoring task is
     - `"combined"` (default): $\sqrt{\text{amplitude}^2 + \text{phase}^2}$.
 3. A test curve with score $s$ gets the conformal p-value $p = \big(1 + \#\{\text{calibration scores} \ge s\}\big) / (n_{\text{cal}} + 1)$ and is flagged when $p \le \alpha$.
 
-If the test curves are exchangeable with the calibration curves (no anomaly), each is flagged with probability at most $\alpha$. The result holds `p_values`, `scores`, `flags` and `threshold`, the calibrated $(1-\alpha)$ score quantile. `tolerance.elastic_nonconformity(curve, template, argvals, variant=...)` returns the score of a single curve.
+If the test curves are exchangeable with the calibration curves (no anomaly), each is flagged with probability at most $\alpha$. The result holds `p_values`, `scores`, `flags`, `threshold`, the calibrated $(1-\alpha)$ score quantile, and `exceedance` (`None` unless a band is passed, see below). `tolerance.elastic_nonconformity(curve, template, argvals, variant=...)` returns the score of a single curve.
 
 ```python exec="1" source="above" result="text"
 import numpy as np
@@ -692,7 +692,36 @@ for variant in ("amplitude", "phase", "combined"):
 print("FDARS_FENCE_OK")
 ```
 
-The last two test curves are the anomalies. The amplitude score flags only the tall curve, because alignment removes the delay. The phase score flags only the late curve. The combined score flags both. With 25 calibration curves the smallest possible p-value is $1/26 \approx 0.04$, so `alpha` must be at least that for anything to be flagged.
+The last two test curves are the anomalies. The amplitude score flags only the tall curve, because alignment removes the delay. The phase score flags the late curve and also one normal curve (the fifth, $p = 0.08$): a false alarm, which a level-0.1 detector raises for a normal curve with probability up to 0.1. The combined score flags exactly the two anomalies. With 25 calibration curves the smallest possible p-value is $1/26 \approx 0.04$, so `alpha` must be at least that for anything to be flagged.
+
+### Locating the anomaly in time
+
+An elastic score is one number per curve; it does not say *where* a curve is unusual. Pass a pointwise band fitted on the calibration curves, for example `lower` / `upper` of `tolerance.conformal_prediction_band(calibration, ...)`, as `band_lower=` / `band_upper=`, and the result gains `exceedance`: for every test curve the intervals where it lies outside that band, in the format of [`tolerance.band_exceedance_regions`](tolerance-bands.md#where-curves-leave-a-band) (side, interpolated start and end, duration, largest deviation, area). `min_duration` drops regions shorter than the given length in `argvals` units. The per-curve `flagged` (and `n_flagged`) is the elastic conformal flag, not the band's decision: the regions only describe where a curve leaves the band, and a flagged curve can have no region (or the reverse).
+
+```python exec="1" source="above" result="text"
+import numpy as np
+from fdars.tolerance import elastic_conformal_anomaly, conformal_prediction_band
+
+rng = np.random.default_rng(8)
+t = np.linspace(0, 1, 60)
+def curve(height=1.0, delay=0.0):
+    h = height * rng.uniform(0.9, 1.1)
+    c = 0.5 + delay + rng.uniform(-0.03, 0.03)
+    return h * np.exp(-0.5 * ((t - c) / 0.1) ** 2)
+
+calibration = np.array([curve() for _ in range(25)])
+test = np.array([curve() for _ in range(5)] + [curve(height=1.6)] + [curve(delay=0.2)])
+
+band = conformal_prediction_band(calibration, coverage=0.9, cal_fraction=0.5, seed=1)
+r = elastic_conformal_anomaly(calibration, test, t, alpha=0.1, band_lower=band["lower"],
+                              band_upper=band["upper"], min_duration=0.02)
+for i, c in enumerate(r["exceedance"]["curves"]):
+    regions = ", ".join(f"{g['side']} on [{g['start']:.2f}, {g['end']:.2f}]" for g in c["regions"])
+    print(f"test curve {i}: flagged={c['flagged']!s:5}  {regions or '-'}")
+print("FDARS_FENCE_OK")
+```
+
+The tall curve lies above the band on $[0.31, 0.58]$ around its peak. The late curve lies below the band where the normal peak should be and above it later, on $[0.61, 0.87]$, where its own peak is.
 
 ## See also
 

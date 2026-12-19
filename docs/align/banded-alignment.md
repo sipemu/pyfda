@@ -50,7 +50,7 @@ The speed-up grows as the band narrows: in the experiment on the optimiser page 
 
 ## Worked example: Canadian temperature
 
-Eight stations, 365 days. The warps of an unbanded Karcher mean move points by up to about 19 days, about 5 % of the year; a band of 20 % contains that, a band of 5 % does not.
+Eight stations, 365 days. The warps of an unbanded Karcher mean move points by up to about 29 days, about 8 % of the year; a band of 20 % contains that, a band of 5 % does not.
 
 ```python exec="1" source="above" result="text"
 import time
@@ -78,7 +78,7 @@ print(f"banded distance matrix {D.shape}, max asymmetry {np.abs(D - D.T).max():.
 print("FDARS_FENCE_OK")
 ```
 
-With `band_frac=0.2` the mean is unchanged and the run is about twice as fast. At 0.05 the band ($\lceil 0.05\cdot 365\rceil = 19$ days) is right at the size of the largest warp: the largest displacement is cut and the mean moves. Note that `converged` is `False` for these runs at the default `max_iter=20`; raise `max_iter` (the Karcher iteration reports, but does not raise, non-convergence).
+With `band_frac=0.2` the mean is unchanged and the run is faster (about 1.6 times here). At 0.05 the band ($\lceil 0.05\cdot 365\rceil = 19$ days) is narrower than the largest warp: the largest displacements are cut to the band edge and the mean moves by several degrees. Note that `converged` is `False` for these runs at the default `max_iter=20`; raise `max_iter` (the Karcher iteration reports, but does not raise, non-convergence).
 
 ## See also
 

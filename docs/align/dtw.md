@@ -20,7 +20,7 @@ $$
 
 with $R(0,0) = 0$ and infinite borders. The optimal path $\pi$ (from `dtw_path`) is a staircase of index pairs $(i, j)$ from $(1,1)$ to $(n,m)$, monotone in both coordinates. It is a warp in a discrete, weak sense:
 
-- **Many-to-one matches.** A horizontal or vertical run matches one sample to several: the path can "hold" a curve still while the other moves. Elastic warps can only slow down to a slope of $1/7$ (DP) or any positive slope (RBFGS), never stop.
+- **Many-to-one matches.** A horizontal or vertical run matches one sample to several: the path can "hold" a curve still while the other moves. Elastic warps can only slow down to a slope of $1/10$ (the default DP; $1/7$ with `nbhd_dim=7`) or any positive slope (RBFGS), never stop.
 - **Index space, not time.** The path relates sample *indices*; it ignores `argvals`, so both series must share a sampling rate, but they may have different lengths.
 - **Cost, not distance.** fdars reports $\sum_{(i,j)\in\pi}\lvert x_i-y_j\rvert^p$ **without** a $p$-th root (tslearn and dtaidistance report the square root of the $p=2$ cost). The value grows with the number of matched pairs, so it depends on the sampling density, and DTW does not satisfy the triangle inequality: treat it as a dissimilarity.
 

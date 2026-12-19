@@ -176,7 +176,7 @@ To select the tangent-space mapping explicitly, use the method variant:
 ```python
 from fdars.alignment import tsrvf_transform_with_method
 
-res = tsrvf_transform_with_method(data, t, method="log_map")   # the only reliable method in 0.48
+res = tsrvf_transform_with_method(data, t, method="log_map")   # or "schilds_ladder" / "pole_ladder"
 V = res["tangent_vectors"]     # same keys as tsrvf_transform
 ```
 

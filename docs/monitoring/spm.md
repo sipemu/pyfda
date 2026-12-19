@@ -20,6 +20,7 @@ model. The workflow has two phases:
 | A single functional characteristic per unit | `spm_phase1` + `spm_monitor` (this page) |
 | Small, slow drifts you want to catch early | EWMA / run rules -- see [advanced monitoring](advanced-spm.md) |
 | A fault confined to a short sub-interval | slice the domain -- see [profile & partial monitoring](profile-partial-monitoring.md) |
+| A short local event (a narrow dip or spike) at an unknown position | sup / scan residual charts (`spm_local_phase1` + `spm_local_monitor`) -- see [advanced monitoring](advanced-spm.md#local-residual-charts-for-short-events) |
 | You need to know *why* a point alarmed | per-PC contributions -- see [advanced monitoring](advanced-spm.md) |
 
 This page covers the core two-phase workflow. The [advanced](advanced-spm.md) and
@@ -90,12 +91,14 @@ fd_ic = Fdata(simulate(80, argvals, n_basis=5, seed=1), argvals=argvals)
 p1 = spm_phase1(fd_ic.data, fd_ic.argvals, ncomp=3, alpha=0.05)
 ```
 
-`spm_phase1` returns a dictionary with the following keys:
+`spm_phase1` fits the FPCA on a random half of the curves and computes the statistics and
+control limits on the other half (the *calibration* curves, $n_\text{cal} = 40$ here), so the
+limits come from curves the FPCA has not seen. It returns a dictionary with the following keys:
 
 | Key | Shape | Description |
 |---|---|---|
-| `t2` | `(n,)` | $T^2$ statistic for every Phase I observation |
-| `spe` | `(n,)` | SPE statistic for every Phase I observation |
+| `t2` | `(n_cal,)` | $T^2$ statistic of each calibration curve |
+| `spe` | `(n_cal,)` | SPE statistic of each calibration curve |
 | `t2_limit` | scalar | Upper control limit for $T^2$ |
 | `spe_limit` | scalar | Upper control limit for SPE |
 | `mean` | `(m,)` | Estimated mean function $\hat\mu(t)$ |
@@ -157,7 +160,7 @@ ax.set_title(f"Scree plot — the 95% rule keeps K={kc} components")
 print(render(f))
 ```
 
-Almost all of the variance is packed into the first two or three modes, so a compact model captures the in-control behaviour faithfully and the SPE chart is left to police everything the model *cannot* explain.
+Most of the variance (about 80%) is packed into the first three modes, so a compact model captures the dominant in-control behaviour and the SPE chart is left to police everything the model *cannot* explain.
 
 | `method` | Rule | When it helps |
 |---|---|---|
@@ -477,7 +480,9 @@ changing the Phase I model:
 
 - [Advanced Statistical Process Monitoring](advanced-spm.md) -- EWMA charts for slow
   drifts, Nelson / Western Electric run rules, Monte-Carlo **ARL** analysis, and per-PC
-  **contribution** diagnosis to locate the mode of variation behind an alarm.
+  **contribution** diagnosis to locate the mode of variation behind an alarm, and
+  [local residual (sup / scan) charts](advanced-spm.md#local-residual-charts-for-short-events)
+  for short events that SPE dilutes over the whole domain.
 - [Profile and Partial-Domain Monitoring](profile-partial-monitoring.md) -- restrict the
   chart to a critical sub-interval to catch localised faults, and monitor curves that are
   only partially observed.
@@ -487,6 +492,8 @@ changing the Phase I model:
     the individual chart statistics (`hotelling_t2`, `t2_control_limit`,
     `spe_control_limit`, `ewma_scores`), one-call EWMA and CUSUM charts (`spm_ewma`,
     `spm_cusum`), distribution-free robust limits (`t2_limit_robust`, `spe_limit_robust`),
+    local residual sup / scan charts for short events (`spm_local_phase1`,
+    `spm_local_monitor`),
     the run-rule and contribution diagnostics
     (`nelson_rules`, `western_electric_rules`, `t2_pc_contributions`,
     `t2_pc_significance`), and the Monte-Carlo ARL estimators (`arl0_t2`, `arl1_t2`,

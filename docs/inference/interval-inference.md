@@ -9,7 +9,11 @@ The **Interval-wise Testing Procedure** (ITP) tests *where along the domain* two
 | `itp_flm` | Is the functional predictor significant in a scalar-on-function regression? |
 | `itp_pointwise_pvalues` | Map the per-component adjusted p-values of a B-spline ITP to the grid |
 | `itp_two_pop_regions` | Where (which intervals of $t$) do two mean functions differ, and in which direction? |
-| `scb_two_sample_band` | The same question answered with a simultaneous confidence band for the mean difference |
+| `itp_select_nbasis` | Which `nbasis` should `itp_two_pop_regions` use, chosen without looking at the labels? |
+| `itp_two_pop_regions_ladder` | Are the regions stable when `nbasis` changes? |
+| `scb_two_sample_band` | The same question answered with a simultaneous confidence band for the mean difference, optionally against a non-zero null difference |
+
+Tests that compare whole groups on a distance matrix (PERMANOVA, PERMDISP, the energy test) are on the [Functional Inference](functional-inference.md#permanova-on-a-distance-matrix) page.
 
 ---
 
@@ -152,7 +156,7 @@ Each sample needs at least $n \ge 2$ observations (`itp_one_pop` requires $n \ge
 
 ### Basis sensitivity
 
-The choice of `nbasis` sets the spatial resolution of the test, and it matters more than the classical "more components, less power" trade-off suggests; see [Power and resolution of the ITP](#power-and-resolution-of-the-itp) below. For `basis_type="bspline"`, the B-spline library clamps the actual basis count to the largest supported by the evaluation grid; always check `n_basis` in the returned dict (see the [clamping note](#returns) above).
+The choice of `nbasis` sets the spatial resolution of the test, and it matters more than the classical "more components, less power" trade-off suggests; see [Power and resolution of the ITP](#power-and-resolution-of-the-itp) below. `itp_two_pop_regions(..., nbasis_selection="auto")` chooses it from the data without looking at the labels, and `itp_two_pop_regions_ladder` shows the regions for a whole range of values ([Choosing nbasis automatically](#choosing-nbasis-automatically)). For `basis_type="bspline"`, the B-spline library clamps the actual basis count to the largest supported by the evaluation grid; always check `n_basis` in the returned dict (see the [clamping note](#returns) above).
 
 ---
 
@@ -219,7 +223,7 @@ Both tests reject. With only 7 basis functions, of which the first and last vani
 
 ## Where do the means differ: `itp_two_pop_regions`
 
-`itp_two_pop_regions(data_a, data_b, argvals, nbasis=15, n_perm=999, seed=42, alpha=0.05, mapping="dominant")` runs a B-spline `itp_two_pop`, maps the adjusted component p-values to the grid with `itp_pointwise_pvalues`, and returns the contiguous runs of grid points with adjusted $p(t) < \alpha$. Because the ITP controls the interval-wise error rate, $\{t : p(t) < \alpha\}$ is the set of domain points where the null is rejected at level $\alpha$. Each run is split where the sign of the mean difference changes, and gets a `direction`: `"positive"` (A above B) or `"negative"`. The result also holds the `itp` dict, `pointwise_adjusted_pvalues` and `mean_difference` (A − B).
+`itp_two_pop_regions(data_a, data_b, argvals, nbasis=15, n_perm=999, seed=42, alpha=0.05, mapping="dominant", nbasis_selection="fixed", nbasis_candidates=None)` runs a B-spline `itp_two_pop`, maps the adjusted component p-values to the grid with `itp_pointwise_pvalues`, and returns the contiguous runs of grid points with adjusted $p(t) < \alpha$. Because the ITP controls the interval-wise error rate, $\{t : p(t) < \alpha\}$ is the set of domain points where the null is rejected at level $\alpha$. Each run is split where the sign of the mean difference changes, and gets a `direction`: `"positive"` (A above B) or `"negative"`. The result also holds the `itp` dict, `pointwise_adjusted_pvalues`, `mean_difference` (A − B) and `nbasis_selection`: `None` with the default `nbasis_selection="fixed"`, which uses `nbasis`; with `"auto"`, `nbasis` is ignored, the basis is chosen from `nbasis_candidates` by `itp_select_nbasis`, and this key holds that function's result (see [Choosing nbasis automatically](#choosing-nbasis-automatically)).
 
 `itp_pointwise_pvalues(result, argvals, mapping=...)` does the mapping for any B-spline `itp_one_pop` / `itp_two_pop` result (a Fourier component is a frequency, not a location, so Fourier results are rejected):
 
@@ -256,7 +260,7 @@ The two planted intervals are found with the right directions. The regions are s
 
 ## Simultaneous band for the difference: `scb_two_sample_band`
 
-`scb_two_sample_band(data_a, data_b, argvals, bandwidth, nb=200, confidence=0.95, multiplier="gaussian")` builds a simultaneous confidence band for the mean difference (Degras 2011): the difference curves are smoothed with a local-polynomial smoother of the given `bandwidth`, and a multiplier bootstrap gives the critical value of the band $\hat\Delta(t) \pm c\,\hat\sigma(t)/\sqrt{n}$. Where the band excludes zero, the means differ, with coverage `confidence` simultaneously over the whole grid. It returns the band (`estimate`, `lower`, `upper`, `half_width`, `critical_value`), the global decision (`statistic`, `rejected`; identical to `scb_two_sample_test`) and the `regions` where the band excludes zero, in the same format as above (`min_adjusted_pvalue` is always `None`).
+`scb_two_sample_band(data_a, data_b, argvals, bandwidth, nb=200, confidence=0.95, multiplier="gaussian", exceedance=False, null_difference=None, min_duration=0.0)` builds a simultaneous confidence band for the mean difference (Degras 2011): the difference curves are smoothed with a local-polynomial smoother of the given `bandwidth`, and a multiplier bootstrap gives the critical value of the band $\hat\Delta(t) \pm c\,\hat\sigma(t)/\sqrt{n}$. Where the band excludes zero, the means differ, with coverage `confidence` simultaneously over the whole grid. It returns the band (`estimate`, `lower`, `upper`, `half_width`, `critical_value`), the global decision (`statistic`, `rejected`; identical to `scb_two_sample_test`) and the `regions` where the band excludes zero, in the same format as above (`min_adjusted_pvalue` is always `None`).
 
 !!! note "Paired construction"
     Like `scb_two_sample_test`, the band is computed from the differences of the first $\min(n_a, n_b)$ rows of the two samples, paired by row. For independent groups the row order is arbitrary, so with unequal sizes the extra curves of the larger group are not used. The multiplier bootstrap is liberal for small samples (fdars-core's seeded study rejects about 35 of 200 null data sets at 10 curves per group, 6 of 200 at 30).
@@ -282,6 +286,37 @@ print("FDARS_FENCE_OK")
 ```
 
 The band finds the same two intervals and directions as the ITP. It needs no basis, but its `bandwidth` plays a similar role: it should be small compared with the width of the effects.
+
+### Exceedance regions and a non-zero null difference
+
+With `exceedance=True` the result also holds `exceedance`, which treats the estimated difference $\hat\Delta(t)$ as a curve and $\delta_0(t) \pm$ `half_width` as an acceptance band around a null difference $\delta_0$ (`null_difference`, default zero). The estimate leaves that band exactly where the confidence band excludes $\delta_0(t)$: side `"above"` where `lower` $> \delta_0(t)$, `"below"` where `upper` $< \delta_0(t)$. With $\delta_0 = 0$ the exceedance regions are therefore the `regions` above, and `flagged` equals `rejected`; what they add is a description of each region: start and end interpolated between grid points, `duration`, `max_deviation` (how far the estimate goes beyond the acceptance band) with its location `max_deviation_t`, and `area` between the estimate and the acceptance band. With a non-zero $\delta_0$, `flagged` is the decision of the simultaneous test of $H_0: \Delta = \delta_0$ at level $1 -$ `confidence`. `min_duration` drops regions shorter than the given length (in units of `argvals`) from the list; it does not change `flagged`.
+
+The fence uses the same data with three null differences: zero, the planted effect, and half the planted effect.
+
+```python exec="1" source="above" result="text"
+import numpy as np
+import fdars.inference as fi
+
+rng = np.random.default_rng(7)
+n, m = 30, 101
+t = np.linspace(0, 1, m)
+bump = lambda a, b: np.where((t > a) & (t < b), np.sin(np.pi * (t - a) / (b - a)), 0.0)
+effect = 0.5 * bump(0.25, 0.5) - 0.4 * bump(0.65, 0.9)
+A = np.sin(2 * np.pi * t) + effect + rng.normal(0, 0.15, (n, m))
+B = np.sin(2 * np.pi * t) + rng.normal(0, 0.15, (n, m))
+
+for name, delta0 in [("zero", None), ("true effect", effect), ("half the effect", 0.5 * effect)]:
+    band = fi.scb_two_sample_band(A, B, t, bandwidth=0.03, nb=999, exceedance=True,
+                                  null_difference=delta0, min_duration=0.05)
+    curve = band["exceedance"]["curves"][0]
+    print(f"null {name}: flagged {curve['flagged']}")
+    for g in curve["regions"]:
+        print(f"  {g['side']:5s} [{g['start']:.3f}, {g['end']:.3f}]  duration {g['duration']:.2f}  "
+              f"max deviation {g['max_deviation']:.2f} at t={g['max_deviation_t']:.2f}  area {g['area']:.3f}")
+print("FDARS_FENCE_OK")
+```
+
+Against zero, the two regions are the `regions` of the previous example ([0.28, 0.47] and [0.68, 0.88] on the grid). The band covers the true difference everywhere, so the planted effect is not rejected. Half the planted effect is rejected: around both peaks the difference is significantly larger than that, by at most 0.11 beyond the acceptance band. `min_duration=0.05` drops two short "below" pieces just before the second region; without it they are listed as well. As with `regions`, the error control holds for the band as a whole; the region boundaries are descriptive, and the band is liberal for small samples (see the note above).
 
 ---
 
@@ -331,11 +366,96 @@ print("FDARS_FENCE_OK")
 
 With 15 components the two strong effects smear into 18 regions covering 85 % of the grid, against 50 % for the true effects; 25 or 40 components recover them. The moderate bump has raw p-values at the floor under every basis, but its adjusted p-value is 0.14 with 15 components and 0.001 with 8 or 40: here the default sits in a dip of the power curve (on three more seeds of the same simulation, 15 components miss the bump at 5 % in two). The narrow, weak bump survives the closure under none of the three bases (adjusted p 0.21–0.37).
 
+### Choosing nbasis automatically
+
+`itp_two_pop_regions(..., nbasis_selection="auto")` picks `nbasis` from a list of candidates (`nbasis_candidates`, default 8, 10, 12, 15, 20, 25, 30, 40, 50; values the grid cannot support are skipped) with the rule of `itp_select_nbasis`:
+
+1. **Floor: GCV.** The pooled mean of all curves of both groups is projected on each candidate basis and scored by $\mathrm{GCV} = m\,\mathrm{RSS}/(m - \mathrm{df})^2$, with df the number of basis functions that do not vanish on the grid. The minimiser (`gcv_selected`) is the coarsest basis that represents the mean structure; a coarser basis rings on sharp features, which is what smears an effect into many short regions.
+2. **Finest supported basis.** `finest_supported` is the largest candidate with at least two grid points per non-vanishing basis function ($2\,\mathrm{df} \le m$).
+
+The choice is `selected = max(gcv_selected, finest_supported)`. Once the basis resolves the effect, a finer basis spreads a real effect over more components, which keeps the long intervals of the closure significant and avoids the power dip. The pooled mean does not depend on the labels, so the choice cannot adapt to the group difference and the ITP keeps its interval-wise error control. `itp_two_pop_regions_ladder` runs `itp_two_pop_regions` for every supported candidate and returns one result per candidate (with the extra key `nbasis`), as a sensitivity check.
+
+On the data of the previous fence:
+
+```python exec="1" source="above" result="text"
+import numpy as np
+import fdars.inference as fi
+
+n, m = 30, 101
+t = np.linspace(0, 1, m)
+bump = lambda a, b: np.where((t > a) & (t < b), np.sin(np.pi * (t - a) / (b - a)), 0.0)
+rng = np.random.default_rng(7)
+effect = 0.5 * bump(0.25, 0.5) - 0.4 * bump(0.65, 0.9)
+A = np.sin(2 * np.pi * t) + effect + rng.normal(0, 0.15, (n, m))
+B = np.sin(2 * np.pi * t) + rng.normal(0, 0.15, (n, m))
+rng = np.random.default_rng(0)
+t50 = np.linspace(0, 1, 50)
+A1 = rng.normal(0, 0.1, (n, 50)) + 0.5 * np.exp(-(((t50 - 0.7) / 0.1) ** 2))
+B1 = rng.normal(0, 0.1, (n, 50))
+
+for name, (a, b, grid) in {"two strong effects": (A, B, t), "moderate bump": (A1, B1, t50)}.items():
+    s = fi.itp_select_nbasis(a, b, grid)
+    r = fi.itp_two_pop_regions(a, b, grid, nbasis_selection="auto")
+    print(f"{name}: GCV choice {s['gcv_selected']}, finest supported {s['finest_supported']}, "
+          f"selected {s['selected']}")
+    for g in r["regions"]:
+        print(f"  [{g['t_start']:.2f}, {g['t_end']:.2f}]  {g['direction']}")
+
+print("ladder, moderate bump:")
+for e in fi.itp_two_pop_regions_ladder(A1, B1, t50):
+    p = np.asarray(e["pointwise_adjusted_pvalues"])
+    print(f"  nbasis={e['nbasis']:2d}: {len(e['regions']):2d} regions covering {np.mean(p < 0.05):4.0%} of the grid")
+print("FDARS_FENCE_OK")
+```
+
+For both data sets the rule takes the finest basis the grid supports: 50 on the 101-point grid, 25 on the 50-point grid. The two strong effects come out as two regions with the right directions, and the moderate bump, which the default 15 misses, is found at [0.63, 0.71]. The ladder shows both failure modes on one data set: 8 to 12 components smear the bump into 3 to 16 regions covering 36 % to 100 % of the grid (so the small adjusted p-value with 8 components reported above comes with smearing), 15 and 20 lose it, and from 25 on it is a single region. Each entry of the ladder is a valid level-$\alpha$ test on its own; the union of the regions over the ladder is not (use $\alpha/K$ for $K$ candidates if you take it).
+
+The rule was designed for, and tested on, differences in amplitude: bumps and level shifts of the mean. A difference in **timing** reaches the ITP only through the mean curves, as a positive and a negative region on the two flanks of a peak. The fence below repeats two timing settings over 20 seeds (fewer in a fast docs build) with 30 curves per group: in the first, the peak of group B comes 0.03 later; in the second, both groups peak at 0.5 on average but the timing of B varies six times more, which flattens and widens its mean peak. A data set scores as a "clean +/- pair" when it gives at most three regions and both directions occur.
+
+```python exec="1" source="above" result="text"
+import numpy as np
+from docs_fig import fast
+import fdars.inference as fi
+
+n, m = 30, 101
+t = np.linspace(0, 1, m)
+peak = lambda centres, w: np.exp(-((t[None, :] - centres[:, None]) / w) ** 2)
+
+def score(regions):
+    dirs = {g["direction"] for g in regions}
+    return (len(regions) > 0, dirs == {"positive", "negative"} and len(regions) <= 3)
+
+seeds = range(1, fast(21, 5))
+settings = {
+    # the peak comes 0.03 later in B (timing jitter sd 0.02 in both groups)
+    "timing shift": lambda rng: (peak(0.50 + rng.normal(0, 0.02, n), 0.1),
+                                 peak(0.53 + rng.normal(0, 0.02, n), 0.1)),
+    # same mean timing, B's timing varies 6x more
+    "timing variability": lambda rng: (peak(0.5 + rng.normal(0, 0.01, n), 0.08),
+                                       peak(0.5 + rng.normal(0, 0.06, n), 0.08)),
+}
+for name, make in settings.items():
+    for label, kw in [("auto", dict(nbasis_selection="auto")), ("nbasis=15", dict(nbasis=15))]:
+        hits = np.zeros(2, int)
+        for s in seeds:
+            rng = np.random.default_rng(s)
+            a, b = make(rng)
+            a = a + rng.normal(0, 0.1, (n, m))
+            b = b + rng.normal(0, 0.1, (n, m))
+            hits += score(fi.itp_two_pop_regions(a, b, t, **kw)["regions"])
+        print(f"{name:18s} {label:9s}: any region {hits[0]:2d}/{len(seeds)}, "
+              f"clean +/- pair {hits[1]:2d}/{len(seeds)}")
+print("FDARS_FENCE_OK")
+```
+
+For the shifted peak, the automatic choice gives a clean pair of opposite-signed regions in 19 of 20 data sets, against 5 of 20 for the default 15, which smears it. For the difference in timing variability, both choices find a region in only half the data sets and rarely the full pattern (1 of 20 with the automatic choice, 3 of 20 with 15): the mean curves carry little of this difference, whatever the basis. So the automatic choice is not a test for timing: it was built for amplitude effects, and on a single data set the selected candidate can still fall into a power dip (`itp_two_pop_regions_ladder` shows it). To test timing as such, align the curves and test phase and amplitude separately ([Inference after alignment](../align/alignment-inference.md#testing-for-amplitude-and-phase-differences)), or compare the groups with the energy test on a phase distance ([Functional Inference](functional-inference.md#energy-test-any-difference-in-distribution)).
+
 Practical rules:
 
-1. There is no safe default for `nbasis`. Too few components smear a strong effect over the domain; a basis that spreads a modest effect over few of many components can lose it in the closure. Run the test for a few values (for example 8, 15, 25, 40, within what the grid supports; read `n_basis` from the result) and trust regions that are stable across them.
-2. Distrust a result that flags most of the domain in many short regions of alternating direction, and do not read a non-significant ITP as "no difference" when raw p-values are small.
+1. There is no safe fixed default for `nbasis`. Too few components smear a strong effect over the domain; a basis that spreads a modest effect over few of many components can lose it in the closure. Prefer `nbasis_selection="auto"`, and check with `itp_two_pop_regions_ladder` that the regions are stable across candidates; read `n_basis` from the result.
+2. Distrust a result that flags most of the domain in many short regions of alternating direction, and do not read a non-significant ITP as "no difference" when raw p-values are small. A candidate that loses a region its neighbours on both sides find is in a power dip.
 3. Cross-check the regions with `scb_two_sample_band` (or `test="scb"` in `elastic_local_difference_test`): the band has no basis and fails in different ways.
+4. Very narrow effects (about two grid points per basis function or less) are not detected reliably by any basis that does not smear: the narrow bump above survives the closure under none of the bases 8, 15 and 40.
 
 ---
 

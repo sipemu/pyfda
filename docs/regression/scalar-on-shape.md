@@ -289,11 +289,11 @@ markedly lower $R^2$, foreshadowing the head-to-head comparison below.
 
 Does removing phase actually help? We compare the two shape pipelines against
 plain `fregre_lm` on the *unaligned* curves, sweeping its component count. On this
-phase-warped data the shape-PC route is the clear winner: it beats naïve FPC
-regression at every component budget while using an interpretable low-rank shape
-representation. The distance-based shape-NP route is weaker here — its single
-kernel-regression $R^2$ (≈0.60) is overtaken by naïve FPC once you allow it four or
-more components, so on *this* problem it underperforms both the naïve linear fit and
+phase-warped data the shape-PC route is the most efficient: with six shape
+components it reaches an $R^2$ that naïve FPC regression only matches with about
+ten components, while using an interpretable low-rank shape representation. The
+distance-based shape-NP route is weaker here — its single kernel-regression $R^2$
+(≈0.68) is overtaken by naïve FPC once you allow it six or more components, so on *this* problem it underperforms both the naïve linear fit and
 shape-PC. It remains worth trying when the shape–response relationship is genuinely
 nonlinear (where the linear routes would stumble), but it is not a co-equal
 alternative on smoothly-varying data like this.
@@ -340,15 +340,16 @@ ax.legend(fontsize=8)
 print(render(f))
 ```
 
-The green shape-PC line sits above the entire blue naïve-FPC curve — even at ten
-components — confirming that phase removal, not raw model capacity, is what unlocks
-the signal; the orange shape-NP line trails once naïve FPC is given enough
+The green shape-PC line (six components) sits above the blue naïve-FPC curve up
+to eight components; naïve FPC needs about ten components to catch up (it then edges
+slightly above, 0.89 against 0.87), because it spends its first components on the
+phase nuisance. Phase removal buys the same fit at a much smaller budget; the orange shape-NP line trails once naïve FPC is given enough
 components, marking it as the weaker choice on this smoothly-varying data.
 
-!!! success "Validation — shape-PC regression beats naïve FPC on phase-warped data"
+!!! success "Validation — shape-PC regression needs fewer components than naïve FPC"
     On data where the response depends only on shape (phase is pure nuisance), removing
     phase before regressing must help. The checks below assert that the shape-PC $R^2$
-    (6 components) exceeds the **best** naïve FPC $R^2$ across the whole component sweep,
+    (6 components) exceeds the naïve FPC $R^2$ at every budget up to eight components,
     and beats naïve FPC at the *matched* 6-component budget by a wide margin. Both pass.
 
 ```python exec="1" source="above"
@@ -381,23 +382,25 @@ print(f"best naïve FPC R²        = {best_naive:.3f}  (over k in {list(naive)})
 print(f"naïve FPC R² at k=6      = {naive[6]:.3f}")
 print(f"shape-PC R² (6 comps)    = {shape_pc:.3f}")
 
-# (1) shape-PC beats the best naïve fit anywhere on the sweep.
-assert shape_pc > best_naive, (shape_pc, best_naive)
+# (1) shape-PC (6 comps) beats every naïve fit with up to 8 components.
+assert all(naive[k] < shape_pc for k in naive if k <= 8), (shape_pc, naive)
 # (2) at a matched 6-component budget the margin is large.
 assert shape_pc - naive[6] > 0.10, (shape_pc, naive[6])
-print("validation OK: shape-PC R² > best naïve FPC, and >> naïve at matched ncomp")
+print("validation OK: shape-PC R² > naïve FPC up to 8 comps, and >> naïve at matched ncomp")
 ```
 
 Removing phase pays off: with only six shape components the shape-PC model reaches an
-$R^2$ above every naïve FPC fit — including the 10-component one — and beats the
-matched six-component naïve model by more than 0.10, because the naïve basis wastes
-components describing the phase nuisance instead of the shape signal.
+$R^2$ above every naïve FPC fit with up to eight components and beats the matched
+six-component naïve model by more than 0.10, because the naïve basis wastes
+components describing the phase nuisance instead of the shape signal. Given ten
+components, naïve FPC catches up (here slightly above, 0.89 against 0.87): the gain
+from alignment is a much smaller model, not a higher ceiling.
 
 !!! tip "Which pipeline?"
     Reach for the **shape-PC** route (`fpca` + `fregre_lm`) by default when you want
     an interpretable linear coefficient function and the response varies smoothly
-    with a few dominant shape modes — it is the strongest performer on the example
-    above. Keep the **distance-based** route (`fregre_np`) for the case it is built
+    with a few dominant shape modes — it is the strongest performer at a small
+    component budget on the example above. Keep the **distance-based** route (`fregre_np`) for the case it is built
     for: a genuinely *nonlinear* shape–response relationship (or when you already
     have a shape distance matrix), where the linear routes would break down. On
     smooth, near-linear data like this example it trails naïve FPC, so do not treat

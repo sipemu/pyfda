@@ -29,6 +29,17 @@ The distance matrices depend only on the unlabelled sample, so permuting the lab
 !!! note "Reading the p-values"
     PERMANOVA detects any difference in distribution of the distances: a shift of the group centres, and, with unequal group sizes, also a difference in spread. The amplitude and phase p-values use the same permutations, so they are not independent, and no multiplicity correction is applied. With two equal groups the smallest attainable p-value is $2/(n_{\text{perm}}+1)$.
 
+**Companion tests and blocked permutations.** Four opt-in arguments run further tests on the same distance matrices; with their defaults the results are unchanged.
+
+| Argument | Adds | Result keys |
+|---|---|---|
+| `energy=True` | the $k$-sample energy-distance test (Székely–Rizzo $\mathcal{E}$ statistic, Rizzo & Székely 2010, as `fdars.inference.energy_test`); for distances of negative type it is consistent against every difference in distribution, not only a shift | `amplitude_energy`, `phase_energy`, `joint_energy` (`statistic`, `p_value`, `pairwise` e-distances, `group_sizes`, `n_perm`) |
+| `dispersion=True` | PERMDISP (Anderson 2006, as `fdars.inference.permdisp`): an F test of equal spread, on each curve's distance to its group centre in the principal-coordinate embedding | `amplitude_dispersion`, `phase_dispersion`, `joint_dispersion` (`statistic`, `p_value`, `parametric_p_value`, per-curve `distances`, `group_mean_distances`, degrees of freedom) |
+| `dispersion_type="centroid"` / `"median"` | PERMDISP's group centre: the centroid (default), or the spatial median, which is vegan's `betadisper` default | — |
+| `strata=` (integer per curve) | permutations only within strata, for every test: a test of "no group effect within strata" when a nuisance factor (batch, site, subject) shifts the curves; the alignment does not see the strata | — |
+
+The `joint_*` entries need `joint=True`; entries that were not requested are `None`. Read PERMANOVA and PERMDISP together: a significant PERMANOVA with a non-significant PERMDISP points to a difference in location (the group centres differ); a significant PERMDISP says the groups differ in spread, which PERMANOVA can react to as well. All tests use the same `seed` and permutation scheme. The standalone `fdars.inference.energy_test(dist, labels)` and `fdars.inference.permdisp(dist, labels, kind=..., bias_adjust=...)` take any distance matrix, for example `result["phase_distances"]`; `permdisp`'s `bias_adjust=True` applies vegan's small-sample correction (`bias.adjust = TRUE`), which the phase–amplitude test does not use.
+
 ### Example: phase-only differences, and why noise matters
 
 Two groups of 15 curves; group 2 has systematically later features (a phase difference only), and every curve carries random amplitude scaling and white noise. Over several simulated data sets, how often does each test reject at the 5 % level?
@@ -64,7 +75,7 @@ for name, v in rej.items():
 print("FDARS_FENCE_OK")
 ```
 
-The phase test detects the timing difference. On the **raw** curves the amplitude test also rejects far more often than 5 %, although the groups do not differ in amplitude at all: noise in the SRSF interacts with the warps (a stretched stretch of curve has its derivative noise rescaled), so curves warped more strongly look slightly different in amplitude. Light pre-smoothing (`srsf_presmooth`, a few box-filter passes) removes this leak and keeps the phase test's power. Heavy smoothing does the opposite: it flattens the features until the timing difference is hard to see (25 passes on these 101-point curves cut the phase rejection rate by half). Smooth just enough to tame the derivative noise; a finer grid helps too.
+The phase test detects the timing difference. On the **raw** curves the amplitude test also rejects far more often than 5 %, although the groups do not differ in amplitude at all: noise in the SRSF interacts with the warps (a stretched stretch of curve has its derivative noise rescaled), so curves warped more strongly look slightly different in amplitude. Light pre-smoothing (`srsf_presmooth`, a few box-filter passes) brings the amplitude rejection rate back near the nominal level and keeps the phase test's power. Heavy smoothing does the opposite: it flattens the features until the timing difference is hard to see (25 passes on these 101-point curves cost the phase test a large part of its power). Smooth just enough to tame the derivative noise; a finer grid helps too.
 
 ---
 
@@ -132,10 +143,106 @@ print("<table><tr><th>test</th><th>part</th><th>region</th><th>direction</th><th
       f"{rows}</table>")
 ```
 
-Both tests find the amplitude difference around the first peak, with group 0 *below* group 1, and the timing difference around the second peak, with group 0 *earlier* (the shaded regions in the plot are the ITP ones). The phase regions are wider than the peak itself: once the second peak is later, the displacement $\gamma(t) - t$ differs on the whole stretch of time that has to be stretched or compressed to move it, not only at the peak. The SCB also flags a sliver of amplitude around $t = 0.51$; it comes from the timing difference (it stays if the planted amplitude difference is removed from the simulation, and goes if the timing difference is removed): a single label-free alignment does not absorb a group-level timing difference completely, and a little of it shows up as amplitude next to the moved feature. Removing either planted difference removes the corresponding phase or amplitude regions.
+Both tests find the amplitude difference around the first peak, with group 0 *below* group 1, and the timing difference around the second peak, with group 0 *earlier* (the shaded regions in the plot are the ITP ones). The phase regions are wider than the peak itself: once the second peak is later, the displacement $\gamma(t) - t$ differs on the whole stretch of time that has to be stretched or compressed to move it, not only at the peak. The SCB also flags a sliver of amplitude around $t = 0.51$, with group 0 above; it comes from the timing difference (without the planted amplitude difference the SCB still flags slivers just before $t = 0.5$; without the timing difference it flags none): a single label-free alignment does not absorb a group-level timing difference completely, and a little of it shows up as amplitude next to the moved feature. Removing either planted difference removes the corresponding phase or amplitude regions.
 
 !!! warning "Choose `nbasis` for the width of the effect"
-    The ITP tests B-spline coefficients, so its resolution is set by the spacing of the components, and with a strong effect and too few components, components far from the effect reject as well. Here the peaks are about 0.1 wide, so the example uses `nbasis=30`. With the default `nbasis=15` the amplitude test flags most of the domain, split into short alternating "above" and "below" regions by the sign of the noisy mean difference; those directions are not supported by the data. See [Power and resolution of the ITP](../inference/interval-inference.md#power-and-resolution-of-the-itp), and cross-check with `test="scb"`.
+    The ITP tests B-spline coefficients, so its resolution is set by the spacing of the components, and with a strong effect and too few components, components far from the effect reject as well. Here the peaks are about 0.1 wide, so the example uses `nbasis=30`. With the default `nbasis=15` the amplitude test flags most of the domain, split into short alternating "above" and "below" regions by the sign of the noisy mean difference; those directions are not supported by the data. See [Power and resolution of the ITP](../inference/interval-inference.md#power-and-resolution-of-the-itp), the automatic choice and the sensitivity ladder below, and cross-check with `test="scb"`.
+
+### Choosing `nbasis` from the data, and checking it
+
+No fixed `nbasis` is safe for every effect: too few basis functions smear a strong, sharp effect into many alternating regions (the failure above); in between, an adequate but coarse basis can miss a moderate effect that a smaller or larger one finds (a power dip of the interval-wise closure). `nbasis_selection="auto"` (with an optional `nbasis_candidates`, default `(8, 10, 12, 15, 20, 25, 30, 40, 50)`) chooses `nbasis` separately for the amplitude and the phase test, by the rule of `fdars.inference.itp_select_nbasis`:
+
+1. **GCV floor.** The pooled mean of both groups is projected on each candidate's B-spline basis; the candidate with the smallest $\mathrm{GCV} = m\,\mathrm{RSS}/(m - \mathrm{df})^2$ is the coarsest basis that represents the mean's structure.
+2. **Finest supported basis.** The largest candidate with at least two grid points per (non-vanishing) basis function.
+
+The choice is the larger of the two. It looks only at the pooled sample, never at the labels, so the ITP keeps its interval-wise error control. The choice is reported in `result["amplitude"]["nbasis_selection"]` and `result["phase"]["nbasis_selection"]` (`candidates`, `gcv`, `gcv_selected`, `finest_supported`, `selected`); the same options exist on `fdars.inference.itp_two_pop_regions`. `fdars.inference.itp_two_pop_regions_ladder(data_a, data_b, argvals)` runs the ITP once per candidate, as a sensitivity check. Each rung is a valid level-$\alpha$ test, but taking the union of the rungs is not (use $\alpha/K$ for $K$ rungs if you do).
+
+On the example above, with the automatic choice and the ladder on the aligned curves and on the phase displacements (`result["phase_data"]`; the phase test uses `seed + 1`):
+
+```python exec="1" source="above" result="text"
+import numpy as np
+from fdars import alignment as A, inference as I
+
+m = 101
+t = np.linspace(0, 1, m)
+bump = lambda s, c: np.exp(-(s - c) ** 2 / 0.004)
+rng = np.random.default_rng(1)                                    # the data of the example above
+X, labels = [], []
+for g in (0, 1):
+    for _ in range(20):
+        s = t + rng.normal(0, 0.02) * np.sin(np.pi * t)
+        h1 = rng.normal(1.0 + 0.3 * g, 0.08)
+        c2 = 0.68 + 0.04 * g + rng.normal(0, 0.01)
+        X.append(h1 * bump(s, 0.3) + 0.8 * bump(s, c2) + 0.005 * rng.standard_normal(m))
+        labels.append(g)
+X = np.asarray(A.srsf_presmooth(np.array(X), t, smoothing="box", passes=5))
+labels = np.array(labels)
+
+r = A.elastic_local_difference_test(X, t, labels, nbasis_selection="auto")
+fmt = lambda regs: " ".join(f"[{g['t_start']:.2f},{g['t_end']:.2f}]{'+' if g['direction'] == 'positive' else '-'}"
+                            for g in regs) or "none"
+for part in ("amplitude", "phase"):
+    s = r[part]["nbasis_selection"]
+    pmin = min((g["min_adjusted_pvalue"] for g in r[part]["regions"]), default=float("nan"))
+    print(f"auto, {part:9s}: GCV floor {s['gcv_selected']}, finest supported {s['finest_supported']}"
+          f" -> nbasis {s['selected']}; regions {fmt(r[part]['regions'])} (min adj. p {pmin:.3f})")
+
+parts = {"amplitude": (np.asarray(r["alignment"]["aligned_data"]), 42), "phase": (np.asarray(r["phase_data"]), 43)}
+ladder = {p: I.itp_two_pop_regions_ladder(D[labels == 0], D[labels == 1], t, seed=sd) for p, (D, sd) in parts.items()}
+print("\nsensitivity ladder (+ = group 0 above / later, - = below / earlier)")
+for la, lp in zip(ladder["amplitude"], ladder["phase"]):
+    print(f"nbasis {la['nbasis']:2d}  amplitude: {fmt(la['regions']):58s} phase: {fmt(lp['regions'])}")
+print("FDARS_FENCE_OK")
+```
+
+The amplitude part shows the smearing failure of a coarse fixed basis and the fix: up to `nbasis=15` the amplitude test reports seven alternating regions over the whole domain, from 25 on a single "below" region around the first peak, and the automatic choice (50 basis functions) gives that region. The phase part shows the cost (its coarsest rungs, 8 and 10, smear as well). The phase displacement is a smooth, broad curve, the GCV floor is 30, but the rule still takes the finest supported basis, 50; the timing region shrinks from $[0.56, 0.94]$ at 15 and $[0.66, 0.77]$ at 30 to $[0.70, 0.74]$, and its smallest adjusted p-value rises from 0.022 (at 30, in the table above) to 0.039. For this broad, smooth effect the finest basis is not the most powerful one, so the automatic choice, which fixes the amplitude failure, **can lose power for timing (phase) effects**. Repeating the simulation shows how much:
+
+```python exec="1" source="above" result="text"
+import numpy as np
+from docs_fig import fast
+from fdars import alignment as A, inference as I
+
+m = 101
+t = np.linspace(0, 1, m)
+bump = lambda s, c: np.exp(-(s - c) ** 2 / 0.004)
+
+def simulate(seed):                                                # the design of the example above
+    rng = np.random.default_rng(seed)
+    X, labels = [], []
+    for g in (0, 1):
+        for _ in range(20):
+            s = t + rng.normal(0, 0.02) * np.sin(np.pi * t)
+            h1 = rng.normal(1.0 + 0.3 * g, 0.08)
+            c2 = 0.68 + 0.04 * g + rng.normal(0, 0.01)
+            X.append(h1 * bump(s, 0.3) + 0.8 * bump(s, c2) + 0.005 * rng.standard_normal(m))
+            labels.append(g)
+    return np.asarray(A.srsf_presmooth(np.array(X), t, smoothing="box", passes=5)), np.array(labels)
+
+covers = lambda regs, x, sign: any(g["t_start"] <= x <= g["t_end"] and g["direction"] == sign for g in regs)
+n_sets = fast(12, 3)
+stats = {k: np.zeros(3) for k in ("nbasis=15", "nbasis=30", "auto")}
+for seed in range(100, 100 + n_sets):
+    X, labels = simulate(seed)
+    km = A.karcher_mean(X, t)                                      # the label-free alignment of the test
+    amp, pha = np.asarray(km["aligned_data"]), np.asarray(km["gammas"]) - t
+    for name, kw in (("nbasis=15", dict(nbasis=15)), ("nbasis=30", dict(nbasis=30)),
+                     ("auto", dict(nbasis_selection="auto"))):
+        ra = I.itp_two_pop_regions(amp[labels == 0], amp[labels == 1], t, **kw)["regions"]
+        rp = I.itp_two_pop_regions(pha[labels == 0], pha[labels == 1], t, seed=43, **kw)["regions"]
+        stats[name] += [covers(ra, 0.3, "negative"),
+                        any(g["direction"] == "positive" for g in ra),
+                        covers(rp, 0.7, "negative")]
+print(f"{n_sets} data sets          amplitude found   spurious '+' amplitude   timing found")
+for name, (a, s, p) in stats.items():
+    print(f"{name:20s} {a / n_sets:15.2f} {s / n_sets:24.2f} {p / n_sets:14.2f}")
+print("FDARS_FENCE_OK")
+```
+
+Over twelve data sets every setting finds the amplitude difference. The fixed `nbasis=15` adds spurious "above" amplitude regions in every data set; `nbasis=30` and the automatic choice almost never do. For the timing difference the order is reversed: `nbasis=15` finds it in 0.92 of the data sets, `nbasis=30` in 0.75 and the automatic choice in 0.67. (fdars-core's seeded study of the rule used Gaussian-bump effects of width 0.05–0.25, where it was at least as powerful as the fixed 15; a broad timing displacement, as here, behaves differently.) In practice:
+
+- use `nbasis_selection="auto"` for the amplitude part, and read the sensitivity ladder before trusting any phase region, or its absence;
+- for the phase part, a coarser basis than the automatic one (here 15 to 30) has more power for a smooth timing difference: fix it before looking at the results and run `fdars.inference.itp_two_pop_regions` with that `nbasis` on `result["phase_data"]` (a shorter `nbasis_candidates` list in `elastic_local_difference_test` applies to the amplitude part too). Picking the `nbasis` whose regions look best uses the labels and voids the error control;
+- cross-check with `test="scb"`, which has no basis to choose.
 
 When to use which:
 
@@ -171,14 +278,19 @@ b = A.elastic_boxplots(X, t)
 print("amplitude box plot outliers:", [int(i) for i in b["amplitude"]["outlier_indices"]])
 print("phase box plot outliers:    ", [int(i) for i in b["phase"]["outlier_indices"]])
 
+ph = b["phase"]
+d = np.sort(np.asarray(ph["distances"]))
+print(f"phase distances: largest {d[-1]:.2f} (curve 4), next {d[-2]:.2f}; whisker distance {ph['whisker_distance']:.2f}")
+
 new = np.array([mu(t ** 3), mu(t), mu(t) + 0.6 * np.exp(-(t - 0.52) ** 2 / 0.004)])
+new += 0.005 * rng.standard_normal(new.shape)                 # same noise level as the sample
 c = b["model"].classify(new, t)
 print("new curves (late / typical / extra bump):")
 print("  amplitude regions", [int(v) for v in c["amplitude"]["regions"]], "  phase regions", [int(v) for v in c["phase"]["regions"]])
 print("FDARS_FENCE_OK")
 ```
 
-Each outlier is flagged by the box plot of its own kind: the extra bump in amplitude, the late curve in phase. New curves are classified the same way: the late curve lands in phase region 4 (outlier) and amplitude region 3 (within the whiskers), the extra-bump curve in amplitude region 4, and the typical curve inside the central regions. The phase whiskers are long: the late curve's phase distance is about twice the next largest, yet only just beyond the whisker; lower `k_a` for a stricter phase fence.
+Each outlier is flagged by the box plot of its own kind: the extra bump in amplitude, the late curve in phase. New curves are classified the same way: the late curve lands in phase region 4 (outlier) and amplitude region 3 (within the whiskers), the extra-bump curve in amplitude region 4 and phase region 3 (within the whiskers), and the typical curve inside the central regions of both. The phase whiskers are long: the late curve's phase distance is about one and a half times the next largest (the extra-bump curve's), yet only a little beyond the whisker; lower `k_a` for a stricter phase fence. Give new curves the same noise level as the sample: a noise-free copy of the typical curve, whose SRSF is nearly zero in the flat tails where the sample's SRSFs are noisy, lands in phase region 3.
 
 **Band-depth phase box plot.** `phase_boxplot(gammas, argvals, factor=1.5)` is a different, simpler construction: it ranks the warps by **modified band depth** (López-Pintado & Romo 2009) as ordinary functions on $[0,1]$, takes the deepest as the median and the 50 % deepest as the central region, and flags warps outside the fences central band ± `factor` × its width. It works in the Euclidean geometry of $\gamma$, not the Fisher–Rao geometry of the elastic phase box plot; `phase_boxplot_classify` classifies new warps (levels 1, 3, 4).
 
@@ -242,7 +354,7 @@ print(f"<p>built-in (total elastic distance) flags: {[int(i) for i in out['outli
       f"amplitude fence: {[int(i) for i in amp_out]}; phase fence: {[int(i) for i in pha_out]}</p>")
 ```
 
-The built-in threshold flags the shape outlier (curve 3) and one borderline curve, but not the timing outlier: curve 7 has a large phase distance but an ordinary amplitude distance, and is found only by fencing the phase distances. The reference median is estimated with the outliers included, which can mask a cluster of similar outliers.
+The built-in threshold flags the shape outlier (curve 3) but not the timing outlier: curve 7 has a large phase distance but an ordinary amplitude distance, and is found only by fencing the phase distances. The phase fence also catches curve 24, an ordinary curve with the largest random shift of the sample, just above the fence: a fence on one component is a screening rule, not a test. The reference median is estimated with the outliers included, which can mask a cluster of similar outliers.
 
 ---
 
@@ -284,7 +396,7 @@ for penalty in (None, 0.5, 0.8, 2.0):
 print("FDARS_FENCE_OK")
 ```
 
-Any penalty between the typical within-cluster distance and the typical between-cluster distance recovers the three shapes. Too small a penalty splits clusters (with $\lambda = 0.5$ some curves sit farther than that from their own template), too large a penalty merges everything into one. With `penalty=None` a seeded k-means++ heuristic picks it; it worked here, but on small samples it can be far too small, so read the scale off the distance matrix as above. The result depends on the order of the sweep. For a fixed number of clusters see `align_cluster_fd` and the other methods on [Elastic Clustering](../analyze/elastic-clustering.md).
+Any penalty between the typical within-cluster distance and the typical between-cluster distance recovers the three shapes. Too small a penalty splits clusters (with $\lambda = 0.5$ some curves sit farther than that from their own template), too large a penalty merges everything into one. With `penalty=None` a seeded k-means++ heuristic picks it; here it picks 0.52, just below the within-shape 95th percentile, and splits one shape into two clusters (purity stays 1.00, but $k = 4$). On small samples the heuristic can be far too small, so read the scale off the distance matrix as above. The result depends on the order of the sweep. For a fixed number of clusters see `align_cluster_fd` and the other methods on [Elastic Clustering](../analyze/elastic-clustering.md).
 
 ---
 
@@ -315,8 +427,8 @@ The functions are `partial_conformal_fit`, `partial_conformal_predict`, `partial
 
 | Question | Tool | Notes |
 |---|---|---|
-| Do groups differ, in amplitude or in timing? | `elastic_phase_amplitude_test` | label-free alignment; pre-smooth lightly; p-values coupled |
-| Where do they differ, and in which direction? | `elastic_local_difference_test` | label-free alignment; ITP regions (choose `nbasis` for the effect width) or SCB band |
+| Do groups differ, in amplitude or in timing? | `elastic_phase_amplitude_test` | label-free alignment; pre-smooth lightly; p-values coupled; `energy`, `dispersion`, `strata` options |
+| Where do they differ, and in which direction? | `elastic_local_difference_test` | label-free alignment; ITP regions (`nbasis_selection="auto"` for amplitude, check phase with `itp_two_pop_regions_ladder`) or SCB band |
 | Any distance, any grouping | `fdars.inference.permanova` | [Functional Inference](../inference/functional-inference.md#permanova-on-a-distance-matrix) |
 | Visual summary, outliers by type | `elastic_boxplots` (+ `classify`) | amplitude and phase separately |
 | Simple phase fences | `phase_boxplot` | band depth on $\gamma$, Euclidean |
@@ -334,6 +446,8 @@ The functions are `partial_conformal_fit`, `partial_conformal_predict`, `partial
 ## References
 
 - Anderson, M. J. (2001). A new method for non-parametric multivariate analysis of variance. *Austral Ecology* 26(1), 32–46.
+- Anderson, M. J. (2006). Distance-based tests for homogeneity of multivariate dispersions. *Biometrics* 62(1), 245–253.
+- Rizzo, M. L., Székely, G. J. (2010). DISCO analysis: a nonparametric extension of analysis of variance. *Annals of Applied Statistics* 4(2), 1034–1055.
 - Xie, W., Kurtek, S., Bharath, K., Sun, Y. (2017). A geometric approach to visualization of variability in functional data. *Journal of the American Statistical Association* 112(519), 979–993.
 - López-Pintado, S., Romo, J. (2009). On the concept of depth for functional data. *Journal of the American Statistical Association* 104(486), 718–734.
 - Kulis, B., Jordan, M. I. (2012). Revisiting k-means: new algorithms via Bayesian nonparametrics. *Proceedings of the 29th International Conference on Machine Learning (ICML)*.

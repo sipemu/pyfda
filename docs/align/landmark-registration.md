@@ -15,9 +15,9 @@ From left to right: peaks found by `detect_landmarks` and matched by order; the 
 | Function | Does |
 |---|---|
 | `detect_landmarks(curve, argvals, kind="peak", min_prominence=0.0)` | Finds features in one curve: `kind` is `"peak"`, `"valley"`, `"zero_crossing"`, `"inflection"` or `"custom"`. Returns a list of dicts with `position`, `kind`, `value`, `prominence`, in time order. |
-| `landmark_register(data, argvals, landmarks, target=None)` | Warps each curve so that its landmarks (one list per curve) map to `target` (default: per-landmark mean). Returns `registered`, `gammas`, `landmarks`, `target_landmarks`. |
-| `landmark_detect_and_register(data, argvals, kind="peak", min_prominence=0.0, expected_count=1)` | Detection plus registration in one call, using the **first** `expected_count` features of each curve (raises `ValueError` if a curve has fewer). |
-| `elastic_align_pair_constrained_with_config(f1, f2, argvals, landmark_targets, landmark_sources, ...)` | Elastic (SRSF) alignment of `f2` to `f1` whose warp passes through given landmark pairs. |
+| `landmark_register(data, argvals, landmarks, target=None, strict=False)` | Warps each curve so that its landmarks (one list per curve) map to `target` (default: per-landmark mean). Returns `registered`, `gammas`, `landmarks`, `target_landmarks`. `strict=True` validates the input and raises `ValueError` ([below](#inconsistent-input-strict-validation)). |
+| `landmark_detect_and_register(data, argvals, kind="peak", min_prominence=0.0, expected_count=1, strict=False)` | Detection plus registration in one call, using the **first** `expected_count` features of each curve (raises `ValueError` if a curve has fewer). |
+| `elastic_align_pair_constrained_with_config(f1, f2, argvals, landmark_targets, landmark_sources, ..., strict=False)` | Elastic (SRSF) alignment of `f2` to `f1` whose warp passes through given landmark pairs. |
 
 ---
 
@@ -130,12 +130,37 @@ print("FDARS_FENCE_OK")
 
 Between one and four velocity peaks are detected per child. With `expected_count=1` the *first* peak (often a small bump before the spurt) is registered, so the target lands at 11.5 years and the variance barely moves (0.95). Choosing the most prominent peak, as in the previous example, targets 12.8 years and halves it. Inspect the detections, choose the landmarks yourself when the features are ambiguous, and pass them to `landmark_register`.
 
-!!! note "Inconsistent input returns identity warps"
-    `landmark_register` does not raise on inconsistent input (for example, fewer landmark lists than curves, or `argvals` of the wrong length): it returns **identity** warps on $[t_1, t_m]$ and the curves unchanged. A registration that changed nothing is therefore a hint to check that `len(landmarks) == data.shape[0]` and `len(argvals) == data.shape[1]`.
+### Inconsistent input: strict validation
+
+By default (`strict=False`) `landmark_register` does not raise on inconsistent input. Fewer landmark lists than curves, `argvals` of the wrong length or empty data give **identity** warps on $[t_1, t_m]$ and the curves unchanged; other inconsistencies are answered silently, for example a landmark outside the domain still enters the default target (the per-landmark mean). `strict=True` validates the input first and raises `ValueError`, naming the parameter and the curve, for: empty `data`; `argvals` of the wrong length, non-finite or not strictly increasing; `len(landmarks) != n`; curves with different numbers of landmarks; landmarks that are non-finite, outside $[t_1, t_m]$ or not strictly increasing; a `target` of the wrong length or with such values. `landmark_detect_and_register(..., strict=True)` checks the data, the grid and `min_prominence`. On valid input both settings give identical results.
+
+```python exec="1" source="above" result="text"
+import numpy as np
+from fdars import alignment as A
+
+t = np.linspace(0, 1, 51)
+X = np.array([np.exp(-(t - c) ** 2 / 0.01) for c in (0.4, 0.5, 0.6)])
+good = [[0.4], [0.5], [0.6]]
+for name, L in (("one list missing", good[:2]),
+                ("landmark outside [0, 1]", [[0.4], [0.5], [1.2]]),
+                ("unequal landmark counts", [[0.4], [0.5, 0.7], [0.6]])):
+    r = A.landmark_register(X, t, L)
+    print(f"{name}: strict=False gives target {np.round(r['target_landmarks'], 2)}, "
+          f"max |gamma - t| = {np.abs(np.asarray(r['gammas']) - t).max():.2f}")
+    try:
+        A.landmark_register(X, t, L, strict=True)
+    except ValueError as e:
+        print(f"  strict=True: ValueError: {e}")
+same = np.array_equal(A.landmark_register(X, t, good)["gammas"], A.landmark_register(X, t, good, strict=True)["gammas"])
+print(f"valid input, identical warps with and without strict: {same}")
+print("FDARS_FENCE_OK")
+```
+
+The missing list gives identity warps; the out-of-domain landmark pulls the target to 0.7 and warps every curve towards it; the unequal counts give a single target without any warning. Use `strict=True` whenever the landmarks come from an automatic detector or a hand-edited table.
 
 Other properties to keep in mind:
 
-- **Targets must be increasing** within the domain; landmarks at or beyond the end points are dropped from the knots.
+- **Targets must be increasing** within the domain; with `strict=False`, landmarks at or beyond the end points are dropped from the knots (and still enter the default target), with `strict=True` they raise.
 - **A zero secant** (two equal consecutive source landmarks) gives a flat segment of the warp; the warp is then non-decreasing rather than strictly increasing.
 - **Grid resolution.** `detect_landmarks` reports grid points; refine the grid (as above, by evaluating a spline on 101 ages) or interpolate the feature when sub-grid accuracy matters.
 
@@ -150,7 +175,7 @@ $$
 \quad\text{subject to}\quad \gamma(\tau_k) = s_k ,
 $$
 
-where `landmark_targets` $\tau_k$ are times on `f1` and `landmark_sources` $s_k$ the corresponding times on `f2`. The landmark pairs are first snapped to the grid (the pairs actually enforced are returned as `enforced_landmarks`); pairs that would cross are dropped. Then:
+where `landmark_targets` $\tau_k$ are times on `f1` and `landmark_sources` $s_k$ the corresponding times on `f2`. The landmark pairs are first snapped to the grid (the pairs actually enforced are returned as `enforced_landmarks`); pairs that would cross, fall outside the domain or snap onto the previous pair's grid row or column (or onto the boundary in only one coordinate) are dropped. With `strict=True` such pairs, non-finite curves or grids, and target and source arrays of different lengths raise `ValueError` instead (`elastic_align_pair_constrained` takes `strict` too). Then:
 
 - **`method="dp"`** runs the dynamic program separately on each segment between consecutive waypoints.
 - **`method="rbfgs"`** uses the segmented DP as a seed and refines each segment with the Riemannian optimiser, which reaches a lower cost and a smoother warp.
@@ -181,7 +206,7 @@ for method in ("dp", "rbfgs"):
 print("FDARS_FENCE_OK")
 ```
 
-Here the unconstrained DP already lands within 0.002 of the true landmarks; the constraint guarantees it. Both constrained solvers hit the (grid-snapped) landmark pairs exactly; snapping moves a pair by up to half a grid step from the requested source (0.742 becomes 0.74). Within the constraint the DP warp is the same as the free one, while RBFGS, which is not limited to quantised slopes, lowers the elastic distance by about 30 %. The older `elastic_align_pair_constrained(f1, f2, t, targets, sources, lambda_=0.0)` is the DP version without the optimiser options. The landmark arrays must be NumPy arrays, not lists.
+Here the unconstrained DP already lands within 0.002 of the true landmarks; the constraint guarantees it. Both constrained solvers hit the (grid-snapped) landmark pairs exactly; snapping moves a pair by up to half a grid step from the requested source (0.742 becomes 0.74). The constrained DP warp stays close to the free one, and its distance is even slightly lower (0.096 against 0.099): the DP optimises a discretised criterion, so the reported distance of its warp is not guaranteed to be the smallest. RBFGS, which is not limited to the DP's discrete slopes, lowers the elastic distance by a further 15 % or so. The older `elastic_align_pair_constrained(f1, f2, t, targets, sources, lambda_=0.0)` is the DP version without the optimiser options. The landmark arrays must be NumPy arrays, not lists.
 
 ---
 

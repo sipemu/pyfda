@@ -22,7 +22,7 @@ The answer to the second question is a **warp class**. The smaller the class tha
 
 ![Warp Classes Used by fdars Registration — concept diagram](../assets/diagrams/warp-classes.svg){ .fdars-diagram }
 
-The classes are nested only loosely: shift ⊂ affine ⊂ $\Gamma$ (all increasing diffeomorphisms of the interval), and landmark (monotone cubic) and continuous (Ramsay–Li $\int \exp W$) warps are smooth subsets of $\Gamma$. The elastic dynamic program searches a *discretised* $\Gamma$ whose local slopes are limited to $[1/7, 7]$ by default.
+The classes are nested only loosely: shift ⊂ affine ⊂ $\Gamma$ (all increasing diffeomorphisms of the interval), and landmark (monotone cubic) and continuous (Ramsay–Li $\int \exp W$) warps are smooth subsets of $\Gamma$. The elastic dynamic program searches a *discretised* $\Gamma$ whose local slopes are limited to $[1/10, 10]$ by default (`nbhd_dim=10`; $[1/7, 7]$ with `nbhd_dim=7`).
 
 ---
 
@@ -75,10 +75,10 @@ The classes are nested only loosely: shift ⊂ affine ⊂ $\Gamma$ (all increasi
 | `landmark_register` | monotone cubic | interpolates the landmarks | — | none (target positions) | $O(n\,m)$ | — | interpretable features |
 | `elastic_align_pair_constrained_with_config` | elastic between pinned points | SRSF $L^2 + \lambda P$ | reparametrisation between landmarks | pairwise | one DP (+ RBFGS per segment) | — | pinned features, free in between |
 | `continuous_registration` | smooth $\int\exp W$ | min-eigenvalue (scale-free) or LS, + roughness | amplitude scale (min-eigenvalue) | given or mean, optional passes | $O(\text{iter}\cdot n_{\text{fine}} K^2)$ per curve | — | classical FDA; periodic |
-| `karcher_mean_with_config`, DP | $\Gamma$, slopes $[1/7,7]$ | Fisher–Rao (SRSF $L^2$) $+\lambda P$ | reparametrisation, vertical offset | Karcher mean, centred | $O(\text{iter}\cdot n\, m^2 \cdot 35)$ | `warp_statistics` (pointwise) | default; elastic FPCA, regression |
-| same, `nbhd_dim=10, dp_cost="piecewise_linear"` (DP2) | finer $\Gamma$ | same | same | same | ≈ 2–5 × DP | — | lower residual floor, fdasrsf parity |
+| `karcher_mean_with_config`, DP | $\Gamma$, slopes $[1/10,10]$ | Fisher–Rao (SRSF $L^2$) $+\lambda P$ | reparametrisation, vertical offset | Karcher mean, centred | $O(\text{iter}\cdot n\, m^2 \cdot 63)$ | `warp_statistics` (pointwise) | default; elastic FPCA, regression |
+| same, `nbhd_dim=7, dp_cost="piecewise_constant"` (legacy) | coarser $\Gamma$, slopes $[1/7,7]$ | same | same | same | ≈ 0.6–1 × DP | — | reproduce fdars-core ≤ 0.48 results |
 | same, `method="rbfgs"` | smooth $\Gamma$ | same + roughness / geodesic penalties | same | same | local optimiser seeded by DP | — | smooth warps, exact landmarks |
-| same, `band_frac>0` | $\Gamma$ ∩ band | same | same | same | $O(\text{iter}\cdot n\, m R \cdot 35)$ | — | long curves, small phase |
+| same, `band_frac>0` | $\Gamma$ ∩ band | same | same | same | $O(\text{iter}\cdot n\, m R \cdot 63)$ | — | long curves, small phase |
 | `karcher_mean_closed` | $\Gamma$ + start-point shift | SRSF $L^2$ | + starting point | Karcher | about $(20 + m/10)$ × DP | — | periodic 1-D signals |
 | `curve_shape_*` | $\Gamma$ × rotation × scale (× start point) | arccos on the pre-shape sphere, or $L^2$ | translation, scale, rotation, reparametrisation, start point | Karcher mean or median | `align_iter` × seeds × DP per pair | bootstrap or model-based region, box plot | outlines, trajectories in $\mathbb{R}^d$ |
 | same, `metric="elastic"` | as above, planar | $(a,b)$ elastic metric via the F-transform | as above | as above | as above | as above | bending vs stretching weighted |
@@ -181,7 +181,7 @@ The lesson is the rule of thumb behind the decision tree: **pick the smallest wa
 
     **Template and warp behaviour**
 
-    - **Pinching and over-registration.** At $\lambda = 0$ the elastic DP can compress a whole region down to slope $1/7$, and SRSF alignment can explain amplitude differences as phase. Remedies: $\lambda > 0$, a band, `method="rbfgs"` with `penalty="roughness"`, or a smaller warp class.
+    - **Pinching and over-registration.** At $\lambda = 0$ the elastic DP can compress a whole region down to slope $1/10$ (the default `nbhd_dim=10`), and SRSF alignment can explain amplitude differences as phase. Remedies: $\lambda > 0$, a band, `method="rbfgs"` with `penalty="roughness"`, or a smaller warp class.
     - **$\lambda$ is not portable.** The same number means a different strength on different grids and under DP vs RBFGS. Use `lambda_scale` to convert between optimisers; `lambda_cv` tends to pick the smallest candidate.
     - **Templates drift.** Iterative shift and continuous registration do not centre their warps, so the registered sample can sit early or late as a whole. Affine registration and the elastic Karcher mean centre them.
     - **Boundaries.** Shift and affine registration fill the uncovered edge by clamping (`extrapolation="boundary"`), so flat edges enter the criterion. Use `restrict_domain=True`, `domain="overlap"` or `extrapolation="periodic"` where appropriate.
@@ -189,7 +189,7 @@ The lesson is the rule of thumb behind the decision tree: **pick the smallest wa
 
     **Distances and metrics**
 
-    - **Elastic distance is only approximately symmetric.** `elastic_distance(f1, f2)` warps `f2` onto `f1`, and the DP is a one-sided discretisation. On coarse grids the asymmetry can be large (a one-bump vs a two-bump curve: 0.56 vs 0.94 at $m = 30$, 0.92 vs 0.94 at $m = 301$). Use fine grids, or symmetrise with $\tfrac12(d_{12} + d_{21})$. The distance-matrix functions compute the upper triangle and mirror it.
+    - **Elastic distance is only approximately symmetric.** `elastic_distance(f1, f2)` warps `f2` onto `f1`, and the DP is a one-sided discretisation. On coarse grids the asymmetry can be large (a one-bump vs a two-bump curve: 0.29 vs 1.15 at $m = 30$, 1.13 vs 1.16 at $m = 301$). Use fine grids, or symmetrise with $\tfrac12(d_{12} + d_{21})$. The distance-matrix functions compute the upper triangle and mirror it.
     - **DTW costs are not metrics, and fdars DTW costs are not rooted**: tslearn's value is the square root of fdars' for $p = 2$.
     - **SRSFs ignore vertical offsets.** Curves that differ only by $+c$ have elastic distance 0.
 

@@ -72,8 +72,8 @@ print("FDARS_FENCE_OK")
 
 How to read it:
 
-- **Rigid models fall short when the phase is not rigid.** A pure shift cannot follow the tempo change and the bend (error ×5 the best). The affine model gets the shift and the tempo and comes close.
-- **The flexible methods recover the warps best**, and they do it with very different amounts of warping. The elastic DP reaches the lowest variance ratio but applies three to four times as much warping as the other flexible methods for the same accuracy: it also "explains" part of the noise and amplitude scaling as phase. The penalised RBFGS variant warps far less and is about as accurate; penalised continuous registration is as accurate with the least warping of all.
+- **Rigid models fall short when the phase is not rigid.** A pure shift cannot follow the tempo change and the bend (error about six times the best). The affine model gets the shift and the tempo and comes close.
+- **The flexible methods recover the warps best**, and they do it with very different amounts of warping. The elastic DP reaches the lowest variance ratio but applies three to five times as much warping as the other flexible methods for about the same accuracy: it also "explains" part of the noise and amplitude scaling as phase. The penalised RBFGS variant warps far less and is about as accurate; penalised continuous registration is as accurate with the least warping of all.
 - **Lowest variance is not best warps.** Variance reduction rewards any warp that makes curves look alike, including over-registration. When the warps themselves matter (timing estimates, phase statistics), judge methods by warp plausibility, not by how flat the registered sample looks.
 - **Landmark registration** is competitive because the two peaks carry most of the timing here; it is the cheapest flexible method.
 - **Pairwise synchronisation** is limited by its two-knot warps on this smooth design; its strength is noisy data ([Pairwise Synchronisation](pairwise-synchronization.md#example-robustness-to-noise)).
@@ -138,7 +138,7 @@ print("FDARS_FENCE_OK")
 
 - **Landmark and elastic registration line up the spurt** (PGV-age spread below 0.1 years); the penalised RBFGS variant does so with less than half the warping of the elastic DP.
 - **Continuous registration removes the most variance but leaves the spurt spread** (about half a year): its criterion is dominated by the large, steeply falling velocities of early childhood, so it spends its smooth warp there. This is the "lowest variance is not best" lesson on real data, and a reminder to check the registration on the feature you care about.
-- **Shift and affine** halve the PGV spread; children differ in tempo as well as timing, but not in one global linear way.
+- **Shift and affine** reduce the PGV spread (to about 0.7 and 0.4 years); children differ in tempo as well as timing, but not in one global linear way.
 - **Pairwise synchronisation** sits in between; its two-knot warps cannot follow both the infancy decline and the spurt.
 
 ---
@@ -414,24 +414,65 @@ ax.set(title=f"Variance decomposition "
        ylabel="variance")
 print(render(f))
 
-print(f"mean variance reduction : {float(q['mean_variance_reduction']):.4f}")
+print(f"mean pointwise var ratio: {float(q['mean_variance_reduction']):.4f}   (key mean_variance_reduction)")
 print(f"phase / amplitude ratio : {float(q['phase_amplitude_ratio']):.4f}")
 print(f"mean warp complexity    : {float(q['mean_warp_complexity']):.4f}")
 print(f"mean geodesic dist warps: {np.asarray(ws['geodesic_distances']).mean():.4f}")
 ```
 
-The bar chart splits the total variation into an amplitude part (genuine shape differences) and a phase part (timing), and here the phase bar dominates -- the printed phase/amplitude ratio confirms most of the spread was timing that alignment could remove. The variance-reduction and warp-complexity numbers quantify how much was removed and how hard the warps had to work to do it.
+The bar chart splits the total variation into an amplitude part (genuine shape differences) and a phase part (timing), and here the phase bar dominates -- the printed phase/amplitude ratio confirms most of the spread was timing that alignment could remove. The pointwise variance ratio (about 0.03: almost all pointwise variance is removed) and the warp complexity quantify how much was removed and how hard the warps had to work to do it.
 
 | `alignment_quality` key | Meaning |
 |-------------------------|---------|
-| `mean_variance_reduction` | Fraction of pointwise variance removed (the VR metric) |
+| `mean_variance_reduction` | Despite its name, the grid average of the pointwise post/pre variance ratio (0 = all variance removed, 1 = none); not the VR above, which is one minus a ratio of averages |
 | `total_variance` | Total variance before decomposition |
-| `amplitude_variance` / `phase_variance` | Variance attributed to amplitude / to phase |
-| `phase_amplitude_ratio` | Phase share of total -- high means phase-dominated |
+| `amplitude_variance` / `phase_variance` | $\frac1n\sum_i\int(y_i-\bar y)^2$ of the aligned curves / the rest of the total (clamped at 0) |
+| `phase_amplitude_ratio` | `phase_variance / total_variance` -- high means phase-dominated; scikit-fda's $R^2$ only when $C_R = 1$ (below) |
 | `mean_warp_complexity` / `mean_warp_smoothness` | Average warp magnitude / roughness |
 | `pointwise_variance_ratio` | Per-point post/pre variance ratio, shape `(m,)` |
 
 A high `phase_amplitude_ratio` (near 1) confirms the variation is mostly timing -- precisely where alignment helps most.
+
+### Kneip–Ramsay decomposition: `amplitude_phase_decomposition`
+
+`alignment_quality` splits the variance in the simplest way: amplitude is the spread of the aligned curves, phase is what is left. Kneip & Ramsay (2008) add a correction factor for the change of the curves' $L^2$ energy under registration. `amplitude_phase_decomposition(data, registered, argvals)` computes their decomposition, the estimand of scikit-fda's `AmplitudePhaseDecomposition` (fdars-core tests it against scikit-fda 0.10.1 to about $10^{-12}$ on uniform grids with an odd number of points; with an even number of points the last interval uses the trapezoidal rule, so the integrals differ slightly from SciPy's). With $x_i$ the unregistered and $y_i$ the registered curves, bars their pointwise means and integrals by Simpson's rule:
+
+$$
+C_R = \frac{\sum_i \int x_i^2}{\sum_i \int y_i^2},\qquad
+\mathrm{MSE}_{\text{amp}} = C_R\,\frac1n\sum_i\int (y_i-\bar y)^2,\qquad
+\mathrm{MSE}_{\text{phase}} = C_R\int \bar y^{\,2} - \int \bar x^{\,2},
+$$
+
+$$
+\mathrm{MSE}_{\text{total}} = \mathrm{MSE}_{\text{amp}} + \mathrm{MSE}_{\text{phase}} = \frac1n\sum_i\int (x_i-\bar x)^2,\qquad
+R^2 = \frac{\mathrm{MSE}_{\text{phase}}}{\mathrm{MSE}_{\text{total}}}.
+$$
+
+The relation to `alignment_quality` (for the same registration) is exact: `total_variance` $=\mathrm{MSE}_{\text{total}}$, `amplitude_variance` $=\mathrm{MSE}_{\text{amp}}/C_R$ (the $C_R$ factor is omitted), `phase_variance` $=\max(\text{total} - \text{amplitude}, 0)$, and therefore `phase_amplitude_ratio` equals $R^2$ only when $C_R = 1$. $\mathrm{MSE}_{\text{phase}}$ is not clamped and can be slightly negative. The function takes any registration, not only an elastic one: pass the unregistered and the registered curves. `alignment_quality(data, t, max_iter=15)` runs the same Karcher alignment as `karcher_mean(data, t, max_iter=15)`, so the two can be compared directly:
+
+```python exec="1" source="above" result="text"
+import numpy as np
+from fdars.alignment import karcher_mean, alignment_quality, amplitude_phase_decomposition
+
+rng = np.random.default_rng(9)
+n, m = 16, 140
+t = np.linspace(0, 1, m)
+base = np.exp(-((t - 0.35) ** 2) / 0.006) + 0.8 * np.exp(-((t - 0.70) ** 2) / 0.006)
+data = np.zeros((n, m))
+for i in range(n):
+    w = t ** rng.uniform(0.7, 1.5)
+    data[i] = np.interp(t, (w - w.min()) / np.ptp(w), base)
+scaled = data * rng.uniform(0.7, 1.3, (n, 1))                  # add amplitude variation
+
+for name, X in (("timing only", data), ("timing + scaling", scaled)):
+    d = amplitude_phase_decomposition(X, np.asarray(karcher_mean(X, t, max_iter=15)["aligned_data"]), t)
+    q = alignment_quality(X, t, max_iter=15)
+    print(f"{name:17s} C_R {d['c_r']:.4f}  R^2 {d['r_squared']:.4f}  phase_amplitude_ratio {q['phase_amplitude_ratio']:.4f}"
+          f"  |amplitude_variance * C_R - MSE_amp| {abs(q['amplitude_variance'] * d['c_r'] - d['mse_amplitude']):.1e}")
+print("FDARS_FENCE_OK")
+```
+
+Here the registration changes the curves' energy by little ($C_R$ about 0.99), so $R^2$ and `phase_amplitude_ratio` differ only in the third or fourth decimal; the last column confirms the exact relation (zero up to rounding). Report $R^2$ (with $C_R$) when results must be comparable with scikit-fda or with the Kneip–Ramsay literature; `phase_amplitude_ratio` is a quick descriptive share.
 
 ---
 
@@ -582,5 +623,6 @@ The elastic framework, SRSF transform, Fisher-Rao metric, and the amplitude/phas
 - Tucker, J. D., Wu, W., and Srivastava, A. (2013). *Generative models for functional data using phase and amplitude separation*. Computational Statistics & Data Analysis, 61, 50-66. doi:10.1016/j.csda.2012.12.001. (Karcher mean under the elastic metric, variance decomposition, and the alignment-quality diagnostics.)
 - Marron, J. S., Ramsay, J. O., Sangalli, L. M., and Srivastava, A. (2015). *Functional Data Analysis of Amplitude and Phase Variation*. Statistical Science, 30(4), 468-484. doi:10.1214/15-STS524. (Survey contrasting landmark registration with metric-based elastic alignment.)
 - Kneip, A. and Gasser, T. (1992). *Statistical Tools to Analyze Data Representing a Sample of Curves*. The Annals of Statistics, 20(3), 1266-1305. (Foundational treatment of landmark registration and structural averaging.)
+- Kneip, A. and Ramsay, J. O. (2008). *Combining Registration and Fitting for Functional Models*. Journal of the American Statistical Association, 103(483), 1155-1165. doi:10.1198/016214508000000517. (The amplitude/phase decomposition $\mathrm{MSE}_{\text{amp}}$, $\mathrm{MSE}_{\text{phase}}$, $R^2$, $C_R$.)
 
 fdars companions: `vignette("elastic-alignment")`, `vignette("landmark-registration")`, `vignette("tsrvf")`, and `vignette("distance-metrics")` in the [R package](https://sipemu.github.io/fdars-r/).

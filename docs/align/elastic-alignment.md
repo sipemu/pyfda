@@ -183,8 +183,8 @@ The aligned function is $f_2\circ\gamma^\*$, and the **elastic distance** is the
 How fdars computes it:
 
 - **The search uses normalised SRSFs.** The warp minimises $\lVert \bar q_1 - (\bar q_2\circ\gamma)\sqrt{\dot\gamma}\rVert^2 + \lambda P(\gamma)$ with $\bar q_j = q_j/\lVert q_j\rVert$, so the choice of warp does not depend on the overall size of the curves. The reported `distance` is then computed from the **un-normalised** SRSFs, by re-differentiating the warped curve $f_2\circ\gamma^\*$, so it is in the units of the data.
-- **The optimiser** is a dynamic program over a discretised $\Gamma$ by default (globally optimal among warps with slopes between 1/7 and 7), or a Riemannian quasi-Newton method; both, the penalties $P$ and their weight $\lambda$ are described on [Elastic Optimisers & Penalties](elastic-optimisers.md). Every function on this page has a `*_with_config` twin taking those options.
-- **The discretised distance is only approximately symmetric.** `elastic_align_pair(f1, f2)` warps `f2` onto `f1`, and the DP is one-sided. On coarse grids $d(f_1,f_2)$ and $d(f_2,f_1)$ can differ a lot: for a one-bump and a two-bump curve, 0.56 vs 0.94 at $m = 30$, 0.86 vs 0.94 at $m = 101$, 0.92 vs 0.94 at $m = 301$. The gap closes as the grid is refined. The distance-matrix functions compute the upper triangle and mirror it, so their output is symmetric by construction. On coarse grids, use $\tfrac12(d_{12} + d_{21})$ or refine the grid.
+- **The optimiser** is a dynamic program over a discretised $\Gamma$ by default (globally optimal among warps with slopes between 1/10 and 10; 1/7 and 7 with the pre-0.49 `nbhd_dim=7`), or a Riemannian quasi-Newton method; both, the penalties $P$ and their weight $\lambda$ are described on [Elastic Optimisers & Penalties](elastic-optimisers.md). Every function on this page has a `*_with_config` twin taking those options.
+- **The discretised distance is only approximately symmetric.** `elastic_align_pair(f1, f2)` warps `f2` onto `f1`, and the DP is one-sided. On coarse grids $d(f_1,f_2)$ and $d(f_2,f_1)$ can differ a lot: for the one-bump curve $e^{-(t-0.4)^2/0.01}$ and the two-bump `base` above, 0.29 vs 1.15 at $m = 30$, 1.06 vs 1.16 at $m = 101$, 1.13 vs 1.16 at $m = 301$. The gap closes as the grid is refined. The distance-matrix functions compute the upper triangle and mirror it, so their output is symmetric by construction. On coarse grids, use $\tfrac12(d_{12} + d_{21})$ or refine the grid.
 
 ### Amplitude-phase decomposition and variance reduction
 
@@ -590,7 +590,7 @@ Elastic alignment is not a cure-all. It shines when variability is genuinely *ti
 | Phase-shifted smooth curves (sine, sigmoid) | 90--100% | Works well |
 | **Mixed** amplitude + phase | 40--65% | Partial -- residual is *real* amplitude variation |
 | Pure amplitude differences | ~0% | Identity warps -- no harm, no help |
-| Genuinely different shapes | low / negative | Misuse -- forced warping; use depth/distance instead |
+| Genuinely different shapes | low (spurious) | Misuse -- forced warping; use depth/distance instead |
 | Very noisy raw data | 0--30% | Smooth first -- SRSF amplifies derivative noise |
 
 ```python exec="1" html="1" source="above"
@@ -636,7 +636,7 @@ for i, k in enumerate(names):
 print(render(f))
 ```
 
-The read is intuitive: shifted bumps align almost perfectly; the mixed case leaves *real* amplitude variance behind (not a failure); pure-amplitude data yields identity warps (VR $\approx 0$); and forcing unrelated shapes into register produces little or even negative VR -- a signal to use [depth](../represent/depth-functions.md) or distance methods instead.
+The read is intuitive: shifted bumps align almost perfectly; the mixed case leaves *real* amplitude variance behind (not a failure); pure-amplitude data yields identity warps (VR $\approx 0$); and forcing unrelated shapes into register still "removes" about a quarter of the variance, but only by distorting the curves, so a VR well short of the phase-only cases is a signal to use [depth](../represent/depth-functions.md) or distance methods instead.
 
 !!! warning "Smooth noisy data first"
     The SRSF transform differentiates the curve, so measurement noise gets amplified and drives spurious warping. Pre-smooth noisy curves before aligning: with `srsf_presmooth` (next section), a [B-spline basis](../represent/basis-representation.md) or a [kernel smoother](../learn/smoothing.md). The aligners do **not** smooth for you. A minimum of 50--100 grid points is also recommended -- coarse grids limit the dynamic-programming resolution and make the distance asymmetric.
@@ -671,7 +671,7 @@ for label, X in [("raw", noisy),
 print("FDARS_FENCE_OK")
 ```
 
-Warps estimated from the raw noisy curves leave five to six times more phase variance in the signal than warps estimated after either smoother.
+Warps estimated from the raw noisy curves leave about five times more phase variance in the signal than warps estimated after either smoother.
 
 ---
 
@@ -747,7 +747,7 @@ ax.set(title=f"Elastic vs. DTW pairwise distances (corr = {corr:.2f})",
 print(render(f))
 ```
 
-The two distances correlate strongly on clean phase-shifted data. When amplitude variation is added, DTW partially absorbs it and the correlation weakens -- which is exactly why the elastic distance is preferable for downstream clustering or MDS when amplitude and phase carry distinct meaning.
+The two distances are clearly correlated on clean phase-shifted data (about 0.7 here). When amplitude variation is added, DTW partially absorbs it and the correlation weakens -- which is exactly why the elastic distance is preferable for downstream clustering or MDS when amplitude and phase carry distinct meaning.
 
 !!! info "Choosing a method"
     Use **elastic alignment** for localized features with independent timing shifts and when you need a principled mean (`karcher_mean` -- DTW has no equivalent). A plain **DTW distance** is fine for clustering when the metric property is not required, and is more robust on very noisy signals without pre-smoothing.

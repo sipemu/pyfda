@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 480" fill="none" role="img" aria-label="Phoneme Spectra: Shape Distance and When Elastic Methods Help" aria-labelledby="ex-phoneme-shape-title ex-phoneme-shape-desc">
   <title id="ex-phoneme-shape-title">Phoneme Spectra: Shape Distance and When Elastic Methods Help</title>
-  <desc id="ex-phoneme-shape-desc">When alignment_quality reveals high phase variability in phoneme spectra, shape_self_distance_matrix outperforms the L² distance matrix; kmedoids clustering on shape distances achieves higher purity than L²-based clustering, confirming elastic methods help when phase variation is large.</desc>
+  <desc id="ex-phoneme-shape-desc">alignment_quality gives a mixed per-class phase share for the phoneme log-periodograms (aa 6%, ao 0%, dcl 18%, iy 6%, sh 31%): two classes clear the 15% rule of thumb and seem to favour elastic methods, but the pooled five-class task tells a different story. The elastic shape_self_distance_matrix separates the classes worse than the L² matrix from lp_self_1d, and k-medoids clustering reaches about 84% purity on L² distances versus about 54% on elastic distances (hierarchical clustering on elastic distances about 48%): the discriminative variation is amplitude, not phase.</desc>
   <style>
     .ttl{font:700 17px system-ui,-apple-system,sans-serif;fill:#1a1a2e}
     .sub{font:400 12px system-ui,sans-serif;fill:#6c757d}
@@ -10,16 +10,16 @@
   </style>
 
   <!-- Title -->
-  <text class="ttl" x="360" y="28" text-anchor="middle">Phoneme Spectra: Shape Distance and When Elastic Methods Help</text>
-  <text class="sub" x="360" y="38" text-anchor="middle">load_phoneme · alignment_quality phase fraction · shape_self_distance_matrix vs lp_self_1d</text>
-  <text class="sub" x="360" y="52" text-anchor="middle">shape_mean per class · kmedoids_from_distances purity comparison · L² beats elastic here</text>
+  <text class="ttl" x="360" y="24" text-anchor="middle">Phoneme Spectra: Shape Distance and When Elastic Methods Help</text>
+  <text class="sub" x="360" y="41" text-anchor="middle">load_phoneme · alignment_quality phase fraction · shape_self_distance_matrix vs lp_self_1d</text>
+  <text class="sub" x="360" y="55" text-anchor="middle">shape_mean per class · kmedoids_from_distances purity comparison · L² beats elastic here</text>
 
   <!-- Dataset panel -->
   <rect x="24" y="62" width="196" height="72" rx="8" fill="#f8f9fa" stroke="#ced4da" stroke-width="1.5"/>
   <text class="lab" x="122" y="82" text-anchor="middle" fill="#495057">load_phoneme</text>
   <text class="sm" x="122" y="97" text-anchor="middle">5 phoneme classes: aa/ao/dcl/iy/sh</text>
   <text class="sm" x="122" y="111" text-anchor="middle">log-periodograms · 256 freq bins</text>
-  <text class="sm" x="122" y="125" text-anchor="middle">50 curves (10/class) for distance/cluster</text>
+  <text class="sm" x="122" y="125" text-anchor="middle">50 curves (10/class) for distances</text>
 
   <!-- Arrow -->
   <line x1="220" y1="98" x2="246" y2="98" stroke="#666" stroke-width="1.5"/>
@@ -28,9 +28,9 @@
   <!-- Phase fraction panel -->
   <rect x="250" y="62" width="220" height="72" rx="8" fill="#fff4ea" stroke="#fd7e14" stroke-width="1.5"/>
   <text class="lab" x="360" y="82" text-anchor="middle" fill="#fd7e14">alignment_quality per class</text>
-  <text class="sm" x="360" y="97" text-anchor="middle">phase_amplitude_ratio: 16–28% per class</text>
-  <text class="sm" x="357" y="111" text-anchor="middle">ratio &gt; 15% → seems to favour elastic</text>
-  <text class="sm" x="357" y="125" text-anchor="middle">but per-class ratio misleads at pooled level</text>
+  <text class="sm" x="360" y="97" text-anchor="middle">phase share: 0–31% per class (mixed)</text>
+  <text class="sm" x="360" y="111" text-anchor="middle">dcl 18% · sh 31% &gt; 15% → elastic?</text>
+  <text class="sm" x="357" y="125" text-anchor="middle">per-class ratio misleads when pooled</text>
 
   <!-- Arrow -->
   <line x1="470" y1="98" x2="496" y2="98" stroke="#fd7e14" stroke-width="1.5"/>
@@ -40,7 +40,7 @@
   <rect x="500" y="62" width="196" height="72" rx="8" fill="#f8f9fa" stroke="#ced4da" stroke-width="1.5"/>
   <text class="lab" x="598" y="82" text-anchor="middle" fill="#495057">shape_mean per class</text>
   <text class="sm" x="598" y="97" text-anchor="middle">elastic Karcher mean (max_iter=15)</text>
-  <text class="sm" x="598" y="111" text-anchor="middle">canonical spectral profile per phoneme</text>
+  <text class="sm" x="598" y="111" text-anchor="middle">canonical spectrum per phoneme</text>
   <text class="sm" x="598" y="125" text-anchor="middle">5 distinct profiles (aa/ao/sh/iy/dcl)</text>
 
   <!-- Divider -->
@@ -69,17 +69,17 @@
   <rect x="24" y="302" width="200" height="70" rx="8" fill="#3f51b5" stroke="none"/>
   <text class="lab" x="124" y="322" text-anchor="middle" fill="white">k-medoids (L²)</text>
   <text class="mono" x="124" y="342" text-anchor="middle" fill="#FFD700">purity ≈ 84% ★</text>
-  <text class="sm" x="124" y="360" text-anchor="middle" fill="white">peak positions matter</text>
+  <text class="sm" x="124" y="360" text-anchor="middle" style="fill:#fff">peak positions matter</text>
 
   <rect x="260" y="302" width="200" height="70" rx="8" fill="#dc3545" stroke="none"/>
   <text class="lab" x="360" y="322" text-anchor="middle" fill="white">k-medoids (elastic)</text>
-  <text class="mono" x="360" y="342" text-anchor="middle" fill="white">purity ≈ 38%</text>
-  <text class="sm" x="360" y="360" text-anchor="middle" fill="white">warp erases peak position</text>
+  <text class="mono" x="360" y="342" text-anchor="middle" fill="white">purity ≈ 54%</text>
+  <text class="sm" x="360" y="360" text-anchor="middle" style="fill:#fff">warp erases peak position</text>
 
   <rect x="496" y="302" width="200" height="70" rx="8" fill="#6c757d" stroke="none"/>
   <text class="lab" x="596" y="322" text-anchor="middle" fill="white">hierarchical (elastic)</text>
   <text class="mono" x="596" y="342" text-anchor="middle" fill="white">purity ≈ 48%</text>
-  <text class="sm" x="596" y="360" text-anchor="middle" fill="white">between, still behind L²</text>
+  <text class="sm" x="596" y="360" text-anchor="middle" style="fill:#fff">between, still behind L²</text>
 
   <!-- Bottom note -->
   <text class="sub" x="360" y="404" text-anchor="middle">Lesson: when peak POSITION is the signal, L² wins — elastic alignment erases that information</text>

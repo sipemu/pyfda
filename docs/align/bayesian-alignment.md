@@ -24,7 +24,7 @@ where $q_i$ is the SRSF of curve $i$ and $q^*$ the template SRSF. Three blocks o
 - **Template.** A quadratic B-spline $q^* = \sum_k a_k B_k$ with `n_template_basis` functions (default 30) and prior $a_k \sim N\bigl(0, (\sigma_q/\lceil k/2\rceil)^2\bigr)$, $\sigma_q$ set from the spread of the observed SRSFs.
 - **Noise.** $\sigma^2 \sim \text{InvGamma}(\alpha_0, \beta_0)$ (`alpha0`, `beta0`, default 0.1 each), drawn exactly by a Gibbs step.
 
-Warps and template are only identified up to a common warp; every `center_every` iterations (default 100) the warps are re-centred so that their Karcher mean is the identity, and by default (`center_draws=True`) every retained draw is re-centred exactly before it is summarised. The chains start from the DP alignment (`init_dp=True`; fdasrsf starts at the identity).
+Warps and template are only identified up to a common warp; every `center_every` iterations (default 100) the warps are re-centred so that their Karcher mean is the identity, and by default (`center_draws=True`) every retained draw is re-centred exactly before it is summarised. The chains start from the DP alignment (`init_dp=True`; fdasrsf starts at the identity). `init_warp` sets the warp optimiser of that start, as a dict with the keyword arguments of `elastic_align_pair_with_config` (`method`, `lambda_`, `nbhd_dim`, `dp_cost`, ...; missing keys take their defaults); the default is the default DP, which since fdars-core 0.49 is fdasrvf 2.6.0's (63 moves, piecewise-linear edge cost). `init_warp={"nbhd_dim": 7, "dp_cost": "piecewise_constant"}` restores the pre-0.49 start. The start changes where the chains begin, not the posterior, but with finite chains it can change the diagnostics (see the examples below).
 
 ### Two samplers
 
@@ -76,7 +76,7 @@ report("pre-smoothed (box, 25 passes)", A.bayesian_align_group(Xs, t, **common))
 print("FDARS_FENCE_OK")
 ```
 
-On the **raw** curves the chains disagree: $\hat R$ is clearly above 1, `mode_spread` above 0.01, and the chains' average log-likelihoods differ by more than ten units, so they explore different joint modes (some curves aligned to slightly different features, with the template adapted to them). On **pre-smoothed** curves all diagnostics are fine. The reason is the likelihood: it is defined on the SRSF, which differentiates the data, so white noise in the curves becomes rough, heavy-tailed noise in $q$ that creates many small local modes. The crate's documentation recommends modest grids and pre-smoothed curves for exactly this reason.
+On the **raw** curves the chains disagree: $\hat R$ is clearly above 1 (most for the warps), and the chains' average log-likelihoods differ by several units, so they explore different joint modes (some curves aligned to slightly different features, with the template adapted to them). `mode_spread` stays below 0.01 here, so no single check is enough: read them together. (With the pre-0.49 DP start, `init_warp={"nbhd_dim": 7, "dp_cost": "piecewise_constant"}`, the same run is worse, with a larger `mode_spread` and a larger log-likelihood gap.) On **pre-smoothed** curves all diagnostics are fine. The reason is the likelihood: it is defined on the SRSF, which differentiates the data, so white noise in the curves becomes rough, heavy-tailed noise in $q$ that creates many small local modes. The crate's documentation recommends modest grids and pre-smoothed curves for exactly this reason.
 
 ### pCN or infHMC?
 
@@ -144,12 +144,12 @@ for label, kw in [("no tempering", {}),
     r = A.bayesian_align_group(X, t, **common, **kw)
     ll = [np.mean(c["log_likelihood_trace"]) for c in r["chains"]]           # retained draws
     swaps = r["chains"][0]["swap_acceptance"]
-    print(f"{label:30s} Rhat loglik {r['rhat_log_likelihood']:.3f}  chain log-lik spread {np.ptp(ll):5.1f}"
+    print(f"{label:30s} Rhat loglik {r['rhat_log_likelihood']:.3f}  chain log-lik mean {np.mean(ll):6.1f}, spread {np.ptp(ll):5.1f}"
           + (f"  swap rates chain 0: {np.round(swaps, 2)}" if len(swaps) else ""))
 print("FDARS_FENCE_OK")
 ```
 
-The default ladder (6 temperatures down to $\beta = 0.1$) is too coarse for this problem: the swap rates between the coldest replicas are essentially 0, so the $\beta = 1$ chain never receives a state from the hot replicas and tempering cannot help. A narrower, longer ladder (12 temperatures down to 0.3) swaps at rates of about 0.3 throughout and brings the chains much closer together ($\hat R$ 1.09, log-likelihood spread 4 instead of 14), at twelve times the cost. (Here, pre-smoothing fixes the problem more cheaply; tempering is for posteriors that are genuinely multimodal.)
+The default ladder (6 temperatures down to $\beta = 0.1$) is too coarse for this problem: the swap rates between the coldest replicas are essentially 0, so the $\beta = 1$ chain never receives a state from the hot replicas and tempering cannot help. A narrower, longer ladder (12 temperatures down to 0.3) swaps at rates of about 0.3 throughout, at twelve times the cost. It lifts the chains into better modes (their mean log-likelihood rises by more than ten units), but in 3000 iterations they still disagree ($\hat R$ 1.10, log-likelihood spread 15, as without tempering): good swap rates are necessary, not sufficient, and longer chains are still needed. How far a given run gets also depends on where the chains start: from the pre-0.49 DP start (`init_warp` above) the same 12-temperature run brings the chains much closer together. (Here, pre-smoothing fixes the problem more cheaply; tempering is for posteriors that are genuinely multimodal.)
 
 !!! tip "When may a chain be discarded?"
     Only when its log-likelihood is lower by tens of units than that of the other chains *and* the other chains agree with each other: its mode then carries negligible posterior mass (weight about $e^{-\text{gap}}$). If chains split between modes of similar log-likelihood, the posterior itself is multimodal and every mode must be kept.
@@ -242,6 +242,7 @@ The left panel shows the aligned `f2` tracking the reference; the right panel re
 | `center_every`, `center_draws` | 100, `True` | re-centring of states and of retained draws |
 | `credible_level` | 0.95 | pointwise band level |
 | `init_dp` | `True` | start from the DP alignment |
+| `init_warp` | `None` | warp optimiser of that start (dict of `elastic_align_pair_with_config` arguments; `None` = default DP) |
 | `pcn_betas`, `pcn_probs` | (0.5, 0.5, 0.005, 0.0001), (0.1, 0.1, 0.7, 0.1) | Z-mixture pCN |
 | `hmc_step_size`, `hmc_max_leapfrog`, `hmc_adapt`, `hmc_target_accept` | 0.1, 10, `True`, 0.65 | infHMC controls |
 | `injective_warps` | `False` | restrict to $\lVert v\rVert < \pi$ (always on for infHMC) |

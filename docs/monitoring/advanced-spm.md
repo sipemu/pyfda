@@ -5,8 +5,9 @@ crosses a limit. Real monitoring problems ask more: *How long until a small drif
 detected? Which principal component is responsible for a fault? Is a run of borderline
 points a genuine trend or just noise?* This page covers the tools `fdars.spm` provides
 for these questions — the **SPE / Q** statistic, **EWMA** charts for slow drifts,
-**run rules** (Nelson, Western Electric), **average run length** (ARL) analysis, and
-**per-PC contribution** diagnosis for locating faults.
+**run rules** (Nelson, Western Electric), **average run length** (ARL) analysis,
+**per-PC contribution** diagnosis for locating faults, and **local residual** (sup / scan)
+charts for short events such as a narrow dip.
 
 All of the examples below build on a single Phase I model. The setup — 120 in-control
 Phase I curves, then a Phase II stream of 30 in-control curves followed by a slow upward
@@ -290,7 +291,7 @@ for v in we:
 print(f"Nelson rules fired: {sorted({v['rule'] for v in ns})}")
 ```
 
-The rules fire on the drift block even before any single point makes a dramatic limit crossing: a run of consecutive points above the centre line trips the zone and trend rules first. That is the value of run rules -- they convert a *pattern* of mildly elevated points into an alarm, buying detection time on gradual faults.
+The rules fire on the drift block even before any single point makes a dramatic limit crossing: a run of consecutive points above the centre line trips the zone and run rules first (here only WE1-WE4 fire, the four rules Nelson's set shares with Western Electric; no trend rule). That is the value of run rules -- they convert a *pattern* of mildly elevated points into an alarm, buying detection time on gradual faults.
 
 Plotting the $T^2$ stream over the classic Western-Electric zones (each band one $\sigma$ wide) makes the flagged pattern legible at a glance:
 
@@ -332,7 +333,7 @@ print(render(f))
 ```
 
 The red points cluster in the drift block, where a lengthening run of consecutive above-centre
-values trips the trend and zone rules well before the raw statistic would have crossed a
+values trips the zone and run rules well before the raw statistic would have crossed a
 hard limit -- the run-rule layer detects the drift as an emerging *pattern* rather than
 waiting for a single decisive spike.
 
@@ -406,15 +407,163 @@ rather than merely *that* it moved.
 
 ---
 
+## Local residual charts for short events
+
+SPE integrates the squared reconstruction residual over the *whole* domain, so a short
+local event -- a dip lasting a few grid points, a brief spike -- adds only a little to a
+sum over all points and can stay under the SPE limit. $T^2$ does not see an event outside the
+retained subspace at all. `spm_local_phase1` / `spm_local_monitor` add two **local**
+statistics of the FPCA reconstruction residual $r(t)$ for this case:
+
+1. **Pointwise standardisation.** $z(t) = \bigl(r(t) - m(t)\bigr)/s(t)$, where $m$, $s$ are
+   the pointwise mean and standard deviation of the residuals of the chart's calibration
+   curves (the share of Phase I curves *not* used to fit the FPCA, set by
+   `tuning_fraction`).
+2. **Sup statistic** $\max_t |z(t)|$ -- the single most extreme standardised point.
+3. **Scan statistic.** For each window width $w$ (in grid points),
+   $S_w = \max_{\text{start}} \bigl|\sum_{j \in \text{window}} z_j\bigr| / \sqrt{w}$, the
+   most extreme standardised window mean. The widths are put on a common scale and
+   combined, $T = \max_w (S_w - a_w)/b_w$, with $a_w$, $b_w$ the mean and standard
+   deviation of $S_w$ on the calibration curves. Default widths are
+   $1, 2, 4, \dots$ up to $\max(1, \lfloor m/4 \rfloor)$. A signed window sum is used
+   because a dip is a coherent shift: its signal grows like $\delta\sqrt{w}$ over the window.
+
+`direction="two_sided"` (default) reacts to dips and spikes; `"lower"` / `"dips"` and
+`"upper"` / `"spikes"` use $-z$ or $z$ instead of $|z|$.
+
+**Limits.** Both limits are the conformal order statistic
+$k = \lceil (n_\text{cal}+1)(1-\alpha) \rceil$ of the calibration statistics (`local_alpha`),
+computed **leave-one-out** (a calibration curve never standardises itself), so they are
+not optimistic. The stated per-curve false-alarm rate is
+$(n_\text{cal}+1-k)/(n_\text{cal}+1) \le \alpha$, and because each curve is judged on its
+own, $\mathrm{ARL}_0 = 1/\text{rate}$. The multiplicity over widths is handled by
+calibrating $T$ itself, not by a Bonferroni bound.
+
+The embedded SPE / $T^2$ chart is exactly `spm_phase1` / `spm_monitor` (same keys and
+values for the same `ncomp`, `alpha` and default split), so `spm_local_monitor` returns
+`t2`, `spe`, `t2_alarm`, `spe_alarm` alongside the local outputs.
+
+The example injects a dip of depth 0.2 -- twice the white-noise standard deviation -- on
+5 of 100 grid points into 10 curves, after 20 in-control curves. With `ncomp=5` the FPCA
+captures the smooth curve variation, so the residual is essentially the noise:
+
+```python exec="1" html="1" source="above"
+import numpy as np
+from fdars.simulation import simulate
+from fdars.spm import spm_local_phase1, spm_local_monitor
+
+argvals = np.linspace(0, 1, 100)
+rng = np.random.default_rng(3)
+noise = lambda n: 0.1 * rng.standard_normal((n, 100))      # white noise, sd 0.1
+
+# Phase I: 200 in-control curves; half fit the FPCA, half calibrate the limits
+ic = np.asarray(simulate(200, argvals, n_basis=5, seed=1)) + noise(200)
+p1 = spm_local_phase1(ic, argvals, ncomp=5, alpha=0.05, local_alpha=0.05)
+print("widths          :", p1["widths"])
+print("calibration n   :", len(p1["sup_phase1"]))
+print(f"false-alarm rate: {p1['false_alarm_rate']:.4f}   ARL0 = {p1['arl0']:.1f}")
+
+# Phase II: 20 in-control curves, then 10 with a dip of depth 0.2 on 5 of 100 points
+ok = np.asarray(simulate(20, argvals, n_basis=5, seed=2)) + noise(20)
+dip = np.asarray(simulate(10, argvals, n_basis=5, seed=3)) + noise(10)
+dip[:, 60:65] -= 0.2
+m = spm_local_monitor(p1["chart"], np.vstack([ok, dip]), argvals)
+
+print("\nalarms         in-control (20)   dipped (10)")
+for key in ["t2_alarm", "spe_alarm", "sup_alarm", "scan_alarm"]:
+    a = np.asarray(m[key])
+    print(f"{key:<12}  {a[:20].sum():>10}   {a[20:].sum():>12}")
+
+hit = np.flatnonzero(np.asarray(m["scan_alarm"])[20:]) + 20
+print("\nmost extreme window of the dipped curves the scan flags (grid indices):")
+for i in hit:
+    print(f"  curve {i}: width {m['scan_width'][i]:>2}, points {m['scan_start'][i]}-{m['scan_end'][i]}")
+```
+
+The scan chart flags 8 of the 10 dipped curves, SPE 2 and the sup chart none: a 2-sigma
+dip seldom makes a single point extreme, but its window mean is. The located windows
+overlap the injected dip (grid points 60-64); the width-8 window of curve 27 starts three
+points before it. On the 20 in-control curves each of the SPE,
+sup and scan charts raises one false alarm, consistent with the stated rate of
+$5/101 \approx 0.05$ per curve ($\mathrm{ARL}_0 = 20.2$). These are counts from one small
+seeded stream, not power estimates.
+
+The standardised residual of one flagged curve shows why: no single point reaches the sup
+limit (its lowest point is $-3.05$), but the four points of the width-4 scan window all lie
+below $-1.4$, and their sum carries the alarm.
+
+```python exec="1" html="1" source="above"
+import numpy as np
+from docs_fig import fig, render
+from fdars.simulation import simulate
+from fdars.spm import spm_local_phase1, spm_local_monitor
+
+argvals = np.linspace(0, 1, 100)
+rng = np.random.default_rng(3)
+noise = lambda n: 0.1 * rng.standard_normal((n, 100))
+ic = np.asarray(simulate(200, argvals, n_basis=5, seed=1)) + noise(200)
+p1 = spm_local_phase1(ic, argvals, ncomp=5, alpha=0.05, local_alpha=0.05)
+ok = np.asarray(simulate(20, argvals, n_basis=5, seed=2)) + noise(20)
+dip = np.asarray(simulate(10, argvals, n_basis=5, seed=3)) + noise(10)
+dip[:, 60:65] -= 0.2
+m = spm_local_monitor(p1["chart"], np.vstack([ok, dip]), argvals)
+
+z = np.asarray(m["standardized_residuals"])
+i = 21                                          # a dipped curve the scan flags
+s, e = int(m["scan_start"][i]), int(m["scan_end"][i])
+
+f, ax = fig()
+ax.plot(argvals, z[0], color="#c7cbe0", lw=1, label="in-control curve 0")
+ax.plot(argvals, z[i], color="#3f51b5", lw=1.3, label=f"dipped curve {i}")
+ax.axvspan(argvals[60], argvals[64], color="#e8710a", alpha=0.15, label="injected dip")
+ax.plot(argvals[s:e + 1], z[i, s:e + 1], color="#dc3545", lw=2.6,
+        label=f"most extreme scan window (w={int(m['scan_width'][i])})")
+for sgn, lab in [(1, "$\\pm$ sup limit"), (-1, None)]:
+    ax.axhline(sgn * p1["sup_limit"], color="#6c757d", ls="--", lw=1, label=lab)
+ax.set(xlabel="t", ylabel="standardised residual $z(t)$",
+       title=f"Curve {i}: sup {m['sup_stat'][i]:.2f} < {p1['sup_limit']:.2f}, "
+             f"scan {m['scan_stat'][i]:.2f} > {p1['scan_limit']:.2f}")
+ax.set_ylim(-4.5, 6.0)
+ax.legend(loc="upper center", ncol=2, fontsize=8)
+print(render(f))
+```
+
+`spm_local_monitor` returns, per new curve, `sup_stat`, `sup_limit`, `sup_alarm` and
+`sup_argmax` (grid index), `scan_stat`, `scan_limit`, `scan_alarm` and the most extreme
+window `scan_width`, `scan_start`, `scan_end` (inclusive grid indices), the raw per-width
+`scan_by_width` ($S_w$), the `standardized_residuals` $z(t)$ and the FPC `scores`.
+
+| Parameter (`spm_local_phase1`) | Default | Description |
+|---|---|---|
+| `ncomp`, `alpha` | `3`, `0.05` | Components and level of the embedded SPE / $T^2$ chart |
+| `tuning_fraction` | `0.5` | Share of curves used for the FPCA; the rest calibrate the limits |
+| `seed` | `42` | Seed of the tuning / calibration split |
+| `widths` | `None` | Scan widths in grid points, each in `1..=m` (`None`: $1, 2, 4, \dots \le m/4$) |
+| `direction` | `"two_sided"` | `"two_sided"`, `"lower"` (`"dips"`) or `"upper"` (`"spikes"`) |
+| `local_alpha` | `0.05` | Nominal per-curve false-alarm rate of the sup and scan charts |
+
+!!! warning "What the local charts need"
+    The calibration set must hold at least $\max(3, k)$ curves, so a small `local_alpha`
+    needs many Phase I curves: `local_alpha=0.01` needs at least 99 calibration curves
+    (198 Phase I curves with the default `tuning_fraction=0.5`). The event must also be
+    large relative to the pointwise residual spread $s(t)$: with too few components
+    (`ncomp=3` here), smooth curve variation stays in the residual, inflates $s(t)$ and
+    hides a dip of this size. Windows are counted in grid points,
+    so on a non-uniform grid a width covers a varying length of the domain.
+
+---
+
 ## See also
 
 - [Statistical Process Monitoring](spm.md) — the Phase I / Phase II basics and the
   two-fault control-chart example.
 - [Profile and Partial-Domain Monitoring](profile-partial-monitoring.md) — restricting
-  the analysis to a sub-interval of the domain to catch localised faults.
+  the analysis to a sub-interval of the domain to catch localised faults. Use it when the
+  critical interval is known in advance; the local residual charts above search all
+  positions and widths without that knowledge.
 
 !!! note "Robust limits and CUSUM are exposed too"
-    Beyond the EWMA, run-rule, ARL, and contribution tools shown above, `fdars` binds two
+    Beyond the EWMA, run-rule, ARL, contribution, and local residual tools shown above, `fdars` binds two
     more of the R vignette's engines directly. `spm_cusum(train, seq, argvals, ncomp, k, h)`
     runs the functional CUSUM chart (see the note under the EWMA section), and
     `t2_limit_robust(t2_values, ncomp, alpha, method)` /
@@ -433,7 +582,8 @@ rather than merely *that* it moved.
     assembled by hand from the projected scores until bindings land.
 
 !!! info "Everything runs in Rust"
-    Contributions, run rules, and the Monte-Carlo ARL simulations are all implemented in
+    Contributions, run rules, local residual statistics, and the Monte-Carlo ARL
+    simulations are all implemented in
     the compiled core; the projection step (`(Xc * w) @ loadings`) is the only piece done
     in NumPy on this page, and it reproduces `spm_monitor`'s internal $T^2$ to machine
     precision.
@@ -447,4 +597,6 @@ rather than merely *that* it moved.
 - Nelson, L. S. (1984). *The Shewhart control chart — tests for special causes.* Journal of Quality Technology, 16(4), 237–239.
 - Western Electric Company. (1956). *Statistical Quality Control Handbook.* Western Electric Co., Indianapolis.
 - Colosimo, B. M., & Pacella, M. (2010). *A comparison study of control charts for statistical monitoring of functional data.* International Journal of Production Research, 48(6), 1575–1601.
+- Glaz, J., Naus, J., & Wallenstein, S. (2001). *Scan Statistics.* Springer.
+- Vovk, V., Gammerman, A., & Shafer, G. (2005). *Algorithmic Learning in a Random World.* Springer.
 - Kourti, T., & MacGregor, J. F. (1996). *Multivariate SPC methods for process and product monitoring.* Journal of Quality Technology, 28(4), 409–428.

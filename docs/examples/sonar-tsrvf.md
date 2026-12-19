@@ -107,7 +107,7 @@ ax2.set(title="Warping functions vs identity", xlabel="t", ylabel="$\\gamma(t)$"
 print(render(f))
 ```
 
-The phase share (~0.33) looks *moderate* — enough that a naive reading might
+The phase share (~0.36) looks *moderate* — enough that a naive reading might
 green-light alignment. But the warping functions tell a subtler story: they
 depart from the diagonal, yet because the bands are a **fixed physical grid**,
 that "phase" has no physical meaning to remove. Any warp is fitting noise. This
@@ -172,7 +172,7 @@ heavily overlapping problem — but it is measurably present under $L^2$: the me
 between-class distance runs about **3.6% above** the mean within-class distance
 (between/within ≈ 1.036), so same-class pairs are, on average, the closer ones.
 Under the elastic distance that already-small gap nearly vanishes
-(between/within ≈ 1.011, ~1.1%): warping the frequency axis lets a Rock spectrum
+(between/within ≈ 1.012, ~1.2%): warping the frequency axis lets a Rock spectrum
 bend into a Mine-like shape, eroding what little between-class separation the
 geometry carried.
 
@@ -343,9 +343,10 @@ print(render(f))
 
 The verdict is unambiguous. Plain standardized spectra reach about **85%** —
 in line with the Gorman–Sejnowski literature — while the elastic representations
-drop well below: the aligned curves lose about **10 points** and the TSRVF
-tangent vectors over **20**, the latter barely above the majority baseline.
-Derivatives land in between but still below raw. Warping the frequency axis does
+drop well below: the aligned curves lose about **15 points** and the TSRVF
+tangent vectors over **20**, the latter only about ten points above the majority
+baseline (0.53). The derivatives land in the same range as the aligned curves
+(about 0.68–0.70), still far below raw. Warping the frequency axis does
 not help; it actively hurts.
 
 ### Validation — the honest negative result, asserted
@@ -402,7 +403,7 @@ reproducible negative result the page set out to establish, not a hedge.
     already a fixed physical frequency grid, so there is no phase to remove. The
     discriminative signal lives in **amplitude at fixed bands**, which is exactly
     what $L^2$ preserves and what elastic alignment throws away. The moderate
-    phase/amplitude ratio (~0.33) was a red herring: a variance number alone
+    phase/amplitude ratio (~0.36) was a red herring: a variance number alone
     cannot tell you whether the axis is *physically* stretchable. This is the
     honest, negative result — a more sophisticated representation is not a free
     lunch; it must match the structure of the data.
