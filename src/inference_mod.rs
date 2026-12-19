@@ -11,6 +11,10 @@
 //! - [`scb_two_sample_band`] — that band and the regions where it excludes zero.
 //! - [`itp_pointwise_pvalues`] / [`itp_two_pop_regions`] — B-spline ITP
 //!   p-values on the grid and the directed regions where two means differ.
+//! - [`itp_select_nbasis`] / [`itp_two_pop_regions_ladder`] — label-free
+//!   `nbasis` choice and the regions across an `nbasis` ladder (0.49).
+//! - [`permanova`] (optional strata), [`energy_test`], [`permdisp`] —
+//!   distance-matrix tests of location, distribution and dispersion (0.49).
 //!
 //! All fallible functions route errors through `to_pyresult()` — no `.unwrap()`
 //! appears in this module. Degenerate inputs raise `ValueError` on the Python side.
@@ -445,6 +449,23 @@ pub(crate) fn difference_regions_list<'py>(
 ///     Confidence level in ``(0, 1)`` (default 0.95).
 /// multiplier : str, optional
 ///     Multiplier distribution: ``"gaussian"`` (default) or ``"rademacher"``.
+/// exceedance : bool, optional
+///     Also describe where the estimated difference leaves the null-centred
+///     acceptance band ``null_difference(t) +/- half_width(t)`` (default
+///     False; fdars-core ``ScbTwoSampleBand::exceedance_regions``). The
+///     estimate leaves that band at ``t`` exactly when the confidence band
+///     excludes ``null_difference(t)``: side ``"above"`` <=> ``lower(t) >
+///     null_difference(t)`` (for a zero null: A above B), ``"below"`` <=>
+///     ``upper(t) < null_difference(t)``. With the zero null the regions'
+///     ``start_idx`` / ``end_idx`` / side are exactly ``regions`` and the
+///     curve's ``flagged`` equals ``rejected``.
+/// null_difference : numpy.ndarray, optional
+///     Null difference function ``delta_0(t)`` on the grid, length ``m``,
+///     finite (default None = 0). Requires ``exceedance=True``.
+/// min_duration : float, optional
+///     Drop exceedance regions shorter than this (in ``argvals`` units;
+///     default 0.0 keeps all; ``flagged`` is not affected). Requires
+///     ``exceedance=True`` when non-zero.
 ///
 /// Returns
 /// -------
@@ -457,13 +478,27 @@ pub(crate) fn difference_regions_list<'py>(
 ///     ``{start_idx, end_idx, t_start, t_end, direction,
 ///     min_adjusted_pvalue}`` with ``direction`` ``"positive"`` (A above B) or
 ///     ``"negative"`` and ``min_adjusted_pvalue`` always None.
+///     ``exceedance``: None unless ``exceedance=True``, then a dict
+///     ``{curves, n_flagged, n_with_regions}`` with a single curve (the
+///     estimate): ``{flagged, regions, any_exceedance, total_time_outside,
+///     total_area, max_deviation}``, each region ``{side, start, end,
+///     duration, start_idx, end_idx, max_deviation, max_deviation_t,
+///     max_deviation_bandwidths, area}`` with ``start`` / ``end`` the
+///     linearly interpolated crossing points, ``max_deviation`` the largest
+///     distance beyond the acceptance band, ``max_deviation_bandwidths =
+///     |estimate - null_difference| / half_width - 1`` (its maximum over
+///     the regions is ``statistic - 1`` for the zero null) and ``area`` the
+///     area between the estimate and the acceptance band.
 ///
 /// Raises
 /// ------
 /// ValueError
-///     As ``scb_two_sample_test``.
+///     As ``scb_two_sample_test``; also when ``null_difference`` does not
+///     have ``m`` finite values, ``min_duration`` is invalid, or
+///     ``null_difference`` / a non-zero ``min_duration`` is given without
+///     ``exceedance=True``.
 #[pyfunction]
-#[pyo3(signature = (data_a, data_b, argvals, bandwidth, nb=200, confidence=0.95, multiplier="gaussian"))]
+#[pyo3(signature = (data_a, data_b, argvals, bandwidth, nb=200, confidence=0.95, multiplier="gaussian", exceedance=false, null_difference=None, min_duration=0.0))]
 pub fn scb_two_sample_band<'py>(
     py: Python<'py>,
     data_a: PyReadonlyArray2<'py, f64>,
@@ -473,7 +508,16 @@ pub fn scb_two_sample_band<'py>(
     nb: usize,
     confidence: f64,
     multiplier: &str,
+    exceedance: bool,
+    null_difference: Option<PyReadonlyArray1<'py, f64>>,
+    min_duration: f64,
 ) -> PyResult<Bound<'py, PyDict>> {
+    if !exceedance && (null_difference.is_some() || min_duration != 0.0) {
+        return Err(PyValueError::new_err(
+            "null_difference and min_duration apply to the exceedance regions; \
+             pass exceedance=True",
+        ));
+    }
     let mat_a = numpy2d_to_fdmatrix(data_a)?;
     let mat_b = numpy2d_to_fdmatrix(data_b)?;
     let av = numpy1d_to_vec(argvals);
@@ -481,6 +525,15 @@ pub fn scb_two_sample_band<'py>(
     let r = to_pyresult(fdars_core::inference::scb_two_sample_band(
         &mat_a, &mat_b, &av, bandwidth, nb, confidence, dist,
     ))?;
+    let exceedance_dict = if exceedance {
+        let null = null_difference.map(numpy1d_to_vec);
+        let mut cfg = fdars_core::tolerance::ExceedanceConfig::default();
+        cfg.min_duration = min_duration;
+        let e = to_pyresult(r.exceedance_regions(&av, null.as_deref(), &cfg))?;
+        Some(exceedance_to_dict(py, &e)?)
+    } else {
+        None
+    };
     let dict = PyDict::new(py);
     dict.set_item("estimate", vec_to_numpy1d(py, r.estimate))?;
     dict.set_item("lower", vec_to_numpy1d(py, r.lower))?;
@@ -491,6 +544,7 @@ pub fn scb_two_sample_band<'py>(
     dict.set_item("statistic", r.statistic)?;
     dict.set_item("rejected", r.rejected)?;
     dict.set_item("regions", difference_regions_list(py, &r.regions, false)?)?;
+    dict.set_item("exceedance", exceedance_dict)?;
     Ok(dict)
 }
 
@@ -865,6 +919,69 @@ pub(crate) fn itp_mapping_from_str(s: &str) -> PyResult<fdars_core::inference::I
     }
 }
 
+pub(crate) fn itp_nbasis_selection_from_str(
+    s: &str,
+) -> PyResult<fdars_core::inference::ItpNbasisSelection> {
+    match s {
+        "fixed" => Ok(fdars_core::inference::ItpNbasisSelection::Fixed),
+        "auto" => Ok(fdars_core::inference::ItpNbasisSelection::Auto),
+        _ => Err(PyValueError::new_err(format!(
+            "nbasis_selection must be 'fixed' or 'auto', got '{s}'"
+        ))),
+    }
+}
+
+/// `nbasis_candidates=None` → `ITP_DEFAULT_NBASIS_CANDIDATES`.
+pub(crate) fn itp_nbasis_candidates(candidates: Option<Vec<usize>>) -> Vec<usize> {
+    candidates.unwrap_or_else(|| fdars_core::inference::ITP_DEFAULT_NBASIS_CANDIDATES.to_vec())
+}
+
+/// `ItpNbasisChoice` → dict with the core field names.
+pub(crate) fn itp_nbasis_choice_to_pydict<'py>(
+    py: Python<'py>,
+    c: fdars_core::inference::ItpNbasisChoice,
+) -> PyResult<Bound<'py, PyDict>> {
+    let d = PyDict::new(py);
+    d.set_item("candidates", usize_vec_to_numpy1d(py, c.candidates))?;
+    d.set_item("n_basis", usize_vec_to_numpy1d(py, c.n_basis))?;
+    d.set_item("effective_df", usize_vec_to_numpy1d(py, c.effective_df))?;
+    d.set_item("gcv", vec_to_numpy1d(py, c.gcv))?;
+    d.set_item("gcv_selected", c.gcv_selected)?;
+    d.set_item("finest_supported", c.finest_supported)?;
+    d.set_item("selected", c.selected)?;
+    Ok(d)
+}
+
+/// `Option<ItpNbasisChoice>` → dict or None.
+pub(crate) fn opt_itp_nbasis_choice<'py>(
+    py: Python<'py>,
+    c: Option<fdars_core::inference::ItpNbasisChoice>,
+) -> PyResult<Py<PyAny>> {
+    Ok(match c {
+        Some(c) => itp_nbasis_choice_to_pydict(py, c)?.into_any().unbind(),
+        None => py.None(),
+    })
+}
+
+fn itp_regions_result_to_pydict<'py>(
+    py: Python<'py>,
+    r: fdars_core::inference::ItpRegionsResult,
+) -> PyResult<Bound<'py, PyDict>> {
+    let dict = PyDict::new(py);
+    dict.set_item("itp", itp_result_to_pydict(py, r.itp)?)?;
+    dict.set_item(
+        "pointwise_adjusted_pvalues",
+        vec_to_numpy1d(py, r.pointwise_adjusted_pvalues),
+    )?;
+    dict.set_item("mean_difference", vec_to_numpy1d(py, r.mean_difference))?;
+    dict.set_item("regions", difference_regions_list(py, &r.regions, false)?)?;
+    dict.set_item(
+        "nbasis_selection",
+        opt_itp_nbasis_choice(py, r.nbasis_selection)?,
+    )?;
+    Ok(dict)
+}
+
 /// Map the per-component adjusted p-values of a B-spline ITP to the grid.
 ///
 /// Every grid point ``t`` gets an adjusted p-value from the components of
@@ -979,24 +1096,43 @@ pub fn itp_pointwise_pvalues<'py>(
 /// mapping : str, optional
 ///     Component-to-grid mapping, ``"dominant"`` (default) or ``"support"``;
 ///     see ``itp_pointwise_pvalues``.
+/// nbasis_selection : str, optional
+///     How ``nbasis`` is chosen: ``"fixed"`` (default, use ``nbasis``;
+///     identical to earlier releases) or ``"auto"`` (label-free choice from
+///     ``nbasis_candidates`` by ``itp_select_nbasis``: the finest candidate
+///     with at least two grid points per non-vanishing basis function,
+///     floored at the GCV choice for the pooled mean curve; ``nbasis`` is
+///     then ignored). The fixed default 15 can fail both ways: a strong,
+///     sharp effect is smeared into many short regions of alternating
+///     direction (basis too coarse, the projection rings), and a moderate
+///     effect can be lost in a power dip of the interval-wise closure. Since
+///     the automatic choice never sees the labels, the ITP keeps its
+///     interval-wise error control.
+/// nbasis_candidates : sequence of int, optional
+///     Candidate ``nbasis`` values for ``"auto"`` (default None = the core
+///     ladder ``(8, 10, 12, 15, 20, 25, 30, 40, 50)``; values the grid cannot
+///     support are skipped).
 ///
 /// Returns
 /// -------
 /// dict
 ///     ``itp`` (the ``itp_two_pop`` dict), ``pointwise_adjusted_pvalues``
-///     (m,), ``mean_difference`` (m,) ``mean_a - mean_b`` and ``regions``:
+///     (m,), ``mean_difference`` (m,) ``mean_a - mean_b``, ``regions``:
 ///     list of dicts ``{start_idx, end_idx, t_start, t_end, direction,
 ///     min_adjusted_pvalue}`` for the runs with ``p(t) < alpha``, split where
 ///     the sign of ``mean_difference`` changes; ``direction`` is
-///     ``"positive"`` (A above B) or ``"negative"``.
+///     ``"positive"`` (A above B) or ``"negative"``, and
+///     ``nbasis_selection``: None for ``"fixed"``, for ``"auto"`` the
+///     ``itp_select_nbasis`` dict of the choice.
 ///
 /// Raises
 /// ------
 /// ValueError
-///     As ``itp_two_pop``; also for ``alpha`` outside ``(0, 1)`` or an
-///     unknown ``mapping``.
+///     As ``itp_two_pop``; also for ``alpha`` outside ``(0, 1)``, an
+///     unknown ``mapping`` / ``nbasis_selection``, or (``"auto"``) when no
+///     candidate is supported by the grid or the data are not finite.
 #[pyfunction]
-#[pyo3(signature = (data_a, data_b, argvals, nbasis=15, n_perm=999, seed=42, alpha=0.05, mapping="dominant"))]
+#[pyo3(signature = (data_a, data_b, argvals, nbasis=15, n_perm=999, seed=42, alpha=0.05, mapping="dominant", nbasis_selection="fixed", nbasis_candidates=None))]
 pub fn itp_two_pop_regions<'py>(
     py: Python<'py>,
     data_a: PyReadonlyArray2<'py, f64>,
@@ -1007,6 +1143,8 @@ pub fn itp_two_pop_regions<'py>(
     seed: u64,
     alpha: f64,
     mapping: &str,
+    nbasis_selection: &str,
+    nbasis_candidates: Option<Vec<usize>>,
 ) -> PyResult<Bound<'py, PyDict>> {
     let mat_a = numpy2d_to_fdmatrix(data_a)?;
     let mat_b = numpy2d_to_fdmatrix(data_b)?;
@@ -1017,18 +1155,169 @@ pub fn itp_two_pop_regions<'py>(
     cfg.seed = seed;
     cfg.alpha = alpha;
     cfg.mapping = itp_mapping_from_str(mapping)?;
+    cfg.nbasis_selection = itp_nbasis_selection_from_str(nbasis_selection)?;
+    cfg.nbasis_candidates = itp_nbasis_candidates(nbasis_candidates);
     let r = to_pyresult(fdars_core::inference::itp_two_pop_regions(
         &mat_a, &mat_b, &av, &cfg,
     ))?;
-    let dict = PyDict::new(py);
-    dict.set_item("itp", itp_result_to_pydict(py, r.itp)?)?;
-    dict.set_item(
-        "pointwise_adjusted_pvalues",
-        vec_to_numpy1d(py, r.pointwise_adjusted_pvalues),
-    )?;
-    dict.set_item("mean_difference", vec_to_numpy1d(py, r.mean_difference))?;
-    dict.set_item("regions", difference_regions_list(py, &r.regions, false)?)?;
-    Ok(dict)
+    itp_regions_result_to_pydict(py, r)
+}
+
+/// Label-free choice of the B-spline ``nbasis`` for the two-population ITP.
+///
+/// The rule behind ``itp_two_pop_regions(..., nbasis_selection="auto")``
+/// (fdars-core GH #86). Among the candidates the grid supports (at least 6
+/// basis functions and fewer non-vanishing basis functions than grid points;
+/// others are skipped; the list is sorted and deduplicated):
+///
+/// 1. **Resolution floor (GCV).** The pooled mean of all curves of both
+///    groups is least-squares projected on each candidate's B-spline basis
+///    and scored by ``GCV = m * RSS / (m - df)^2`` (``df`` = number of basis
+///    functions not vanishing on the grid). The minimiser ``gcv_selected``
+///    (ties -> smaller) is the coarsest basis that represents the mean
+///    structure; coarser bases ring on sharp features, which is what smears
+///    an effect into alternating regions.
+/// 2. **Finest supported basis.** ``finest_supported`` is the largest
+///    candidate with ``2 * df <= m`` (at least two grid points per basis
+///    function), or None.
+///
+/// ``selected = max(gcv_selected, finest_supported)``: once the basis
+/// resolves the effect, a finer basis spreads a real effect over more
+/// components, which keeps the long intervals of the closure significant
+/// (avoiding the power dip of a coarse-but-adequate basis). The pooled mean
+/// does not depend on the labels, so the choice keeps the ITP's
+/// interval-wise error control. Very narrow bumps (about two grid spacings
+/// per basis function or less) are not reliably detected by any
+/// non-smearing basis of the default ladder.
+///
+/// Parameters
+/// ----------
+/// data_a : numpy.ndarray
+///     First sample, shape ``(n_a, m)``, ``n_a >= 2``.
+/// data_b : numpy.ndarray
+///     Second sample, shape ``(n_b, m)``, ``n_b >= 2``.
+/// argvals : numpy.ndarray
+///     Evaluation grid, length ``m``.
+/// nbasis_candidates : sequence of int, optional
+///     Candidate ``nbasis`` values (default None = the core ladder
+///     ``(8, 10, 12, 15, 20, 25, 30, 40, 50)``).
+///
+/// Returns
+/// -------
+/// dict
+///     ``candidates`` (evaluated requested values, ascending), ``n_basis``
+///     (basis functions actually built per candidate), ``effective_df``
+///     (non-vanishing basis functions per candidate), ``gcv`` (GCV score per
+///     candidate), ``gcv_selected`` (int), ``finest_supported`` (int or
+///     None) and ``selected`` (int, the chosen ``nbasis``).
+///
+/// Raises
+/// ------
+/// ValueError
+///     For mismatched shapes, fewer than 2 curves in a group, non-finite
+///     data, or no candidate supported by the grid.
+#[pyfunction]
+#[pyo3(signature = (data_a, data_b, argvals, nbasis_candidates=None))]
+pub fn itp_select_nbasis<'py>(
+    py: Python<'py>,
+    data_a: PyReadonlyArray2<'py, f64>,
+    data_b: PyReadonlyArray2<'py, f64>,
+    argvals: PyReadonlyArray1<'py, f64>,
+    nbasis_candidates: Option<Vec<usize>>,
+) -> PyResult<Bound<'py, PyDict>> {
+    let mat_a = numpy2d_to_fdmatrix(data_a)?;
+    let mat_b = numpy2d_to_fdmatrix(data_b)?;
+    let av = numpy1d_to_vec(argvals);
+    let candidates = itp_nbasis_candidates(nbasis_candidates);
+    let c = to_pyresult(fdars_core::inference::itp_select_nbasis(
+        &mat_a,
+        &mat_b,
+        &av,
+        &candidates,
+    ))?;
+    itp_nbasis_choice_to_pydict(py, c)
+}
+
+/// ``itp_two_pop_regions`` for every supported ``nbasis`` candidate (sensitivity ladder).
+///
+/// Runs the fixed-``nbasis`` path of ``itp_two_pop_regions`` (same
+/// ``n_perm``, ``seed``, ``alpha``, ``mapping``) once per candidate the grid
+/// supports (support rule as in ``itp_select_nbasis``), in ascending
+/// ``nbasis`` order. Use it to check that the regions are stable before
+/// trusting one ``nbasis``. Warning signs: a candidate returning many short
+/// regions of alternating direction over most of the domain (basis too
+/// coarse, smearing) and a candidate losing a region its neighbours on both
+/// sides detect (power dip of the closure). Each entry is a valid
+/// level-``alpha`` ITP on its own; the union over the ladder is not (use e.g.
+/// ``alpha / K`` if you take it).
+///
+/// Parameters
+/// ----------
+/// data_a, data_b, argvals : numpy.ndarray
+///     As ``itp_two_pop_regions``.
+/// nbasis_candidates : sequence of int, optional
+///     Candidate ``nbasis`` values (default None = the core ladder
+///     ``(8, 10, 12, 15, 20, 25, 30, 40, 50)``).
+/// n_perm, seed, alpha, mapping : optional
+///     As ``itp_two_pop_regions`` (defaults 999, 42, 0.05, ``"dominant"``).
+///
+/// Returns
+/// -------
+/// list of dict
+///     One ``itp_two_pop_regions`` dict per supported candidate (ascending;
+///     ``nbasis_selection`` is None), each with the extra key ``nbasis``
+///     (the requested candidate; ``itp["n_basis"]`` is the built count).
+///
+/// Raises
+/// ------
+/// ValueError
+///     As ``itp_two_pop_regions`` and ``itp_select_nbasis``.
+#[pyfunction]
+#[pyo3(signature = (data_a, data_b, argvals, nbasis_candidates=None, n_perm=999, seed=42, alpha=0.05, mapping="dominant"))]
+pub fn itp_two_pop_regions_ladder<'py>(
+    py: Python<'py>,
+    data_a: PyReadonlyArray2<'py, f64>,
+    data_b: PyReadonlyArray2<'py, f64>,
+    argvals: PyReadonlyArray1<'py, f64>,
+    nbasis_candidates: Option<Vec<usize>>,
+    n_perm: usize,
+    seed: u64,
+    alpha: f64,
+    mapping: &str,
+) -> PyResult<Bound<'py, PyList>> {
+    let mat_a = numpy2d_to_fdmatrix(data_a)?;
+    let mat_b = numpy2d_to_fdmatrix(data_b)?;
+    let av = numpy1d_to_vec(argvals);
+    let mut cfg = fdars_core::inference::ItpRegionConfig::default();
+    cfg.n_perm = n_perm;
+    cfg.seed = seed;
+    cfg.alpha = alpha;
+    cfg.mapping = itp_mapping_from_str(mapping)?;
+    cfg.nbasis_candidates = itp_nbasis_candidates(nbasis_candidates);
+    let ladder = to_pyresult(fdars_core::inference::itp_two_pop_regions_ladder(
+        &mat_a, &mat_b, &av, &cfg,
+    ))?;
+    // The ladder covers exactly the supported candidates in ascending order,
+    // the `candidates` of `itp_select_nbasis` (same support rule).
+    let supported = to_pyresult(fdars_core::inference::itp_select_nbasis(
+        &mat_a,
+        &mat_b,
+        &av,
+        &cfg.nbasis_candidates,
+    ))?
+    .candidates;
+    if supported.len() != ladder.len() {
+        return Err(pyo3::exceptions::PyRuntimeError::new_err(
+            "itp_two_pop_regions_ladder: ladder and supported candidates disagree",
+        ));
+    }
+    let list = PyList::empty(py);
+    for (r, c) in ladder.into_iter().zip(supported) {
+        let d = itp_regions_result_to_pydict(py, r)?;
+        d.set_item("nbasis", c)?;
+        list.append(d)?;
+    }
+    Ok(list)
 }
 
 // ---------------------------------------------------------------------------
@@ -1134,6 +1423,14 @@ pub(crate) fn permanova_dict<'py>(
 ///     Number of permutations (default 999; 0 skips them, p_value = 1.0).
 /// seed : int, optional
 ///     Permutation seed (default 42).
+/// strata : numpy.ndarray, optional
+///     Non-negative integer stratum label per observation, length n (default
+///     None = free permutations). When given, labels are permuted only
+///     within strata (blocked permutations, vegan ``adonis2(...,
+///     permutations = how(blocks = strata))``; fdars-core
+///     ``permanova_stratified``): an exact test of "no group effect within
+///     strata" when a nuisance factor shifts the distribution. Statistic and
+///     sums of squares are unchanged; only the p-value differs.
 ///
 /// Returns
 /// -------
@@ -1145,20 +1442,230 @@ pub(crate) fn permanova_dict<'py>(
 /// ------
 /// ValueError
 ///     If ``dist`` is not a valid square symmetric distance matrix, labels
-///     are negative or of the wrong length, or fewer than 2 groups.
+///     or strata are negative or of the wrong length, or fewer than 2 groups.
 #[pyfunction]
-#[pyo3(signature = (dist, labels, n_perm=999, seed=42))]
+#[pyo3(signature = (dist, labels, n_perm=999, seed=42, strata=None))]
 pub fn permanova<'py>(
     py: Python<'py>,
     dist: PyReadonlyArray2<'py, f64>,
     labels: PyArrayLike1<'py, i64, AllowTypeChange>,
     n_perm: usize,
     seed: u64,
+    strata: Option<PyArrayLike1<'py, i64, AllowTypeChange>>,
 ) -> PyResult<Bound<'py, PyDict>> {
     let d = numpy2d_to_fdmatrix(dist)?;
     let lab = nonneg_labels(&labels, "labels")?;
-    let r = to_pyresult(fdars_core::inference::permanova(&d, &lab, n_perm, seed))?;
+    let r = match opt_strata(strata.as_ref())? {
+        Some(s) => to_pyresult(fdars_core::inference::permanova_stratified(
+            &d, &lab, &s, n_perm, seed,
+        ))?,
+        None => to_pyresult(fdars_core::inference::permanova(&d, &lab, n_perm, seed))?,
+    };
     permanova_dict(py, &r)
+}
+
+/// Optional stratum labels → `Option<Vec<usize>>` (negative values raise).
+pub(crate) fn opt_strata(
+    strata: Option<&PyArrayLike1<'_, i64, AllowTypeChange>>,
+) -> PyResult<Option<Vec<usize>>> {
+    strata.map(|s| nonneg_labels(s, "strata")).transpose()
+}
+
+/// Energy-test result → dict (shared with ``alignment.elastic_phase_amplitude_test``).
+pub(crate) fn energy_dict<'py>(
+    py: Python<'py>,
+    r: &fdars_core::inference::EnergyTestResult,
+) -> PyResult<Bound<'py, PyDict>> {
+    let d = PyDict::new(py);
+    d.set_item("statistic", r.statistic)?;
+    d.set_item("p_value", r.p_value)?;
+    d.set_item("pairwise", fdmatrix_to_numpy2d(py, &r.pairwise))?;
+    d.set_item(
+        "group_sizes",
+        usize_vec_to_numpy1d(py, r.group_sizes.clone()),
+    )?;
+    d.set_item("n_perm", r.n_perm)?;
+    Ok(d)
+}
+
+/// PERMDISP result → dict (shared with ``alignment.elastic_phase_amplitude_test``).
+pub(crate) fn permdisp_dict<'py>(
+    py: Python<'py>,
+    r: &fdars_core::inference::PermdispResult,
+) -> PyResult<Bound<'py, PyDict>> {
+    let d = PyDict::new(py);
+    d.set_item("statistic", r.statistic)?;
+    d.set_item("p_value", r.p_value)?;
+    d.set_item("parametric_p_value", r.parametric_p_value)?;
+    d.set_item("distances", vec_to_numpy1d(py, r.distances.clone()))?;
+    d.set_item(
+        "group_mean_distances",
+        vec_to_numpy1d(py, r.group_mean_distances.clone()),
+    )?;
+    d.set_item("df_between", r.df_between)?;
+    d.set_item("df_within", r.df_within)?;
+    d.set_item("n_perm", r.n_perm)?;
+    Ok(d)
+}
+
+/// Parse a PERMDISP group centre: ``"centroid"`` or ``"median"``.
+pub(crate) fn permdisp_type_from_str(
+    s: &str,
+    param: &str,
+) -> PyResult<fdars_core::inference::PermdispType> {
+    match s {
+        "centroid" => Ok(fdars_core::inference::PermdispType::Centroid),
+        "median" => Ok(fdars_core::inference::PermdispType::Median),
+        _ => Err(PyValueError::new_err(format!(
+            "{param} must be 'centroid' or 'median', got '{s}'"
+        ))),
+    }
+}
+
+/// k-sample energy-distance test of equal distributions on a distance matrix.
+///
+/// The Székely–Rizzo (2004) E statistic with the semantics of R
+/// ``energy::eqdist.etest(d, sizes, distance = TRUE)``: with ``M_gh`` the
+/// mean of ``d_ij`` over ``i`` in group g and ``j`` in group h (V-statistic,
+/// ``M_gg`` includes the zero diagonal), ``e(g, h) = n_g n_h / (n_g + n_h) *
+/// (2 M_gh - M_gg - M_hh)`` and ``E = sum_{g<h} e(g, h)``. For distances of
+/// negative type (Euclidean, any L2 distance, the Fisher-Rao sphere
+/// geodesic) the test is consistent against every alternative (location,
+/// scale, shape), unlike PERMANOVA which targets location. The p-value is
+/// ``(1 + #{E* >= E (1 - sqrt(eps))}) / (1 + n_perm)`` over seeded label
+/// permutations (R ``energy`` counts only ``E* > E``; they differ only on
+/// exact ties).
+///
+/// Parameters
+/// ----------
+/// dist : numpy.ndarray
+///     Symmetric distance matrix with zero diagonal, shape (n, n).
+/// labels : numpy.ndarray
+///     Non-negative integer group labels, length n (at least 2 groups).
+/// strata : numpy.ndarray, optional
+///     Stratum label per observation for blocked permutations (default None;
+///     see ``permanova``).
+/// n_perm : int, optional
+///     Number of permutations (default 999; 0 skips them, p_value = 1.0).
+/// seed : int, optional
+///     Permutation seed (default 42).
+///
+/// Returns
+/// -------
+/// dict
+///     ``statistic`` (E), ``p_value``, ``pairwise`` (k, k) pairwise
+///     e-distances ``e(g, h)`` (R ``energy::edist(method = "cluster")``, zero
+///     diagonal, groups in increasing label order), ``group_sizes`` (k,) and
+///     ``n_perm``.
+///
+/// Raises
+/// ------
+/// ValueError
+///     For an invalid distance matrix (non-square, non-symmetric, negative,
+///     non-finite, non-zero diagonal), labels / strata that are negative or
+///     of the wrong length, or fewer than 2 groups.
+#[pyfunction]
+#[pyo3(signature = (dist, labels, strata=None, n_perm=999, seed=42))]
+pub fn energy_test<'py>(
+    py: Python<'py>,
+    dist: PyReadonlyArray2<'py, f64>,
+    labels: PyArrayLike1<'py, i64, AllowTypeChange>,
+    strata: Option<PyArrayLike1<'py, i64, AllowTypeChange>>,
+    n_perm: usize,
+    seed: u64,
+) -> PyResult<Bound<'py, PyDict>> {
+    let d = numpy2d_to_fdmatrix(dist)?;
+    let lab = nonneg_labels(&labels, "labels")?;
+    let st = opt_strata(strata.as_ref())?;
+    let r = to_pyresult(fdars_core::inference::energy_test(
+        &d,
+        &lab,
+        st.as_deref(),
+        n_perm,
+        seed,
+    ))?;
+    energy_dict(py, &r)
+}
+
+/// PERMDISP (Anderson 2006): permutation test of homogeneity of multivariate dispersions.
+///
+/// Each observation's distance ``z_i`` to its group centre in the principal
+/// coordinate (PCoA) embedding of ``dist`` (negative-eigenvalue axes kept as
+/// imaginary axes: ``z = sqrt(max(0, real^2 - imaginary^2))``), then a
+/// one-way ANOVA F statistic of the ``z_i`` on the groups with a
+/// permutation p-value from permuting the residuals ``z_i - mean_g(z)``
+/// (vegan ``betadisper`` + ``permutest``). ``kind="centroid"`` is Anderson's
+/// centroid (closed form ``z_i^2 = mean_{j in g} d_ij^2 - sum_{j,l in g}
+/// d_jl^2 / (2 n_g^2)``); ``kind="median"`` is vegan's default spatial
+/// median (BFGS from the coordinate-wise median, separately on the real and
+/// imaginary axes, as R ``optim``). ``bias_adjust=True`` multiplies each
+/// ``z_i`` by ``sqrt(n_g / (n_g - 1))`` before the ANOVA and the
+/// permutations (vegan ``bias.adjust = TRUE``, Stier et al. 2013). Use it
+/// next to ``permanova``: PERMANOVA reacts to location and dispersion,
+/// PERMDISP to dispersion only.
+///
+/// Parameters
+/// ----------
+/// dist : numpy.ndarray
+///     Symmetric distance matrix with zero diagonal, shape (n, n).
+/// labels : numpy.ndarray
+///     Non-negative integer group labels, length n (at least 2 groups,
+///     n > number of groups).
+/// strata : numpy.ndarray, optional
+///     Stratum label per observation: residuals are permuted only within
+///     strata (default None).
+/// n_perm : int, optional
+///     Number of permutations (default 999; 0 skips them, p_value = 1.0).
+/// seed : int, optional
+///     Permutation seed (default 42).
+/// kind : str, optional
+///     Group centre, ``"centroid"`` (default) or ``"median"``.
+/// bias_adjust : bool, optional
+///     Small-sample bias adjustment (default False); needs at least 2
+///     observations per group.
+///
+/// Returns
+/// -------
+/// dict
+///     ``statistic`` (F; inf when all distances equal their group mean but
+///     the means differ), ``p_value``, ``parametric_p_value`` (F on
+///     ``(k - 1, n - k)`` df), ``distances`` (n,) ``z_i`` in input order,
+///     ``group_mean_distances`` (k,) group dispersions in increasing label
+///     order, ``df_between``, ``df_within``, ``n_perm``.
+///
+/// Raises
+/// ------
+/// ValueError
+///     For an invalid distance matrix, labels / strata that are negative or
+///     of the wrong length, fewer than 2 groups or n <= k, an unknown
+///     ``kind``, or ``bias_adjust=True`` with a single-observation group.
+#[pyfunction]
+#[pyo3(signature = (dist, labels, strata=None, n_perm=999, seed=42, kind="centroid", bias_adjust=false))]
+pub fn permdisp<'py>(
+    py: Python<'py>,
+    dist: PyReadonlyArray2<'py, f64>,
+    labels: PyArrayLike1<'py, i64, AllowTypeChange>,
+    strata: Option<PyArrayLike1<'py, i64, AllowTypeChange>>,
+    n_perm: usize,
+    seed: u64,
+    kind: &str,
+    bias_adjust: bool,
+) -> PyResult<Bound<'py, PyDict>> {
+    let d = numpy2d_to_fdmatrix(dist)?;
+    let lab = nonneg_labels(&labels, "labels")?;
+    let st = opt_strata(strata.as_ref())?;
+    let mut cfg = fdars_core::inference::PermdispConfig::default();
+    cfg.kind = permdisp_type_from_str(kind, "kind")?;
+    cfg.bias_adjust = bias_adjust;
+    let r = to_pyresult(fdars_core::inference::permdisp_with_config(
+        &d,
+        &lab,
+        st.as_deref(),
+        n_perm,
+        seed,
+        &cfg,
+    ))?;
+    permdisp_dict(py, &r)
 }
 
 // ---------------------------------------------------------------------------
@@ -1181,5 +1688,9 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(itp_two_pop_regions, m)?)?;
     m.add_function(wrap_pyfunction!(itp_flm, m)?)?;
     m.add_function(wrap_pyfunction!(permanova, m)?)?;
+    m.add_function(wrap_pyfunction!(energy_test, m)?)?;
+    m.add_function(wrap_pyfunction!(permdisp, m)?)?;
+    m.add_function(wrap_pyfunction!(itp_select_nbasis, m)?)?;
+    m.add_function(wrap_pyfunction!(itp_two_pop_regions_ladder, m)?)?;
     Ok(())
 }

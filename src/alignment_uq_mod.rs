@@ -10,9 +10,11 @@
 
 use crate::convert::*;
 use crate::inference_mod::{
-    difference_regions_list, itp_mapping_from_str, itp_result_to_pydict, permanova_dict,
+    difference_regions_list, energy_dict, itp_mapping_from_str, itp_nbasis_candidates,
+    itp_nbasis_selection_from_str, itp_result_to_pydict, opt_itp_nbasis_choice, opt_strata,
+    permanova_dict, permdisp_dict, permdisp_type_from_str,
 };
-use crate::options::warp_optim;
+use crate::options::{warp_optim, warp_optim_from_dict};
 use crate::pace_fpca_mod::PyIrregFdata;
 use fdars_core::alignment::{
     AmplitudeBoxplot, AmplitudeMetric, BayesianGroupConfig, BayesianGroupResult, BayesianSampler,
@@ -571,6 +573,22 @@ pub fn elastic_dpmeans<'py>(
 ///     ``"template_aligned"`` (L2 distances of the template-aligned SRSFs).
 /// joint : bool, optional
 ///     Also test the joint amplitude-phase distance (default True).
+/// energy : bool, optional
+///     Also run the k-sample energy-distance test (``inference.energy_test``,
+///     consistent against every distributional difference) on each distance
+///     matrix (default False).
+/// dispersion : bool, optional
+///     Also run PERMDISP (``inference.permdisp``, equal dispersion) on each
+///     distance matrix (default False). A significant PERMANOVA with a
+///     non-significant PERMDISP points to a location effect.
+/// dispersion_type : str, optional
+///     PERMDISP group centre, ``"centroid"`` (default) or ``"median"``
+///     (vegan's default spatial median); used only with ``dispersion=True``.
+/// strata : numpy.ndarray, optional
+///     Non-negative integer stratum label per curve, length n (default None).
+///     When given, every test permutes labels only within strata (blocked
+///     permutations): a test of "no group effect within strata" when a
+///     nuisance factor shifts the curves. The alignment is unaffected.
 ///
 /// Returns
 /// -------
@@ -580,9 +598,21 @@ pub fn elastic_dpmeans<'py>(
 ///     r_squared, df_between, df_within, n_perm), ``amplitude_distances`` /
 ///     ``phase_distances`` (n, n), ``alignment`` (Karcher mean dict: mean,
 ///     mean_srsf, gammas, aligned_data, n_iter, converged), ``group_labels``
-///     (distinct labels) and ``group_sizes``.
+///     (distinct labels) and ``group_sizes``. ``amplitude_energy``,
+///     ``phase_energy``, ``joint_energy``: ``inference.energy_test`` dicts
+///     (None unless ``energy=True``; joint also needs ``joint=True``);
+///     ``amplitude_dispersion``, ``phase_dispersion``, ``joint_dispersion``:
+///     ``inference.permdisp`` dicts (None unless ``dispersion=True``). All
+///     tests use the same seed and permutation scheme. With the defaults the
+///     results are identical to earlier releases.
+///
+/// Raises
+/// ------
+/// ValueError
+///     For invalid data / labels, an unknown ``amplitude_metric`` or
+///     ``dispersion_type``, or ``strata`` of the wrong length or negative.
 #[pyfunction]
-#[pyo3(signature = (data, argvals, labels, n_perm=999, seed=42, lambda_=0.0, max_iter=20, tol=1e-4, amplitude_metric="pairwise", joint=true))]
+#[pyo3(signature = (data, argvals, labels, n_perm=999, seed=42, lambda_=0.0, max_iter=20, tol=1e-4, amplitude_metric="pairwise", joint=true, energy=false, dispersion=false, dispersion_type="centroid", strata=None))]
 pub fn elastic_phase_amplitude_test<'py>(
     py: Python<'py>,
     data: PyReadonlyArray2<'py, f64>,
@@ -595,6 +625,10 @@ pub fn elastic_phase_amplitude_test<'py>(
     tol: f64,
     amplitude_metric: &str,
     joint: bool,
+    energy: bool,
+    dispersion: bool,
+    dispersion_type: &str,
+    strata: Option<PyArrayLike1<'py, i64, AllowTypeChange>>,
 ) -> PyResult<Bound<'py, PyDict>> {
     let mat = numpy2d_to_fdmatrix(data)?;
     let av = numpy1d_to_vec(argvals);
@@ -615,6 +649,10 @@ pub fn elastic_phase_amplitude_test<'py>(
         }
     };
     cfg.joint = joint;
+    cfg.energy = energy;
+    cfg.dispersion = dispersion;
+    cfg.dispersion_type = permdisp_type_from_str(dispersion_type, "dispersion_type")?;
+    cfg.strata = opt_strata(strata.as_ref())?;
     let r = to_pyresult(fdars_core::alignment::elastic_phase_amplitude_test(
         &mat, &av, &lab, &cfg,
     ))?;
@@ -649,6 +687,20 @@ pub fn elastic_phase_amplitude_test<'py>(
     d.set_item("alignment", a)?;
     d.set_item("group_labels", usize_vec_to_numpy1d(py, r.group_labels))?;
     d.set_item("group_sizes", usize_vec_to_numpy1d(py, r.group_sizes))?;
+    for (k, v) in [
+        ("amplitude_energy", &r.amplitude_energy),
+        ("phase_energy", &r.phase_energy),
+        ("joint_energy", &r.joint_energy),
+    ] {
+        d.set_item(k, v.as_ref().map(|e| energy_dict(py, e)).transpose()?)?;
+    }
+    for (k, v) in [
+        ("amplitude_dispersion", &r.amplitude_dispersion),
+        ("phase_dispersion", &r.phase_dispersion),
+        ("joint_dispersion", &r.joint_dispersion),
+    ] {
+        d.set_item(k, v.as_ref().map(|e| permdisp_dict(py, e)).transpose()?)?;
+    }
     Ok(d)
 }
 
@@ -672,6 +724,10 @@ fn local_test_dict<'py>(
         Some(itp) => d.set_item("itp", itp_result_to_pydict(py, itp)?)?,
         None => d.set_item("itp", py.None())?,
     }
+    d.set_item(
+        "nbasis_selection",
+        opt_itp_nbasis_choice(py, t.nbasis_selection)?,
+    )?;
     d.set_item("lower", t.lower.map(|v| vec_to_numpy1d(py, v)))?;
     d.set_item("upper", t.upper.map(|v| vec_to_numpy1d(py, v)))?;
     Ok(d)
@@ -717,7 +773,19 @@ fn local_test_dict<'py>(
 /// alpha : float, optional
 ///     Significance level in (0, 1) (default 0.05).
 /// nbasis : int, optional
-///     ITP: requested number of B-spline basis functions (default 15).
+///     ITP: requested number of B-spline basis functions (default 15;
+///     ignored with ``nbasis_selection="auto"``).
+/// nbasis_selection : str, optional
+///     ITP: ``"fixed"`` (default, use ``nbasis``) or ``"auto"``: a label-free
+///     choice from ``nbasis_candidates``, made separately for the amplitude
+///     and the phase test, by ``inference.itp_select_nbasis`` (finest
+///     candidate with at least two grid points per non-vanishing basis
+///     function, floored at the GCV choice for the pooled mean). The fixed
+///     15 can smear a strong, sharp effect into many alternating regions or
+///     miss a moderate one; the automatic choice keeps the error control.
+/// nbasis_candidates : sequence of int, optional
+///     ITP: candidates for ``"auto"`` (default None = ``(8, 10, 12, 15, 20,
+///     25, 30, 40, 50)``).
 /// n_perm : int, optional
 ///     ITP: number of permutations (default 999).
 /// seed : int, optional
@@ -751,7 +819,9 @@ fn local_test_dict<'py>(
 ///     min_adjusted_pvalue}``; phase regions under ``"displacement"`` also
 ///     carry ``timing``), ``effect`` (m,) pointwise ``A - B`` (ITP: raw mean
 ///     difference, SCB: smoothed band centre), ``pointwise_adjusted_pvalues``
-///     (m,) and ``itp`` (``itp_two_pop`` dict) for ITP, else None, ``lower``
+///     (m,) and ``itp`` (``itp_two_pop`` dict) for ITP, else None,
+///     ``nbasis_selection`` (``itp_select_nbasis`` dict for ITP with
+///     ``nbasis_selection="auto"``, else None), ``lower``
 ///     / ``upper`` (m,) for SCB, else None. ``min_adjusted_pvalue`` is the
 ///     smallest ITP p-value in the region (None for SCB). Also
 ///     ``phase_data`` (n, m) the tested phase quantity, ``alignment``
@@ -764,9 +834,10 @@ fn local_test_dict<'py>(
 ///     For a length mismatch, m < 3, non-increasing ``argvals``, non-finite
 ///     data, not exactly two labels, too few curves per group, ``alpha``
 ///     outside (0, 1), ``max_iter == 0``, a non-positive ``scb_bandwidth``,
-///     an invalid warp configuration or an unknown option string.
+///     an invalid warp configuration, an unknown option string, or (ITP
+///     ``"auto"``) no candidate supported by the grid.
 #[pyfunction]
-#[pyo3(signature = (data, argvals, labels, test="itp", alpha=0.05, nbasis=15, n_perm=999, seed=42, mapping="dominant", scb_bandwidth=None, scb_nb=999, multiplier="gaussian", phase_representation="displacement", max_iter=20, tol=1e-4, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost="piecewise_linear", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
+#[pyo3(signature = (data, argvals, labels, test="itp", alpha=0.05, nbasis=15, n_perm=999, seed=42, mapping="dominant", scb_bandwidth=None, scb_nb=999, multiplier="gaussian", phase_representation="displacement", max_iter=20, tol=1e-4, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost="piecewise_linear", dp_prune=true, band_frac=0.0, lambda_scale="native", nbasis_selection="fixed", nbasis_candidates=None))]
 pub fn elastic_local_difference_test<'py>(
     py: Python<'py>,
     data: PyReadonlyArray2<'py, f64>,
@@ -795,8 +866,12 @@ pub fn elastic_local_difference_test<'py>(
     dp_prune: bool,
     band_frac: f64,
     lambda_scale: &str,
+    nbasis_selection: &str,
+    nbasis_candidates: Option<Vec<usize>>,
 ) -> PyResult<Bound<'py, PyDict>> {
     let mut cfg = LocalDifferenceConfig::default();
+    cfg.nbasis_selection = itp_nbasis_selection_from_str(nbasis_selection)?;
+    cfg.nbasis_candidates = itp_nbasis_candidates(nbasis_candidates);
     cfg.method = match test {
         "itp" => LocalTestMethod::Itp,
         "scb" => LocalTestMethod::Scb,
@@ -1010,6 +1085,13 @@ fn bayesian_result_dict<'py>(
 ///     raw chain states as fdasrsf).
 /// init_dp : bool, optional
 ///     Start from the DP alignment (default True).
+/// init_warp : dict, optional
+///     Warp optimiser of the ``init_dp`` start, with the keys of
+///     ``elastic_align_pair_with_config`` (``method``, ``lambda_``,
+///     ``penalty``, ``optim_max_iter``, ``scl``, ``nbhd_dim``, ``dp_scl``,
+///     ``dp_cost``, ``dp_prune``, ``band_frac``, ``lambda_scale``; missing
+///     keys take the defaults). Default None: the default DP. The pre-0.49
+///     start is ``{"nbhd_dim": 7, "dp_cost": "piecewise_constant"}``.
 /// sampler : str, optional
 ///     ``"pcn"`` (default) or ``"infhmc"``.
 /// hmc_step_size, hmc_max_leapfrog, hmc_adapt, hmc_target_accept : optional
@@ -1042,7 +1124,7 @@ fn bayesian_result_dict<'py>(
 ///     (list of per-chain dicts incl. ``sigma2_trace``,
 ///     ``log_likelihood_trace``, ``warp_step_sizes``, ``swap_acceptance``).
 #[pyfunction]
-#[pyo3(signature = (data, argvals, n_iter=2000, burn_in=1000, thin=1, n_chains=1, seed=42, alpha0=0.1, beta0=0.1, pcn_betas=None, pcn_probs=None, warp_prior_sd=4.0, n_warp_harmonics=10, n_template_basis=30, n_points=0, center_every=100, credible_level=0.95, center_draws=true, init_dp=true, sampler="pcn", hmc_step_size=0.1, hmc_max_leapfrog=10, hmc_adapt=true, hmc_target_accept=0.65, injective_warps=false, n_temperatures=1, pt_min_inv_temp=0.1, return_draws=true))]
+#[pyo3(signature = (data, argvals, n_iter=2000, burn_in=1000, thin=1, n_chains=1, seed=42, alpha0=0.1, beta0=0.1, pcn_betas=None, pcn_probs=None, warp_prior_sd=4.0, n_warp_harmonics=10, n_template_basis=30, n_points=0, center_every=100, credible_level=0.95, center_draws=true, init_dp=true, sampler="pcn", hmc_step_size=0.1, hmc_max_leapfrog=10, hmc_adapt=true, hmc_target_accept=0.65, injective_warps=false, n_temperatures=1, pt_min_inv_temp=0.1, return_draws=true, init_warp=None))]
 pub fn bayesian_align_group<'py>(
     py: Python<'py>,
     data: PyReadonlyArray2<'py, f64>,
@@ -1073,6 +1155,7 @@ pub fn bayesian_align_group<'py>(
     n_temperatures: usize,
     pt_min_inv_temp: f64,
     return_draws: bool,
+    init_warp: Option<&Bound<'py, PyDict>>,
 ) -> PyResult<Bound<'py, PyDict>> {
     let mat = numpy2d_to_fdmatrix(data)?;
     let av = numpy1d_to_vec(argvals);
@@ -1098,6 +1181,7 @@ pub fn bayesian_align_group<'py>(
     cfg.credible_level = credible_level;
     cfg.center_draws = center_draws;
     cfg.init_dp = init_dp;
+    cfg.init_warp = warp_optim_from_dict(init_warp)?;
     cfg.sampler = match sampler {
         "pcn" => BayesianSampler::Pcn,
         "infhmc" => BayesianSampler::InfHmc,

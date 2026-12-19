@@ -5,7 +5,7 @@ use fdars_core::FdarError;
 use numpy::ndarray::{Array2, Array3};
 use numpy::{PyArray1, PyArray2, PyArray3, PyReadonlyArray1, PyReadonlyArray2, PyReadonlyArray3};
 use pyo3::prelude::*;
-use pyo3::types::{PyList, PyTuple};
+use pyo3::types::{PyDict, PyList, PyTuple};
 
 /// Resolve an optional argvals array to a concrete grid.
 ///
@@ -273,4 +273,67 @@ pub fn stack_fdmatrices<'py>(py: Python<'py>, mats: &[FdMatrix]) -> Bound<'py, P
         py,
         Array3::from_shape_fn((mats.len(), r, c), |(i, a, b)| mats[i][(a, b)]),
     )
+}
+
+/// Name of an exceedance side: `"above"` / `"below"`.
+pub fn exceedance_side_name(side: fdars_core::tolerance::ExceedanceSide) -> &'static str {
+    use fdars_core::tolerance::ExceedanceSide;
+    match side {
+        ExceedanceSide::Above => "above",
+        ExceedanceSide::Below => "below",
+        _ => "unknown",
+    }
+}
+
+/// One `CurveExceedance` → dict with the core field names: ``flagged``,
+/// ``regions`` (list of dicts ``{side, start, end, duration, start_idx,
+/// end_idx, max_deviation, max_deviation_t, max_deviation_bandwidths,
+/// area}``, ``side`` ``"above"`` / ``"below"``), ``any_exceedance``,
+/// ``total_time_outside``, ``total_area`` and ``max_deviation``.
+pub fn curve_exceedance_to_dict<'py>(
+    py: Python<'py>,
+    c: &fdars_core::tolerance::CurveExceedance,
+) -> PyResult<Bound<'py, PyDict>> {
+    let regions = PyList::empty(py);
+    for r in &c.regions {
+        let d = PyDict::new(py);
+        d.set_item("side", exceedance_side_name(r.side))?;
+        d.set_item("start", r.start)?;
+        d.set_item("end", r.end)?;
+        d.set_item("duration", r.duration)?;
+        d.set_item("start_idx", r.start_idx)?;
+        d.set_item("end_idx", r.end_idx)?;
+        d.set_item("max_deviation", r.max_deviation)?;
+        d.set_item("max_deviation_t", r.max_deviation_t)?;
+        d.set_item("max_deviation_bandwidths", r.max_deviation_bandwidths)?;
+        d.set_item("area", r.area)?;
+        regions.append(d)?;
+    }
+    let d = PyDict::new(py);
+    d.set_item("flagged", c.flagged)?;
+    d.set_item("regions", regions)?;
+    d.set_item("any_exceedance", c.any_exceedance)?;
+    d.set_item("total_time_outside", c.total_time_outside)?;
+    d.set_item("total_area", c.total_area)?;
+    d.set_item("max_deviation", c.max_deviation)?;
+    Ok(d)
+}
+
+/// `BandExceedanceResult` → dict ``{curves, n_flagged, n_with_regions}`` with
+/// ``curves`` one [`curve_exceedance_to_dict`] dict per curve (input order).
+///
+/// Shared by every binding that returns band exceedance regions.
+pub fn exceedance_to_dict<'py>(
+    py: Python<'py>,
+    r: &fdars_core::tolerance::BandExceedanceResult,
+) -> PyResult<Bound<'py, PyDict>> {
+    let curves = PyList::empty(py);
+    for c in &r.curves {
+        curves.append(curve_exceedance_to_dict(py, c)?)?;
+    }
+    let d = PyDict::new(py);
+    d.set_item("curves", curves)?;
+    d.set_item("n_flagged", r.n_flagged)?;
+    d.set_item("n_with_regions", r.n_with_regions)?;
+    Ok(d)
 }

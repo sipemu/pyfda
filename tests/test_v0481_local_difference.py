@@ -63,7 +63,8 @@ def test_local_difference_result_structure():
     np.testing.assert_array_equal(r["group_sizes"], [15, 15])
     for part in ("amplitude", "phase"):
         p = r[part]
-        assert set(p) == {"regions", "effect", "pointwise_adjusted_pvalues", "itp", "lower", "upper"}
+        assert set(p) == {"regions", "effect", "pointwise_adjusted_pvalues", "itp", "lower", "upper", "nbasis_selection"}
+        assert p["nbasis_selection"] is None
         assert p["effect"].shape == p["pointwise_adjusted_pvalues"].shape == (60,)
         assert p["lower"] is None and p["upper"] is None
         assert p["itp"]["basis_type"] == "bspline" and p["itp"]["n_perm"] == 199
@@ -212,8 +213,9 @@ def test_scb_two_sample_band_contains_true_difference():
     r = I.scb_two_sample_band(a, b, t, 0.05, nb=500)
     assert set(r) == {
         "estimate", "lower", "upper", "half_width", "critical_value",
-        "confidence", "statistic", "rejected", "regions",
+        "confidence", "statistic", "rejected", "regions", "exceedance",
     }  # fmt: skip
+    assert r["exceedance"] is None
     np.testing.assert_allclose(r["upper"] - r["lower"], 2 * r["half_width"], atol=1e-12)
     np.testing.assert_allclose(r["estimate"], (r["lower"] + r["upper"]) / 2, atol=1e-12)
     assert np.all((r["lower"] <= diff) & (diff <= r["upper"]))
@@ -255,7 +257,8 @@ def test_scb_two_sample_band_null_and_errors():
 def test_itp_two_pop_regions_localises_difference():
     a, b, t, _ = _shifted_samples(3)
     r = I.itp_two_pop_regions(a, b, t, n_perm=499)
-    assert set(r) == {"itp", "pointwise_adjusted_pvalues", "mean_difference", "regions"}
+    assert set(r) == {"itp", "pointwise_adjusted_pvalues", "mean_difference", "regions", "nbasis_selection"}
+    assert r["nbasis_selection"] is None
     np.testing.assert_allclose(r["mean_difference"], a.mean(0) - b.mean(0), atol=1e-12)
     assert r["itp"]["n_basis"] == 15 and r["itp"]["n_perm"] == 499
     assert r["regions"]
