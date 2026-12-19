@@ -469,7 +469,8 @@
         "inference.itp_one_pop",
         "inference.itp_pointwise_pvalues",
         "inference.itp_two_pop",
-        "inference.itp_two_pop_regions"
+        "inference.itp_two_pop_regions",
+        "inference.itp_two_pop_regions_ladder"
       ],
       "cross_language": {
         "R": {
@@ -2160,6 +2161,105 @@
       ],
       "notes": "Introduces the Itakura parallelogram slope constraint for DTW. IEEE TASSP 23(1):67-72. [VERIFIED 2026-11-27: Crossref api.crossref.org/works/10.1109/TASSP.1975.1162641 — title, author list and year match the registry record.] Mapped to the DTW callables whose `window` argument offers 'itakura' (metric/window.rs), alongside sakoe_chiba_1978 for the band option.",
       "curated": false
+    },
+    "rizzo_szekely_2010": {
+      "title": "DISCO analysis: A nonparametric extension of analysis of variance",
+      "authors": [
+        "Rizzo, M.L.",
+        "Székely, G.J."
+      ],
+      "year": 2010,
+      "doi": "10.1214/09-AOAS245",
+      "url": "https://doi.org/10.1214/09-AOAS245",
+      "type": "journal",
+      "callables": [
+        "inference.energy_test",
+        "alignment.elastic_phase_amplitude_test"
+      ],
+      "cross_language": {
+        "R": {
+          "package": "energy",
+          "function": "eqdist.etest",
+          "url": "https://rdrr.io/cran/energy/man/eqdist.etest.html",
+          "confidence": "high"
+        }
+      },
+      "notes": "k-sample energy (E) statistic with permutation test (DISCO between-sample component). Annals of Applied Statistics 4(2):1034-1055. [VERIFIED 2026-12-19: Crossref api.crossref.org/works/10.1214/09-AOAS245 — title, author list and year match the registry record.] fdars-core inference/energy.rs (GH #88) implements the Székely–Rizzo k-sample E statistic and pairwise e-distances, golden-tested against R energy 1.7.12; the phase/amplitude test reports it with energy=True.",
+      "curated": false
+    },
+    "anderson_2006": {
+      "title": "Distance-based tests for homogeneity of multivariate dispersions",
+      "authors": [
+        "Anderson, M.J."
+      ],
+      "year": 2006,
+      "doi": "10.1111/j.1541-0420.2005.00440.x",
+      "url": "https://doi.org/10.1111/j.1541-0420.2005.00440.x",
+      "type": "journal",
+      "callables": [
+        "inference.permdisp",
+        "alignment.elastic_phase_amplitude_test"
+      ],
+      "cross_language": {
+        "R": {
+          "package": "vegan",
+          "function": "betadisper",
+          "url": "https://rdrr.io/cran/vegan/man/betadisper.html",
+          "confidence": "high"
+        }
+      },
+      "notes": "PERMDISP: ANOVA F on distances to group centroids (or spatial medians) in the PCoA embedding, residual permutations. Biometrics 62(1):245-253 (Crossref issued date is the 2005 online-first date). [VERIFIED 2026-12-19: Crossref api.crossref.org/works/10.1111/j.1541-0420.2005.00440.x — title, author list and year match the registry record.] fdars-core inference/permdisp.rs (GH #88, #96, #105) cites Anderson (2006) and matches vegan betadisper + permutest 2.7.8.",
+      "curated": false
+    },
+    "kneip_ramsay_2008": {
+      "title": "Combining registration and fitting for functional models",
+      "authors": [
+        "Kneip, A.",
+        "Ramsay, J.O."
+      ],
+      "year": 2008,
+      "doi": "10.1198/016214508000000517",
+      "url": "https://doi.org/10.1198/016214508000000517",
+      "type": "journal",
+      "callables": [
+        "alignment.amplitude_phase_decomposition"
+      ],
+      "cross_language": {
+        "Python": {
+          "package": "scikit-fda",
+          "function": "AmplitudePhaseDecomposition",
+          "url": "https://fda.readthedocs.io/en/stable/modules/autosummary/skfda.exploratory.stats.registration.AmplitudePhaseDecomposition.html",
+          "confidence": "medium"
+        }
+      },
+      "notes": "Amplitude/phase variance decomposition (MSE_amp, MSE_phase, R^2, C_R) of a registration. JASA 103(483):1155-1165. [VERIFIED 2026-12-19: Crossref api.crossref.org/works/10.1198/016214508000000517 — title, author list and year match the registry record.] fdars-core alignment::amplitude_phase_decomposition (GH #87) is golden-tested against scikit-fda 0.10.1.",
+      "curated": false
+    },
+    "krishnamoorthy_mondal_2006": {
+      "title": "Improved tolerance factors for multivariate normal distributions",
+      "authors": [
+        "Krishnamoorthy, K.",
+        "Mondal, S."
+      ],
+      "year": 2006,
+      "doi": "10.1080/03610910600591883",
+      "url": "https://doi.org/10.1080/03610910600591883",
+      "type": "journal",
+      "callables": [
+        "tolerance.mvnorm_tolerance_factor",
+        "tolerance.elastic_pca_tolerance_region",
+        "tolerance.elastic_pca_tolerance_region_from_karcher"
+      ],
+      "cross_language": {
+        "R": {
+          "package": "tolerance",
+          "function": "mvtol.region",
+          "url": "https://rdrr.io/cran/tolerance/man/mvtolregion.html",
+          "confidence": "high"
+        }
+      },
+      "notes": "Monte Carlo (KM) tolerance factor for multivariate normal tolerance regions. Communications in Statistics - Simulation and Computation 35(2):461-478. [VERIFIED 2026-12-19: Crossref api.crossref.org/works/10.1080/03610910600591883 — title, author list and year match the registry record.] fdars-core tolerance::mvnorm_tolerance_factor (GH #98) ports R tolerance 3.0.0 mvtol.region; its default method is the factor of fdasrvf pcaTB's hyper-ellipsoid.",
+      "curated": false
     }
   },
   "callable_index": {
@@ -2439,7 +2539,7 @@
     "metric.elastic_ts_cost_matrix_multivariate": ["keogh_pazzani_2001", "jeong_jeong_omitaomu_2011", "herrmann_webb_2023", "chen_ng_2004", "chen_ozsu_oria_2005", "marteau_2009", "stefan_athitsos_das_2013", "vlachos_kollios_gunopulos_2002", "zhao_itti_2018"],
     "metric.elastic_ts_alignment_path_multivariate": ["keogh_pazzani_2001", "jeong_jeong_omitaomu_2011", "herrmann_webb_2023", "chen_ng_2004", "chen_ozsu_oria_2005", "marteau_2009", "stefan_athitsos_das_2013", "vlachos_kollios_gunopulos_2002", "zhao_itti_2018"],
     "inference.permanova": ["anderson_2001"],
-    "alignment.elastic_phase_amplitude_test": ["anderson_2001"],
+    "alignment.elastic_phase_amplitude_test": ["anderson_2001", "rizzo_szekely_2010", "anderson_2006"],
     "alignment.elastic_local_difference_test": ["pini_vantini_2016", "degras_2011"],
     "pace_fpca.optimal_design": ["ji_muller_2017"],
     "pace_fpca.design_criterion": ["ji_muller_2017"],
@@ -2503,6 +2603,13 @@
     "alignment.curve_shape_karcher_covariance": ["srivastava_klassen_2016"],
     "alignment.curve_shape_pca": ["srivastava_klassen_2016"],
     "alignment.curve_shape_tsrvf": ["srivastava_klassen_2016"],
-    "alignment.curve_shape_tangent_to_curve": ["srivastava_klassen_2016"]
+    "alignment.curve_shape_tangent_to_curve": ["srivastava_klassen_2016"],
+    "inference.energy_test": ["rizzo_szekely_2010"],
+    "inference.permdisp": ["anderson_2006"],
+    "alignment.amplitude_phase_decomposition": ["kneip_ramsay_2008"],
+    "tolerance.mvnorm_tolerance_factor": ["krishnamoorthy_mondal_2006"],
+    "tolerance.elastic_pca_tolerance_region": ["krishnamoorthy_mondal_2006"],
+    "tolerance.elastic_pca_tolerance_region_from_karcher": ["krishnamoorthy_mondal_2006"],
+    "inference.itp_two_pop_regions_ladder": ["pini_vantini_2016"]
   }
 }

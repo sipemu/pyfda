@@ -94,7 +94,7 @@ pip install maturin numpy
 maturin develop --release
 ```
 
-The package exposes 30 analysis submodules with 558 public callables (plus the `Fdata` class and the scikit-learn, advisor, plotting and MCP layers), with zero-copy NumPy conversion. Requires Python >= 3.9.
+The package exposes 30 analysis submodules with 571 public callables (plus the `Fdata` class and the scikit-learn, advisor, plotting and MCP layers), with zero-copy NumPy conversion. Requires Python >= 3.9.
 
 **[Documentation](https://sipemu.github.io/pyfda/)**
 

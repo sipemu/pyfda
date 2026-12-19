@@ -2,14 +2,14 @@
 
 > Curated primary paper references for fdars functional data analysis methods.  
 > Generated offline from `python/fdars/_references_map.json`.  
-> **33/586 callables** have at least one curated primary-paper entry.  
+> **33/599 callables** have at least one curated primary-paper entry.  
 > Uncurated callables are absent; see the [AI Capability Map](ai-capability-map.md) for the full callable surface.
 
 ## Coverage
 
-**33 of 586 public callables** have at least one curated primary-paper entry.
+**33 of 599 public callables** have at least one curated primary-paper entry.
 Remaining callables have contested attribution, no single primary paper, or are pending Phase-84 human DOI-landing-page verification.
-See [AI Capability Map](ai-capability-map.md) for all 586 callables.
+See [AI Capability Map](ai-capability-map.md) for all 599 callables.
 
 ## Methods by Module
 
@@ -178,6 +178,29 @@ See [AI Capability Map](ai-capability-map.md) for all 586 callables.
 
 ---
 
+#### Kneip, A., Ramsay, J.O. (2008) — Combining registration and fitting for functional models
+
+| Field | Value |
+|-------|-------|
+| Authors | Kneip, A., Ramsay, J.O. |
+| Year | 2008 |
+| DOI | `doi:10.1198/016214508000000517` |
+| URL | [https://doi.org/10.1198/016214508000000517](https://doi.org/10.1198/016214508000000517) |
+| Type | journal |
+| Status | Pending DOI verification |
+
+**Callables implementing this method:**
+
+- `alignment.amplitude_phase_decomposition` — Kneip–Ramsay amplitude/phase decomposition of registered functional data.
+
+**Cross-language implementations:**
+
+| Language | Package | Function | Confidence |
+|----------|---------|----------|------------|
+| Python | `scikit-fda` | `AmplitudePhaseDecomposition` | medium |
+
+---
+
 #### Kulis, B., Jordan, M.I. (2012) — Revisiting k-means: New Algorithms via Bayesian Nonparametrics
 
 | Field | Value |
@@ -306,6 +329,7 @@ See [AI Capability Map](ai-capability-map.md) for all 586 callables.
 - `inference.itp_pointwise_pvalues` — Map the per-component adjusted p-values of a B-spline ITP to the grid.
 - `inference.itp_two_pop` — Interval-wise testing procedure for two functional populations.
 - `inference.itp_two_pop_regions` — Grid regions where two mean functions differ, by a two-population B-spline ITP.
+- `inference.itp_two_pop_regions_ladder` — ``itp_two_pop_regions`` for every supported ``nbasis`` candidate (sensitivity ladder).
 
 **Cross-language implementations:**
 
@@ -1198,6 +1222,30 @@ See [AI Capability Map](ai-capability-map.md) for all 586 callables.
 
 ---
 
+#### Anderson, M.J. (2006) — Distance-based tests for homogeneity of multivariate dispersions
+
+| Field | Value |
+|-------|-------|
+| Authors | Anderson, M.J. |
+| Year | 2006 |
+| DOI | `doi:10.1111/j.1541-0420.2005.00440.x` |
+| URL | [https://doi.org/10.1111/j.1541-0420.2005.00440.x](https://doi.org/10.1111/j.1541-0420.2005.00440.x) |
+| Type | journal |
+| Status | Pending DOI verification |
+
+**Callables implementing this method:**
+
+- `inference.permdisp` — PERMDISP (Anderson 2006): permutation test of homogeneity of multivariate dispersions.
+- `alignment.elastic_phase_amplitude_test` — Separate PERMANOVA tests of group differences in amplitude and in phase.
+
+**Cross-language implementations:**
+
+| Language | Package | Function | Confidence |
+|----------|---------|----------|------------|
+| R | `vegan` | `betadisper` | high |
+
+---
+
 #### Cuesta-Albertos, J.A., Febrero-Bande, M. (2010) — A simple multiway ANOVA for functional data
 
 | Field | Value |
@@ -1237,6 +1285,30 @@ See [AI Capability Map](ai-capability-map.md) for all 586 callables.
 | Language | Package | Function | Confidence |
 |----------|---------|----------|------------|
 | R | `fda.usc` | `fanova.onefactor` | high |
+
+---
+
+#### Rizzo, M.L., Székely, G.J. (2010) — DISCO analysis: A nonparametric extension of analysis of variance
+
+| Field | Value |
+|-------|-------|
+| Authors | Rizzo, M.L., Székely, G.J. |
+| Year | 2010 |
+| DOI | `doi:10.1214/09-AOAS245` |
+| URL | [https://doi.org/10.1214/09-AOAS245](https://doi.org/10.1214/09-AOAS245) |
+| Type | journal |
+| Status | Pending DOI verification |
+
+**Callables implementing this method:**
+
+- `inference.energy_test` — k-sample energy-distance test of equal distributions on a distance matrix.
+- `alignment.elastic_phase_amplitude_test` — Separate PERMANOVA tests of group differences in amplitude and in phase.
+
+**Cross-language implementations:**
+
+| Language | Package | Function | Confidence |
+|----------|---------|----------|------------|
+| R | `energy` | `eqdist.etest` | high |
 
 ---
 
@@ -2203,6 +2275,31 @@ See [AI Capability Map](ai-capability-map.md) for all 586 callables.
 
 - `tolerance.elastic_conformal_anomaly` — Inductive conformal anomaly detection with elastic amplitude / phase nonconformity scores.
 - `tolerance.elastic_nonconformity` — Elastic nonconformity score of one curve against a template.
+
+---
+
+#### Krishnamoorthy, K., Mondal, S. (2006) — Improved tolerance factors for multivariate normal distributions
+
+| Field | Value |
+|-------|-------|
+| Authors | Krishnamoorthy, K., Mondal, S. |
+| Year | 2006 |
+| DOI | `doi:10.1080/03610910600591883` |
+| URL | [https://doi.org/10.1080/03610910600591883](https://doi.org/10.1080/03610910600591883) |
+| Type | journal |
+| Status | Pending DOI verification |
+
+**Callables implementing this method:**
+
+- `tolerance.mvnorm_tolerance_factor` — Factor ``k`` of the multivariate normal (P, 1 - alpha) tolerance region.
+- `tolerance.elastic_pca_tolerance_region` — fdasrvf ``pcaTB``-compatible elastic tolerance region on joint FPCA scores.
+- `tolerance.elastic_pca_tolerance_region_from_karcher` — ``elastic_pca_tolerance_region`` from an existing alignment.
+
+**Cross-language implementations:**
+
+| Language | Package | Function | Confidence |
+|----------|---------|----------|------------|
+| R | `tolerance` | `mvtol.region` | high |
 
 ---
 

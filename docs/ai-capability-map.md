@@ -2,13 +2,13 @@
 
 This page is the human-readable companion to the machine-readable [`llms.txt`](https://sipemu.github.io/pyfda/llms.txt) digest. It lists every public callable in the `fdars` library, grouped by submodule.
 
-**30 submodules &middot; 558 public callables** — all generated offline from the committed capability map. AI agents: use `fdars_list_capabilities()` (MCP tool) or [llms.txt](https://sipemu.github.io/pyfda/llms.txt) for the machine-readable form.
+**30 submodules &middot; 571 public callables** — all generated offline from the committed capability map. AI agents: use `fdars_list_capabilities()` (MCP tool) or [llms.txt](https://sipemu.github.io/pyfda/llms.txt) for the machine-readable form.
 
 ## Module Index
 
 | Module | Purpose | Functions |
 |--------|---------|-----------|
-| [`fdars.alignment`](#alignment) | Elastic alignment, SRSF registration, Karcher mean, elastic FPCA | 144 |
+| [`fdars.alignment`](#alignment) | Elastic alignment, SRSF registration, Karcher mean, elastic FPCA | 145 |
 | [`fdars.basis`](#basis) | Basis representations — B-spline, Fourier, functional PCA | 21 |
 | [`fdars.classification`](#classification) | Functional classifiers — k-nearest neighbours, SVM, centroid-based | 9 |
 | [`fdars.clustering`](#clustering) | Functional k-means, fuzzy, GMM, and elastic clustering | 20 |
@@ -22,7 +22,7 @@ This page is the human-readable companion to the machine-readable [`llms.txt`](h
 | [`fdars.fdata`](#fdata) | Core functional data operations — mean, deriv, norm, integrate, reconstruct | 15 |
 | [`fdars.frechet`](#frechet) | Fréchet regression for metric-space responses | 4 |
 | [`fdars.fts`](#fts) | Functional time series — forecasting, correlation, spectral analysis | 13 |
-| [`fdars.inference`](#inference) | Functional inference — two-sample tests, interval-wise testing | 15 |
+| [`fdars.inference`](#inference) | Functional inference — two-sample tests, interval-wise testing | 19 |
 | [`fdars.metric`](#metric) | Functional distance and similarity metrics — L2, L1, Mahalanobis, DTW | 58 |
 | [`fdars.metrics`](#metrics) | Regression and classification scoring metrics for functional outputs | 5 |
 | [`fdars.multi_fdata`](#multi_fdata) | Multi-domain functional data — paired domains, joint analysis | 2 |
@@ -36,8 +36,8 @@ This page is the human-readable companion to the machine-readable [`llms.txt`](h
 | [`fdars.shapelet`](#shapelet) | Functional shapelets — pattern-based classification and feature learning | 7 |
 | [`fdars.simulation`](#simulation) | Simulation of functional data — GPs, Brownian motion, Ornstein-Uhlenbeck | 8 |
 | [`fdars.smoothing`](#smoothing) | Functional smoothing — kernel, basis, and roughness-penalised methods | 10 |
-| [`fdars.spm`](#spm) | Statistical process monitoring — T2, SPE, control charts | 23 |
-| [`fdars.tolerance`](#tolerance) | Functional tolerance bands — simultaneous and pointwise coverage | 11 |
+| [`fdars.spm`](#spm) | Statistical process monitoring — T2, SPE, control charts | 26 |
+| [`fdars.tolerance`](#tolerance) | Functional tolerance bands — simultaneous and pointwise coverage | 16 |
 
 ## Module Details
 
@@ -57,74 +57,75 @@ Elastic alignment, SRSF registration, Karcher mean, elastic FPCA.
 | `PyJfpcaModel` | `(...)` | Trained joint (amplitude + phase) FPCA model (from `jfpca_fit`). |
 | `PySparseElasticMean` | `(...)` | Opaque handle wrapping a sparse-curve elastic mean (SparseElasticMeanResult). |
 | `ab_closure_residual` | `(f, a, b)` | Closure residual c(1) − c(0) of the planar curve an (a, b) F-transform represents. |
-| `ab_elastic_distance_pl` | `(c1, c2, a, b)` | Exact (a, b) elastic distance between two piecewise-linear curves. |
-| `ab_elastic_match_pl` | `(c1, c2, a, b)` | Exact (a, b) elastic matching of two piecewise-linear curves (polygons). |
+| `ab_elastic_distance_pl` | `(c1, c2, a, b, rotation=False, closed=False, rotation_grid=36, rotation_tol=1e-08, max_iter=20, prune=True)` | Exact (a, b) elastic distance between two piecewise-linear curves. |
+| `ab_elastic_match_pl` | `(c1, c2, a, b, rotation=False, closed=False, rotation_grid=36, rotation_tol=1e-08, max_iter=20, prune=True)` | Exact (a, b) elastic matching of two piecewise-linear curves (polygons). |
 | `ab_project_closed` | `(f, a, b)` | Project a planar (a, b) F-transform onto the closed-curve manifold, preserving its L² norm. |
 | `ab_transform` | `(beta, a, b)` | Kurtek-Needham F-transform of a planar curve for the (a, b) elastic metric. |
 | `ab_transform_inverse` | `(f, a, b)` | Inverse of ``ab_transform``: the planar curve starting at the origin with transform ``f``. |
 | `affine_registration` | `(data, argvals, warp_class='affine', template=None, metric='l2', domain='full', extrapolation='boundary', max_dilation=0.15, max_shift=0.15, grid_size=21, max_iter=20, tol=1e-06, center_warps=True, optim_tol=1e-10)` | Shift, dilation or affine warp registration ``h_i(t) = a_i t + b_i`` to a template (fdacluster). |
 | `affine_warp_curves` | `(data, argvals, dilations, shifts, extrapolation='boundary')` | Apply linear warps: ``out[i, j] = f_i((t_j - shifts[i]) / dilations[i])``. |
 | `align_to_target` | `(data, target, argvals, lambda_=0.0)` | Align all curves to a single target curve. |
-| `align_to_target_with_config` | `(data, target, argvals, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost='piecewise_constant', dp_prune=True, band_frac=0.0, lambda_scale='native')` | Align all curves to a single target curve with a configurable warp optimiser. |
+| `align_to_target_with_config` | `(data, target, argvals, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost='piecewise_linear', dp_prune=True, band_frac=0.0, lambda_scale='native')` | Align all curves to a single target curve with a configurable warp optimiser. |
 | `alignment_quality` | `(data, argvals, lambda_=0.0, max_iter=20, tol=0.0001)` | Comprehensive alignment quality metrics. |
 | `amplitude_boxplot_from_aligned` | `(aligned_data, aligned_srsfs, median, median_srsf, argvals, alpha=0.05, k_a=1.0)` | Elastic amplitude box plot from curves already aligned to a median. |
 | `amplitude_distance` | `(curve1, curve2, argvals, lambda_=0.0)` | Amplitude distance between two curves. |
+| `amplitude_phase_decomposition` | `(data, registered, argvals)` | Kneip–Ramsay amplitude/phase decomposition of registered functional data. |
 | `amplitude_self_distance_matrix` | `(data, argvals, lambda_=0.0)` | Amplitude self distance matrix (same as elastic self distance matrix). |
-| `bayesian_align_group` | `(data, argvals, n_iter=2000, burn_in=1000, thin=1, n_chains=1, seed=42, alpha0=0.1, beta0=0.1, pcn_betas=None, pcn_probs=None, warp_prior_sd=4.0, n_warp_harmonics=10, n_template_basis=30, n_points=0, center_every=100, credible_level=0.95, center_draws=True, init_dp=True, sampler='pcn', hmc_step_size=0.1, hmc_max_leapfrog=10, hmc_adapt=True, hmc_target_accept=0.65, injective_warps=False, n_temperatures=1, pt_min_inv_temp=0.1, return_draws=True)` | Bayesian group alignment by MCMC with posterior credible bands for warps and template. |
+| `bayesian_align_group` | `(data, argvals, n_iter=2000, burn_in=1000, thin=1, n_chains=1, seed=42, alpha0=0.1, beta0=0.1, pcn_betas=None, pcn_probs=None, warp_prior_sd=4.0, n_warp_harmonics=10, n_template_basis=30, n_points=0, center_every=100, credible_level=0.95, center_draws=True, init_dp=True, sampler='pcn', hmc_step_size=0.1, hmc_max_leapfrog=10, hmc_adapt=True, hmc_target_accept=0.65, injective_warps=False, n_temperatures=1, pt_min_inv_temp=0.1, return_draws=True, init_warp=None)` | Bayesian group alignment by MCMC with posterior credible bands for warps and template. |
 | `bayesian_align_pair` | `(f1, f2, argvals, n_samples=1000, burn_in=200, step_size=0.1, proposal_variance=1.0, seed=42)` | Bayesian pairwise alignment via pCN MCMC on the Hilbert sphere. |
 | `closure_residual` | `(q)` | Closure residual ∫ q‖q‖ dt of an SRVF: the displacement β(1) − β(0) (zero when closed). |
 | `compose_warps` | `(warp1, warp2, argvals)` | Compose two warping functions. |
 | `continuous_registration` | `(data, argvals, target=None, criterion='min_eigenvalue', nbasis=None, norder=None, lambda_=0.0, lfd_order=None, max_iter=None, tol=1e-08, n_fine=None, max_template_iter=1, template_tol=0.0001, initial_coefficients=None, periodic=False, r_defaults=False)` | Ramsay-Li continuous registration with smooth monotone warps (R fda register.fd). |
 | `curve_geodesic` | `(f1, f2, argvals, n_points=10, lambda_=0.0)` | Compute the geodesic path between two 1-D curves in the elastic metric. |
-| `curve_shape_align_pair` | `(beta1, beta2, rotation=True, allow_reflection=False, scale=True, include_length=False, closed=False, seed_search=True, seed_step=4, reparam=True, lambda_=0.0, align_iter=2, metric='srvf', a=None, b=None, branch_search=False, warp_optim=None)` | Align curve ``beta2`` to ``beta1`` in elastic shape space (rotation, scale, seed, warp). |
+| `curve_shape_align_pair` | `(beta1, beta2, rotation=True, allow_reflection=False, scale=True, include_length=False, closed=False, seed_search=True, seed_step=4, reparam=True, lambda_=0.0, align_iter=2, metric='srvf', a=None, b=None, branch_search=False, warp_optim=None, seed_refine=False)` | Align curve ``beta2`` to ``beta1`` in elastic shape space (rotation, scale, seed, warp). |
 | `curve_shape_boxplot` | `(model, alpha=0.05, k_a=1.0)` | Elastic shape box plot of the curves summarised by a Karcher median (fdasrvf ``curve_boxplot``). |
 | `curve_shape_boxplot_from_aligned` | `(median_srvf, aligned_srvfs, aligned_curves, scale=True, alpha=0.05, k_a=1.0)` | Elastic shape box plot from SRVFs and curves already aligned to a median. |
-| `curve_shape_confidence_interval` | `(curves, n_bootstrap=200, confidence_level=0.95, max_iter=15, tol=0.001, seed=42, method='bootstrap', n_components=5, n_samples=100, n_warp_components=5, rotation=True, allow_reflection=False, scale=True, include_length=False, closed=False, seed_search=True, seed_step=4, reparam=True, lambda_=0.0, align_iter=2, metric='srvf', a=None, b=None, branch_search=False, warp_optim=None)` | Confidence region of the centre shape of R^d curves (bootstrap or fdasrvf model-based). |
-| `curve_shape_depth` | `(curves, rotation=True, allow_reflection=False, scale=True, include_length=False, closed=False, seed_search=True, seed_step=4, reparam=True, lambda_=0.0, align_iter=2, metric='srvf', a=None, b=None, branch_search=False, warp_optim=None)` | Elastic amplitude and phase depth of R^d curves. |
-| `curve_shape_distance` | `(beta1, beta2, rotation=True, allow_reflection=False, scale=True, include_length=False, closed=False, seed_search=True, seed_step=4, reparam=True, lambda_=0.0, align_iter=2, metric='srvf', a=None, b=None, branch_search=False, warp_optim=None)` | Elastic shape distance between two R^d curves under the chosen quotient. |
+| `curve_shape_confidence_interval` | `(curves, n_bootstrap=200, confidence_level=0.95, max_iter=15, tol=0.001, seed=42, method='bootstrap', n_components=5, n_samples=100, n_warp_components=5, rotation=True, allow_reflection=False, scale=True, include_length=False, closed=False, seed_search=True, seed_step=4, reparam=True, lambda_=0.0, align_iter=2, metric='srvf', a=None, b=None, branch_search=False, warp_optim=None, seed_refine=False)` | Confidence region of the centre shape of R^d curves (bootstrap or fdasrvf model-based). |
+| `curve_shape_depth` | `(curves, rotation=True, allow_reflection=False, scale=True, include_length=False, closed=False, seed_search=True, seed_step=4, reparam=True, lambda_=0.0, align_iter=2, metric='srvf', a=None, b=None, branch_search=False, warp_optim=None, seed_refine=False)` | Elastic amplitude and phase depth of R^d curves. |
+| `curve_shape_distance` | `(beta1, beta2, rotation=True, allow_reflection=False, scale=True, include_length=False, closed=False, seed_search=True, seed_step=4, reparam=True, lambda_=0.0, align_iter=2, metric='srvf', a=None, b=None, branch_search=False, warp_optim=None, seed_refine=False)` | Elastic shape distance between two R^d curves under the chosen quotient. |
 | `curve_shape_karcher_covariance` | `(model)` | Sample covariance of the Karcher shooting vectors (tangent space at the mean). |
-| `curve_shape_karcher_mean` | `(curves, max_iter=20, tol=0.001, rotation=True, allow_reflection=False, scale=True, include_length=False, closed=False, seed_search=True, seed_step=4, reparam=True, lambda_=0.0, align_iter=2, metric='srvf', a=None, b=None, branch_search=False, warp_optim=None)` | Karcher (Fréchet) mean shape of R^d curves in elastic shape space. |
-| `curve_shape_karcher_median` | `(curves, max_iter=20, tol=0.001, rotation=True, allow_reflection=False, scale=True, include_length=False, closed=False, seed_search=True, seed_step=4, reparam=True, lambda_=0.0, align_iter=2, metric='srvf', a=None, b=None, branch_search=False, warp_optim=None)` | Karcher (geometric) median shape of R^d curves in elastic shape space. |
-| `curve_shape_outlier_detection` | `(curves, centre='median', threshold_method='tukey', tukey_k=1.5, alpha=0.05, max_iter=20, tol=0.001, rotation=True, allow_reflection=False, scale=True, include_length=False, closed=False, seed_search=True, seed_step=4, reparam=True, lambda_=0.0, align_iter=2, metric='srvf', a=None, b=None, branch_search=False, warp_optim=None)` | Shape outlier detection for R^d curves by distance to the Karcher median (or mean). |
+| `curve_shape_karcher_mean` | `(curves, max_iter=20, tol=0.001, rotation=True, allow_reflection=False, scale=True, include_length=False, closed=False, seed_search=True, seed_step=4, reparam=True, lambda_=0.0, align_iter=2, metric='srvf', a=None, b=None, branch_search=False, warp_optim=None, seed_refine=False)` | Karcher (Fréchet) mean shape of R^d curves in elastic shape space. |
+| `curve_shape_karcher_median` | `(curves, max_iter=20, tol=0.001, rotation=True, allow_reflection=False, scale=True, include_length=False, closed=False, seed_search=True, seed_step=4, reparam=True, lambda_=0.0, align_iter=2, metric='srvf', a=None, b=None, branch_search=False, warp_optim=None, seed_refine=False)` | Karcher (geometric) median shape of R^d curves in elastic shape space. |
+| `curve_shape_outlier_detection` | `(curves, centre='median', threshold_method='tukey', tukey_k=1.5, alpha=0.05, max_iter=20, tol=0.001, rotation=True, allow_reflection=False, scale=True, include_length=False, closed=False, seed_search=True, seed_step=4, reparam=True, lambda_=0.0, align_iter=2, metric='srvf', a=None, b=None, branch_search=False, warp_optim=None, seed_refine=False)` | Shape outlier detection for R^d curves by distance to the Karcher median (or mean). |
 | `curve_shape_pca` | `(model, ncomp=3)` | Principal component analysis of curve shapes in the tangent space at the Karcher mean. |
-| `curve_shape_self_distance_matrix` | `(curves, rotation=True, allow_reflection=False, scale=True, include_length=False, closed=False, seed_search=True, seed_step=4, reparam=True, lambda_=0.0, align_iter=2, metric='srvf', a=None, b=None, branch_search=False, warp_optim=None)` | Symmetric matrix of pairwise elastic shape distances between R^d curves. |
+| `curve_shape_self_distance_matrix` | `(curves, rotation=True, allow_reflection=False, scale=True, include_length=False, closed=False, seed_search=True, seed_step=4, reparam=True, lambda_=0.0, align_iter=2, metric='srvf', a=None, b=None, branch_search=False, warp_optim=None, seed_refine=False)` | Symmetric matrix of pairwise elastic shape distances between R^d curves. |
 | `curve_shape_tangent_to_curve` | `(model, v)` | Map a tangent vector at the Karcher mean back to a curve (inverse of ``curve_shape_tsrvf``). |
 | `curve_shape_tsrvf` | `(model, curves)` | TSRVF of R^d curves: align to the Karcher mean and map into its tangent space. |
 | `curve_srvf` | `(beta, scale=True)` | Square-root velocity function q = β'/√‖β'‖ of an R^d curve on t ∈ [0, 1]. |
 | `detect_landmarks` | `(curve, argvals, kind='peak', min_prominence=0.0)` | Detect landmarks (peaks, valleys, zero-crossings, inflections) in a curve. |
 | `diagnose_alignment` | `(data, argvals, lambda_=0.0, max_iter=20, tol=0.0001, over_alignment_threshold=1.0, under_alignment_threshold=1e-06, max_bending_energy=100.0, min_improvement_ratio=0.5)` | Diagnose alignment quality for every curve after Karcher mean computation. |
 | `elastic_align_pair` | `(curve1, curve2, argvals, lambda_=0.0)` | Pairwise elastic alignment of two curves. |
-| `elastic_align_pair_closed` | `(f1, f2, argvals, lambda_=0.0)` | Align closed (periodic) curve f2 to f1 with rotation search. |
-| `elastic_align_pair_closed_with_config` | `(f1, f2, argvals, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost='piecewise_constant', dp_prune=True, band_frac=0.0, lambda_scale='native')` | Align a closed (periodic) curve f2 to f1 with rotation search and a configurable warp optimiser. |
-| `elastic_align_pair_constrained` | `(f1, f2, argvals, landmark_targets, landmark_sources, lambda_=0.0)` | Landmark-constrained elastic alignment. |
-| `elastic_align_pair_constrained_with_config` | `(f1, f2, argvals, landmark_targets, landmark_sources, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost='piecewise_constant', dp_prune=True, band_frac=0.0, lambda_scale='native')` | Landmark-constrained elastic alignment with a configurable warp optimiser. |
+| `elastic_align_pair_closed` | `(f1, f2, argvals, lambda_=0.0, seed_refine=False)` | Align closed (periodic) curve f2 to f1 with rotation search. |
+| `elastic_align_pair_closed_with_config` | `(f1, f2, argvals, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost='piecewise_linear', dp_prune=True, band_frac=0.0, lambda_scale='native', seed_refine=False)` | Align a closed (periodic) curve f2 to f1 with rotation search and a configurable warp optimiser. |
+| `elastic_align_pair_constrained` | `(f1, f2, argvals, landmark_targets, landmark_sources, lambda_=0.0, strict=False)` | Landmark-constrained elastic alignment. |
+| `elastic_align_pair_constrained_with_config` | `(f1, f2, argvals, landmark_targets, landmark_sources, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost='piecewise_linear', dp_prune=True, band_frac=0.0, lambda_scale='native', strict=False)` | Landmark-constrained elastic alignment with a configurable warp optimiser. |
 | `elastic_align_pair_multires` | `(f1, f2, argvals, coarsen_factor=4, n_refine_steps=10, step_size=0.01, lambda_=0.0)` | Multi-resolution elastic alignment (coarse DP + gradient refinement). |
-| `elastic_align_pair_nd_with_config` | `(f1, f2, argvals, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost='piecewise_constant', dp_prune=True, band_frac=0.0, lambda_scale='native')` | Elastic alignment of two R^d curves under one shared warp, with a configurable warp optimiser. |
-| `elastic_align_pair_penalized` | `(curve1, curve2, argvals, lambda_=0.0, penalty_type='first_order', second_order_weight=0.1)` | Elastic alignment with configurable penalty type. |
-| `elastic_align_pair_with_config` | `(curve1, curve2, argvals, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost='piecewise_constant', dp_prune=True, band_frac=0.0, lambda_scale='native')` | Pairwise elastic alignment of two curves with a configurable warp optimiser. |
+| `elastic_align_pair_nd_with_config` | `(f1, f2, argvals, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost='piecewise_linear', dp_prune=True, band_frac=0.0, lambda_scale='native')` | Elastic alignment of two R^d curves under one shared warp, with a configurable warp optimiser. |
+| `elastic_align_pair_penalized` | `(curve1, curve2, argvals, lambda_=0.0, penalty_type='first_order', second_order_weight=0.1, strict=False)` | Elastic alignment with configurable penalty type. |
+| `elastic_align_pair_with_config` | `(curve1, curve2, argvals, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost='piecewise_linear', dp_prune=True, band_frac=0.0, lambda_scale='native')` | Pairwise elastic alignment of two curves with a configurable warp optimiser. |
 | `elastic_boxplots` | `(data, argvals, lambda_=0.0, alpha=0.05, k_a=1.0)` | Elastic amplitude and phase functional box plots (fdasrsf ``ampbox`` / ``phbox``). |
 | `elastic_changepoint` | `(data, argvals, kind='amplitude', lam=0.0, max_iter=30, n_mc=200, seed=42, ncomp=5, pca_method='joint')` | Detect a distributional changepoint in a sequence of curves (elastic). |
 | `elastic_cross_distance_matrix` | `(data1, data2, argvals, lambda_=0.0)` | Elastic cross distance matrix. |
 | `elastic_cross_distance_matrix_with_band` | `(data1, data2, argvals, lambda_=0.0, band_frac=None)` | Elastic cross-distance matrix with optional Sakoe–Chiba band. |
-| `elastic_cross_distance_matrix_with_config` | `(data1, data2, argvals, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost='piecewise_constant', dp_prune=True, band_frac=0.0, lambda_scale='native')` | Elastic cross distance matrix with a configurable warp optimiser. |
+| `elastic_cross_distance_matrix_with_config` | `(data1, data2, argvals, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost='piecewise_linear', dp_prune=True, band_frac=0.0, lambda_scale='native')` | Elastic cross distance matrix with a configurable warp optimiser. |
 | `elastic_decomposition` | `(f1, f2, argvals, lambda_=0.0)` | Elastic phase-amplitude decomposition of two curves. |
 | `elastic_depth` | `(data, argvals, lambda_=0.0)` | Elastic depth (depth under elastic metric). |
 | `elastic_distance` | `(curve1, curve2, argvals, lambda_=0.0)` | Elastic (Fisher-Rao) distance between two curves. |
-| `elastic_distance_closed` | `(f1, f2, argvals, lambda_=0.0)` | Elastic distance between two closed curves. |
-| `elastic_distance_closed_with_config` | `(f1, f2, argvals, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost='piecewise_constant', dp_prune=True, band_frac=0.0, lambda_scale='native')` | Elastic distance between two closed curves with a configurable warp optimiser. |
-| `elastic_distance_nd_with_config` | `(f1, f2, argvals, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost='piecewise_constant', dp_prune=True, band_frac=0.0, lambda_scale='native')` | Elastic distance between two R^d curves with a configurable warp optimiser. |
-| `elastic_distance_with_config` | `(curve1, curve2, argvals, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost='piecewise_constant', dp_prune=True, band_frac=0.0, lambda_scale='native')` | Elastic (Fisher-Rao) distance between two curves with a configurable warp optimiser. |
+| `elastic_distance_closed` | `(f1, f2, argvals, lambda_=0.0, seed_refine=False)` | Elastic distance between two closed curves. |
+| `elastic_distance_closed_with_config` | `(f1, f2, argvals, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost='piecewise_linear', dp_prune=True, band_frac=0.0, lambda_scale='native', seed_refine=False)` | Elastic distance between two closed curves with a configurable warp optimiser. |
+| `elastic_distance_nd_with_config` | `(f1, f2, argvals, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost='piecewise_linear', dp_prune=True, band_frac=0.0, lambda_scale='native')` | Elastic distance between two R^d curves with a configurable warp optimiser. |
+| `elastic_distance_with_config` | `(curve1, curve2, argvals, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost='piecewise_linear', dp_prune=True, band_frac=0.0, lambda_scale='native')` | Elastic (Fisher-Rao) distance between two curves with a configurable warp optimiser. |
 | `elastic_dpmeans` | `(data, argvals, penalty=None, lambda_=0.0, max_iter=20, tol=0.01, align=True, seed=42)` | Elastic DP-means clustering: the number of clusters follows from a distance penalty. |
-| `elastic_local_difference_test` | `(data, argvals, labels, test='itp', alpha=0.05, nbasis=15, n_perm=999, seed=42, mapping='dominant', scb_bandwidth=None, scb_nb=999, multiplier='gaussian', phase_representation='displacement', max_iter=20, tol=0.0001, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost='piecewise_constant', dp_prune=True, band_frac=0.0, lambda_scale='native')` | Localise where two groups of curves differ, in amplitude and in phase. |
+| `elastic_local_difference_test` | `(data, argvals, labels, test='itp', alpha=0.05, nbasis=15, n_perm=999, seed=42, mapping='dominant', scb_bandwidth=None, scb_nb=999, multiplier='gaussian', phase_representation='displacement', max_iter=20, tol=0.0001, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost='piecewise_linear', dp_prune=True, band_frac=0.0, lambda_scale='native', nbasis_selection='fixed', nbasis_candidates=None)` | Localise where two groups of curves differ, in amplitude and in phase. |
 | `elastic_logistic` | `(data, argvals, labels, ncomp_beta=10, lambda_=0.0, max_iter=20, tol=0.0001)` | Elastic logistic regression. |
 | `elastic_outlier_detection` | `(data, argvals, lambda_=0.0, alpha=0.05, use_median=True, threshold_method='tukey', tukey_k=1.5)` | Elastic outlier detection using distances and Tukey fence. |
 | `elastic_partial_match` | `(template, target, argvals_template, argvals_target, lambda_=0.0, min_span=0.5)` | Elastic partial matching: find best-aligned subcurve of a longer curve. |
-| `elastic_phase_amplitude_test` | `(data, argvals, labels, n_perm=999, seed=42, lambda_=0.0, max_iter=20, tol=0.0001, amplitude_metric='pairwise', joint=True)` | Separate PERMANOVA tests of group differences in amplitude and in phase. |
+| `elastic_phase_amplitude_test` | `(data, argvals, labels, n_perm=999, seed=42, lambda_=0.0, max_iter=20, tol=0.0001, amplitude_metric='pairwise', joint=True, energy=False, dispersion=False, dispersion_type='centroid', strata=None)` | Separate PERMANOVA tests of group differences in amplitude and in phase. |
 | `elastic_phase_boxplot` | `(gammas, argvals, alpha=0.05, k_a=1.0)` | Elastic phase box plot of warping functions on the Hilbert sphere. |
 | `elastic_regression` | `(data, argvals, response, ncomp_beta=10, lambda_=0.0, max_iter=20, tol=0.0001)` | Elastic scalar-on-function regression. |
 | `elastic_self_distance_matrix` | `(data, argvals, lambda_=0.0)` | Elastic self distance matrix. |
 | `elastic_self_distance_matrix_with_band` | `(data, argvals, lambda_=0.0, band_frac=None)` | Elastic self-distance matrix with optional Sakoe–Chiba band. |
-| `elastic_self_distance_matrix_with_config` | `(data, argvals, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost='piecewise_constant', dp_prune=True, band_frac=0.0, lambda_scale='native')` | Elastic self distance matrix with a configurable warp optimiser. |
+| `elastic_self_distance_matrix_with_config` | `(data, argvals, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost='piecewise_linear', dp_prune=True, band_frac=0.0, lambda_scale='native')` | Elastic self distance matrix with a configurable warp optimiser. |
 | `evaluate_inverse_warp` | `(beta, inner_knots, t_lo, t_hi, t)` | Evaluate one curve's registr inverse warp h^{-1}(t) from its B-spline coefficients. |
 | `gauss_model` | `(data, argvals, ncomp=3, n_samples=100, lambda_=0.0, max_iter=20, tol=0.0001, seed=42)` | Generate random curves from a fitted Gaussian model on aligned data. |
 | `gfpca_two_step` | `(data, family='gaussian', npc=1, kt=8, fpca_max_iter=50, error_thresh=0.0001, seed=1988, psi_init=None, xi_init=None, npc_var_explained=None, npc_min_component_share=None, periodic=False, index_significant_digits=4)` | Two-step generalized FPCA of exponential-family curves (registr ``gfpca_twoStep``). |
@@ -139,17 +140,17 @@ Elastic alignment, SRSF registration, Karcher mean, elastic FPCA.
 | `joint_fpca` | `(data, argvals, n_comp=3, lambda_=0.0, max_iter=20, tol=0.0001)` | Joint (amplitude + phase) FPCA. |
 | `joint_gauss_model` | `(data, argvals, ncomp=3, n_samples=100, balance_c=1.0, lambda_=0.0, max_iter=20, tol=0.0001, seed=42)` | Generate random curves from a joint Gaussian model preserving amplitude-phase correlation. |
 | `karcher_mean` | `(data, argvals, lambda_=0.0, max_iter=20, tol=0.0001)` | Karcher (Frechet) mean under the elastic metric. |
-| `karcher_mean_closed` | `(data, argvals, max_iter=20, tol=0.0001, lambda_=0.0)` | Karcher mean for closed (periodic) curves. |
-| `karcher_mean_closed_with_config` | `(data, argvals, max_iter=20, tol=0.0001, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost='piecewise_constant', dp_prune=True, band_frac=0.0, lambda_scale='native')` | Karcher mean for closed (periodic) curves with a configurable warp optimiser. |
-| `karcher_mean_nd_with_config` | `(data, argvals, max_iter=20, tol=0.0001, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost='piecewise_constant', dp_prune=True, band_frac=0.0, lambda_scale='native')` | Karcher mean of R^d curves under shared warps, with a configurable warp optimiser. |
+| `karcher_mean_closed` | `(data, argvals, max_iter=20, tol=0.0001, lambda_=0.0, seed_refine=False)` | Karcher mean for closed (periodic) curves. |
+| `karcher_mean_closed_with_config` | `(data, argvals, max_iter=20, tol=0.0001, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost='piecewise_linear', dp_prune=True, band_frac=0.0, lambda_scale='native', seed_refine=False)` | Karcher mean for closed (periodic) curves with a configurable warp optimiser. |
+| `karcher_mean_nd_with_config` | `(data, argvals, max_iter=20, tol=0.0001, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost='piecewise_linear', dp_prune=True, band_frac=0.0, lambda_scale='native')` | Karcher mean of R^d curves under shared warps, with a configurable warp optimiser. |
 | `karcher_mean_with_band` | `(data, argvals, lambda_=0.0, max_iter=20, tol=0.0001, band_frac=None)` | Karcher (Fréchet) mean under the elastic metric with optional Sakoe–Chiba band. |
-| `karcher_mean_with_config` | `(data, argvals, max_iter=20, tol=0.0001, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost='piecewise_constant', dp_prune=True, band_frac=0.0, lambda_scale='native')` | Karcher (Frechet) mean under the elastic metric with a configurable warp optimiser. |
+| `karcher_mean_with_config` | `(data, argvals, max_iter=20, tol=0.0001, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost='piecewise_linear', dp_prune=True, band_frac=0.0, lambda_scale='native')` | Karcher (Frechet) mean under the elastic metric with a configurable warp optimiser. |
 | `karcher_median` | `(data, argvals, lambda_=0.0, max_iter=20, tol=0.001)` | Karcher median under the elastic metric. |
-| `karcher_median_with_config` | `(data, argvals, max_iter=20, tol=0.001, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost='piecewise_constant', dp_prune=True, band_frac=0.0, lambda_scale='native')` | Elastic Karcher median (Weiszfeld) with a configurable warp optimiser. |
+| `karcher_median_with_config` | `(data, argvals, max_iter=20, tol=0.001, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost='piecewise_linear', dp_prune=True, band_frac=0.0, lambda_scale='native')` | Elastic Karcher median (Weiszfeld) with a configurable warp optimiser. |
 | `kmedoids_from_distances` | `(dist_mat, k=2, max_iter=100, seed=42)` | K-medoids clustering from a precomputed distance matrix. |
 | `lambda_cv` | `(data, argvals, lambdas=None, n_folds=5, max_iter=15, tol=0.001, seed=42)` | Cross-validation for the elastic alignment regularisation parameter lambda. |
-| `landmark_detect_and_register` | `(data, argvals, kind='peak', min_prominence=0.0, expected_count=1)` | Detect landmarks and register in one call. |
-| `landmark_register` | `(data, argvals, landmarks, target=None)` | Register curves to common landmark positions. |
+| `landmark_detect_and_register` | `(data, argvals, kind='peak', min_prominence=0.0, expected_count=1, strict=False)` | Detect landmarks and register in one call. |
+| `landmark_register` | `(data, argvals, landmarks, target=None, strict=False)` | Register curves to common landmark positions. |
 | `landmark_shift_deltas` | `(landmarks, location=None)` | Shifts that move each curve's landmark onto a common target: ``delta_i = tau - t_i``. |
 | `landmark_shift_deltas_multi` | `(landmarks, targets=None)` | Least-squares common shift per curve for several landmarks: ``delta_i = mean_k(tau_k - t_ik)``. |
 | `landmark_shift_registration` | `(data, argvals, landmarks, location=None, extrapolation='boundary', restrict_domain=False)` | Landmark shift registration: shift each curve so its landmark lands on a common target. |
@@ -170,7 +171,7 @@ Elastic alignment, SRSF registration, Karcher mean, elastic FPCA.
 | `register_fpca_regular` | `(data, argvals, family='gaussian', kh=4, incompleteness=None, lambda_inc=0.0, max_iterations=10, warp_max_iter=500, warp_tol=1e-12, gamma_scale_init=1.5, fpca_type='variational_em', warping='nonparametric', prior_sd=None, npc=1, kt=8, fpca_max_iter=50, error_thresh=0.0001, seed=1988, psi_init=None, xi_init=None, npc_var_explained=None, npc_min_component_share=None, periodic=False, index_significant_digits=4)` | Joint registration and generalized FPCA of exponential-family curves on a common grid. |
 | `reparameterize_curve` | `(curve, argvals, gamma)` | Apply a warping function to a curve (reparameterize). |
 | `robust_karcher_mean` | `(data, argvals, lambda_=0.0, max_iter=20, tol=0.001, trim_fraction=0.1)` | Robust Karcher mean (trimmed). |
-| `robust_karcher_mean_with_config` | `(data, argvals, max_iter=20, tol=0.001, trim_fraction=0.1, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=7, dp_scl=1, dp_cost='piecewise_constant', dp_prune=True, band_frac=0.0, lambda_scale='native')` | Trimmed robust Karcher mean with a configurable warp optimiser. |
+| `robust_karcher_mean_with_config` | `(data, argvals, max_iter=20, tol=0.001, trim_fraction=0.1, method='dp', lambda_=0.0, penalty='l2gam', optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost='piecewise_linear', dp_prune=True, band_frac=0.0, lambda_scale='native')` | Trimmed robust Karcher mean with a configurable warp optimiser. |
 | `shape_confidence_interval` | `(data, argvals, n_bootstrap=200, confidence_level=0.95, lambda_=0.0, max_iter=15, tol=0.001, seed=42)` | Bootstrap confidence intervals for the elastic Karcher mean. |
 | `shape_distance` | `(curve1, curve2, argvals, lambda_=0.0)` | Shape distance (quotient space distance). |
 | `shape_mean` | `(data, argvals, quotient='reparameterization', lambda_=0.0, max_iter=20, tol=0.0001)` | Shape mean of a set of curves. |
@@ -288,8 +289,8 @@ Conformal prediction and classification bands.
 | `conformal_fregre_lm` | `(data, response, test_data, ncomp=3, cal_fraction=0.25, alpha=0.1, seed=42)` | Conformal regression prediction intervals. |
 | `conformal_fregre_np` | `(data, response, test_data, argvals, cal_fraction=0.25, alpha=0.1, h_func=1.0, h_scalar=1.0, seed=42)` | Conformal nonparametric regression. |
 | `conformal_logistic` | `(data, response, test_data, ncomp=3, max_iter=100, tol=1e-06, cal_fraction=0.25, alpha=0.1, seed=42)` | Conformal logistic regression prediction sets. |
-| `partial_conformal_fit` | `(data, argvals, alpha=0.1, cal_fraction=0.5, seed=42, distance='l2', bandwidth=None, lambda_=0.0, karcher_max_iter=20, karcher_tol=0.001, n_phase_radii=25, band='pointwise', band_scale=None, tuning_fraction=None, bandwidth_candidates=None)` | Fit the partial-curve conformal model: random split, elastic Karcher template, registration. |
-| `partial_conformal_fit_with_template` | `(calibration, argvals, template, alpha=0.1, cal_fraction=0.5, seed=42, distance='l2', bandwidth=None, lambda_=0.0, karcher_max_iter=20, karcher_tol=0.001, n_phase_radii=25, band='pointwise', band_scale=None, tuning_fraction=None, bandwidth_candidates=None)` | Fit the partial-curve conformal model with a supplied template (all curves calibrate). |
+| `partial_conformal_fit` | `(data, argvals, alpha=0.1, cal_fraction=0.5, seed=42, distance='l2', bandwidth=None, lambda_=0.0, karcher_max_iter=20, karcher_tol=0.001, n_phase_radii=25, band='pointwise', band_scale=None, tuning_fraction=None, bandwidth_candidates=None, reference_missing='reject', min_reference_observed=0.5)` | Fit the partial-curve conformal model: random split, elastic Karcher template, registration. |
+| `partial_conformal_fit_with_template` | `(calibration, argvals, template, alpha=0.1, cal_fraction=0.5, seed=42, distance='l2', bandwidth=None, lambda_=0.0, karcher_max_iter=20, karcher_tol=0.001, n_phase_radii=25, band='pointwise', band_scale=None, tuning_fraction=None, bandwidth_candidates=None, reference_missing='reject', min_reference_observed=0.5)` | Fit the partial-curve conformal model with a supplied template (all curves calibrate). |
 | `partial_conformal_predict` | `(model, observed, alpha=None)` | Conformal amplitude band and phase set for a curve observed on a grid prefix. |
 | `partial_conformal_predict_observed` | `(model, values, observation='prefix', n_observed=None, fragments=None, times=None, alpha=None)` | Conformal amplitude band and phase set for a curve observed on a prefix, fragments or sparse times. |
 | `partial_conformal_select_bandwidth` | `(tuning_model, observation='prefix', n_observed=None, fragments=None, times=None)` | Held-out bandwidth selection for partial-curve conformal prediction. |
@@ -510,18 +511,22 @@ Functional inference — two-sample tests, interval-wise testing.
 
 | Function | Signature | Purpose |
 |----------|-----------|---------|
+| `energy_test` | `(dist, labels, strata=None, n_perm=999, seed=42)` | k-sample energy-distance test of equal distributions on a distance matrix. |
 | `f_perm_test` | `(data_a, data_b, argvals, n_perm=999, seed=None)` | Functional two-sample permutation *F*-test. |
 | `flm_f_test` | `(data, response, n_comp=5)` | Functional linear model overall-significance F-test. |
 | `flm_gof_test` | `(data, response, n_comp=5)` | Functional linear model goodness-of-fit test (Ramsey-RESET style). |
 | `itp_flm` | `(data, response, argvals, basis_type='bspline', nbasis=5, n_perm=999, seed=None)` | Interval-wise testing procedure for the functional linear model. |
 | `itp_one_pop` | `(data, argvals, mu0=None, basis_type='bspline', nbasis=5, n_perm=999, seed=None)` | Interval-wise testing procedure for a single functional population. |
 | `itp_pointwise_pvalues` | `(result, argvals, mapping='dominant')` | Map the per-component adjusted p-values of a B-spline ITP to the grid. |
+| `itp_select_nbasis` | `(data_a, data_b, argvals, nbasis_candidates=None)` | Label-free choice of the B-spline ``nbasis`` for the two-population ITP. |
 | `itp_two_pop` | `(data_a, data_b, argvals, basis_type='bspline', nbasis=5, n_perm=999, seed=None)` | Interval-wise testing procedure for two functional populations. |
-| `itp_two_pop_regions` | `(data_a, data_b, argvals, nbasis=15, n_perm=999, seed=42, alpha=0.05, mapping='dominant')` | Grid regions where two mean functions differ, by a two-population B-spline ITP. |
+| `itp_two_pop_regions` | `(data_a, data_b, argvals, nbasis=15, n_perm=999, seed=42, alpha=0.05, mapping='dominant', nbasis_selection='fixed', nbasis_candidates=None)` | Grid regions where two mean functions differ, by a two-population B-spline ITP. |
+| `itp_two_pop_regions_ladder` | `(data_a, data_b, argvals, nbasis_candidates=None, n_perm=999, seed=42, alpha=0.05, mapping='dominant')` | ``itp_two_pop_regions`` for every supported ``nbasis`` candidate (sensitivity ladder). |
 | `mean_scb` | `(data, argvals, bandwidth, nb=200, confidence=0.95, multiplier='gaussian')` | Simultaneous confidence band for the mean function (Degras). |
 | `oneway_anova_vstat` | `(data, groups, argvals)` | One-way functional ANOVA V-statistic (asymptotic scaled-χ² test). |
-| `permanova` | `(dist, labels, n_perm=999, seed=42)` | PERMANOVA (Anderson 2001) permutation test of group differences on a distance matrix. |
-| `scb_two_sample_band` | `(data_a, data_b, argvals, bandwidth, nb=200, confidence=0.95, multiplier='gaussian')` | Two-sample SCB for the mean difference and the regions where it excludes zero. |
+| `permanova` | `(dist, labels, n_perm=999, seed=42, strata=None)` | PERMANOVA (Anderson 2001) permutation test of group differences on a distance matrix. |
+| `permdisp` | `(dist, labels, strata=None, n_perm=999, seed=42, kind='centroid', bias_adjust=False)` | PERMDISP (Anderson 2006): permutation test of homogeneity of multivariate dispersions. |
+| `scb_two_sample_band` | `(data_a, data_b, argvals, bandwidth, nb=200, confidence=0.95, multiplier='gaussian', exceedance=False, null_difference=None, min_duration=0.0)` | Two-sample SCB for the mean difference and the regions where it excludes zero. |
 | `scb_two_sample_test` | `(data_a, data_b, argvals, bandwidth, nb=200, confidence=0.95, multiplier='gaussian')` | Two-sample mean-equality test via a simultaneous confidence band for the |
 | `t_perm_test` | `(data_a, data_b, argvals, n_perm=999, seed=None)` | Functional two-sample permutation *t*-test. |
 | `two_sample_mean_test` | `(data_a, data_b, argvals, ncomp=5)` | Functional two-sample mean-equality test via Hotelling-T² on a shared FPC |
@@ -825,6 +830,7 @@ Statistical process monitoring — T2, SPE, control charts.
 
 | Function | Signature | Purpose |
 |----------|-----------|---------|
+| `PyLocalResidualChart` | `(...)` | Phase I chart for local residual monitoring (LocalResidualChart). |
 | `arl0_ewma_t2` | `(eigenvalues, ucl, lambda_, n_simulations=10000, max_run_length=5000, seed=42)` | In-control ARL for EWMA T-squared chart. |
 | `arl0_spe` | `(spe_df, spe_scale, ucl, n_simulations=10000, max_run_length=5000, seed=42)` | In-control ARL for SPE chart. |
 | `arl0_t2` | `(eigenvalues, ucl, n_simulations=10000, max_run_length=5000, seed=42)` | In-control ARL for T-squared chart (ARL0). |
@@ -841,6 +847,8 @@ Statistical process monitoring — T2, SPE, control charts.
 | `spe_multivariate` | `(standardized_vars, reconstructed_vars, argvals_list)` | Multivariate Squared Prediction Error (SPE) monitoring statistic. |
 | `spm_cusum` | `(train_data, sequential_data, argvals, ncomp=5, alpha=0.05, k=0.5, h=5.0, multivariate=False)` | Functional CUSUM control chart (fit Phase I + monitor). |
 | `spm_ewma` | `(train_data, sequential_data, argvals, ncomp=5, alpha=0.05, lam=0.2)` | Functional EWMA control chart (fit Phase I + monitor). |
+| `spm_local_monitor` | `(chart, new_data, argvals)` | Monitor new curves with the local residual (sup / scan) statistics. |
+| `spm_local_phase1` | `(data, argvals, ncomp=3, alpha=0.05, tuning_fraction=0.5, seed=42, widths=None, direction='two_sided', local_alpha=0.05)` | SPM Phase I with local residual (sup / scan-window) statistics for short events. |
 | `spm_monitor` | `(mean, loadings, weights, eigenvalues, t2_limit, spe_limit, new_data, argvals)` | SPM Phase II monitoring. |
 | `spm_phase1` | `(data, argvals, ncomp=3, alpha=0.05)` | SPM Phase I estimation. |
 | `t2_control_limit` | `(ncomp, alpha)` | Compute T-squared control limit from chi-squared distribution. |
@@ -857,14 +865,19 @@ Functional tolerance bands — simultaneous and pointwise coverage.
 
 | Function | Signature | Purpose |
 |----------|-----------|---------|
+| `PyElasticPcaToleranceRegion` | `(...)` | Fitted fdasrvf ``pcaTB`` elastic tolerance region (ElasticPcaToleranceRegion). |
+| `band_exceedance_regions` | `(data, argvals, lower, upper, min_duration=0.0)` | Maximal intervals where each curve lies strictly outside a pointwise band. |
 | `conformal_prediction_band` | `(data, coverage=0.95, cal_fraction=0.25, seed=42)` | Conformal prediction band. |
-| `elastic_conformal_anomaly` | `(calibration, test, argvals, variant='combined', alpha=0.1, lambda_=0.0, max_iter=20, tol=0.0001, template=None)` | Inductive conformal anomaly detection with elastic amplitude / phase nonconformity scores. |
+| `elastic_conformal_anomaly` | `(calibration, test, argvals, variant='combined', alpha=0.1, lambda_=0.0, max_iter=20, tol=0.0001, template=None, band_lower=None, band_upper=None, min_duration=0.0)` | Inductive conformal anomaly detection with elastic amplitude / phase nonconformity scores. |
 | `elastic_nonconformity` | `(curve, template, argvals, lambda_=0.0, variant='combined')` | Elastic nonconformity score of one curve against a template. |
+| `elastic_pca_tolerance_region` | `(data, argvals, ncomp=4, alpha=0.05, coverage=0.99, method='km', n_mc=100000, balance_c=None, augmentation_index=None, max_iter=20, tol=0.0001, warp_optim=None, seed=42)` | fdasrvf ``pcaTB``-compatible elastic tolerance region on joint FPCA scores. |
+| `elastic_pca_tolerance_region_from_karcher` | `(karcher, argvals, ncomp=4, alpha=0.05, coverage=0.99, method='km', n_mc=100000, balance_c=None, augmentation_index=None, warp_optim=None, seed=42)` | ``elastic_pca_tolerance_region`` from an existing alignment. |
 | `elastic_tolerance_band` | `(data, argvals, ncomp=3, nb=200, coverage=0.95, band_type='simultaneous', max_iter=20, seed=42)` | Elastic tolerance band (amplitude only, after alignment). |
 | `elastic_tolerance_band_with_config` | `(data, argvals, ncomp_amplitude=3, ncomp_phase=3, nb=200, coverage=0.95, band_type='pointwise', max_iter=20, tol=0.0001, seed=42)` | Joint amplitude and phase elastic tolerance bands. |
 | `equivalence_test` | `(data1, data2, delta, alpha=0.05, nb=1000, seed=42)` | Functional equivalence test (TOST). |
 | `equivalence_test_one_sample` | `(data, mu0, delta, alpha=0.05, nb=1000, seed=42)` | One-sample equivalence test. |
 | `exponential_family_tolerance_band` | `(data, family='gaussian', ncomp=3, nb=200, coverage=0.95, seed=42)` | Exponential family tolerance band. |
 | `fpca_tolerance_band` | `(data, ncomp=3, nb=1000, coverage=0.95, seed=42)` | FPCA-based tolerance band. |
+| `mvnorm_tolerance_factor` | `(n, p, alpha=0.05, coverage=0.99, method='km', n_mc=100000, seed=42)` | Factor ``k`` of the multivariate normal (P, 1 - alpha) tolerance region. |
 | `phase_tolerance_band` | `(data, argvals, ncomp=3, nb=200, coverage=0.95, band_type='simultaneous', max_iter=20, seed=42)` | Phase tolerance band on warping functions. |
 | `scb_mean_degras` | `(data, argvals, bandwidth=0.0, nb=1000, confidence=0.95)` | Simultaneous confidence band (Degras method). |
