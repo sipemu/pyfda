@@ -394,7 +394,7 @@ def tour_alignment() -> None:
     girls_vel = vel[n_boys:]                 # 54 Berkeley girls, dense grid
     mask = dense >= 5.0
     Ar, Vr = dense[mask], girls_vel[:20, mask]
-    # max_iter=200: the iteration converges (converged=True after 86 steps).
+    # max_iter=200: the iteration converges (converged=True after 55 steps).
     res = fdars.alignment.karcher_mean(Vr, Ar, max_iter=200)
     aligned = res["aligned_data"]
 

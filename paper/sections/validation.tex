@@ -45,7 +45,8 @@ L\'opez-Pintado--Romo definition to machine precision, whereas
 \texttt{roahd}'s fast rank-based formula assigns tied values their average
 rank.  The
 elastic Karcher mean matches \texttt{fdasrvf} to within \ciKarcherRel\% in relative
-$L^2$ norm, and both recover the sharp common peak that the cross-sectional
+$L^2$ norm (with the dynamic-programming defaults of \texttt{fdasrvf}~2.6.0 on
+the \texttt{fdars} side and 2.5.0 on the reference side), and both recover the sharp common peak that the cross-sectional
 mean flattens.  The remaining differences trace to documented modelling
 choices rather than errors.  The $L^2$ distances differ by up to \ciLtwoMaxRel\% because
 \texttt{fda.usc} integrates with the trapezoid rule, which we reproduce
@@ -69,8 +70,8 @@ the true values.
 \subsection{Rust layer}
 
 The numerical algorithms reside in the \texttt{fdars-core} crate, which, at
-version 0.48.1 (the version used by \texttt{fdars} 0.14.2), ships
-4{,}115 Rust unit and integration tests.  The PyO3 binding crate (\texttt{fdars}, in the \texttt{pyfda} repository) contains no Rust unit tests of its own---it is tested from
+version 0.49.1 (the version required by the current \texttt{fdars} sources), ships
+4{,}290 Rust unit and integration tests.  The PyO3 binding crate (\texttt{fdars}, in the \texttt{pyfda} repository) contains no Rust unit tests of its own---it is tested from
 Python---and CI enforces its code quality: \texttt{cargo fmt --check} checks
 formatting, \texttt{cargo clippy --all-targets -- -D warnings} promotes warnings to errors,
 and \texttt{cargo test} builds the crate on both the current stable toolchain

@@ -15,6 +15,14 @@
     "pages": "32--46",
     "volume": "26"
   },
+  "anderson_2006": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Biometrics",
+    "number": "1",
+    "pages": "245--253",
+    "volume": "62"
+  },
   "arribas_gil_romo_2014": {
     "crossref_type": "journal-article",
     "entry_type": "article",
@@ -282,6 +290,22 @@
     "entry_type": "inproceedings",
     "pages": "607--614"
   },
+  "kneip_ramsay_2008": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Journal of the American Statistical Association",
+    "number": "483",
+    "pages": "1155--1165",
+    "volume": "103"
+  },
+  "krishnamoorthy_mondal_2006": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "Communications in Statistics - Simulation and Computation",
+    "number": "2",
+    "pages": "461--478",
+    "volume": "35"
+  },
   "kundu_harezlak_randolph_2016": {
     "crossref_type": "journal-article",
     "entry_type": "article",
@@ -452,6 +476,14 @@
     "number": "2",
     "pages": "1076--1101",
     "volume": "9"
+  },
+  "rizzo_szekely_2010": {
+    "crossref_type": "journal-article",
+    "entry_type": "article",
+    "journal": "The Annals of Applied Statistics",
+    "number": "2",
+    "pages": "1034--1055",
+    "volume": "4"
   },
   "sakoe_chiba_1978": {
     "crossref_type": "journal-article",

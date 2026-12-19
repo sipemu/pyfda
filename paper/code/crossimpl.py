@@ -172,7 +172,9 @@ def _rows() -> list[tuple[str, str, str, str]]:
         r"Elastic Karcher mean (20 phase-shifted bumps, amplitudes 0.8--1.2)",
         rf"\texttt{{alignment.karcher\_mean}} vs fdasrvf~{_ver('fdasrvf')} \texttt{{time\_warping}}",
         rf"rel.\ $L^2$ diff.\ {100 * rel:.1f}\%; peak {fmean.max():.3f} vs {fmean_r.max():.3f}",
-        rf"cross-sectional mean peak is {B.mean(axis=0).max():.3f}",
+        rf"cross-sectional mean peak is {B.mean(axis=0).max():.3f}; fdars uses the "
+        r"dynamic-programming defaults of fdasrvf~2.6.0 (neighbourhood size 10, "
+        r"piecewise-linear edge cost), the reference that of 2.5.0",
     ))
 
     # 6. PACE sparse FPCA vs fdapace::FPCA (synthetic sparse trajectories).

@@ -439,7 +439,7 @@ slope function (SRSF) framework~\citep{srivastava_et_al_2011}.
 \texttt{karcher\_mean} estimates the Karcher mean curve by iteratively
 aligning observations and re-estimating the mean; the returned dict includes
 the aligned data matrix, phase-warping functions ($\gamma$), the iteration
-count, and a convergence flag (here reached after 121 of at most 200 iterations):
+count, and a convergence flag (here reached after 73 of at most 200 iterations):
 
 \input{snippets/alignment}
 
@@ -483,8 +483,8 @@ diagonal marks a child who needs no warping (developmental clock exactly on the
 template); deviations below it mark earlier development, above it later.
 For all 93 children the Karcher iteration is capped at 50 steps and the flag
 reports \texttt{converged=False}; the sex contrast is already stable at that
-point (the mean boys--girls gap between the warping functions is 1.53 years
-after 50 iterations and 1.63 after 300).
+point (the mean boys--girls gap between the warping functions is 1.56 years
+after 50 iterations and 1.59 at convergence, reached after 261 iterations).
 
 \begin{figure}[H]
   \centering

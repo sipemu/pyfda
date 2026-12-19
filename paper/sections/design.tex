@@ -45,7 +45,7 @@ expects (\texttt{src/convert.rs}).}
 
 \textbf{Computation core.}  Numerical algorithms live in the external Rust
 crate \texttt{fdars-core}, which provides \texttt{FdMatrix}, a column-major matrix container (a flat \texttt{Vec<f64>} convertible to \texttt{nalgebra}'s \texttt{DMatrix} for linear algebra) and data-parallel loops via
-\texttt{rayon}.  \texttt{fdars-core} 0.48.1 is the minimum required version
+\texttt{rayon}.  \texttt{fdars-core} 0.49.1 is the minimum required version
 declared in \texttt{Cargo.toml}, compiled with the \texttt{parallel} feature
 to enable rayon-backed parallelism.  No Python objects cross into this layer;
 all communication occurs through the binding layer described next, and
@@ -132,8 +132,9 @@ provide dataset loaders, covariance kernels and evaluation metrics):
     credible bands \citep{lu_herbei_kurtek_2017}; elastic shape analysis of
     curves in $\mathbb{R}^d$ (rotation, scale, closed contours) and of
     sparsely sampled curves \citep{steyer_stocker_greven_2023}; elastic box
-    plots \citep{xie_et_al_2017}; and amplitude/phase group tests after
-    label-free alignment.
+    plots \citep{xie_et_al_2017}; amplitude/phase group tests after
+    label-free alignment; and the amplitude/phase variance decomposition of
+    a registration \citep{kneip_ramsay_2008}.
 
   \item[Depth, outliers and scoring]
     \texttt{depth}, \texttt{outliers} --- Fraiman--Muniz
@@ -192,10 +193,14 @@ provide dataset loaders, covariance kernels and evaluation metrics):
   \item[Statistical process monitoring]
     \texttt{spm} --- phase-1 baseline estimation and phase-2 monitoring via functional $T^2$
     and SPE statistics, functional EWMA and CUSUM charts, run-length (ARL)
-    computation and run rules.
+    computation and run rules, and local residual statistics (pointwise
+    supremum and scan window) calibrated in phase~1 to flag short events.
 
   \item[Conformal prediction and tolerance bands]
     \texttt{conformal}, \texttt{tolerance} --- FPCA-based tolerance bands,
+    multivariate-normal tolerance factors \citep{krishnamoorthy_mondal_2006}
+    and, built on them, a \texttt{pcaTB}-compatible elastic tolerance region
+    on joint amplitude/phase FPCA scores \citep{r_fdasrvf},
     conformal scalar-on-function prediction intervals, conformal amplitude
     bands and phase sets for partially observed curves
     \citep{wang_kurtek_zhang_2026}, and conformal anomaly detection with
@@ -216,8 +221,11 @@ provide dataset loaders, covariance kernels and evaluation metrics):
   \item[Inference, explanation and simulation]
     \texttt{inference}, \texttt{explain}, \texttt{simulation} ---
     functional ANOVA, permutation and bootstrap tests, PERMANOVA
-    \citep{anderson_2001}, and \emph{localised} two-sample tests that return
-    the regions of the domain where two mean functions differ, by the interval testing procedure \citep{pini_vantini_2016}, or by a
+    \citep{anderson_2001}, the PERMDISP test of equal dispersions
+    \citep{anderson_2006}, the $k$-sample energy test of equal distributions
+    \citep{rizzo_szekely_2010}, and \emph{localised} two-sample tests that return
+    the regions of the domain where two mean functions differ, by the interval testing procedure \citep{pini_vantini_2016} (with an
+    optional label-free choice of the B-spline basis size), or by a
     simultaneous confidence band \citep{degras_2011} for the mean of the
     row-wise curve differences (which uses the first $\min(n_a, n_b)$ curves
     of each sample); model explanation
