@@ -668,13 +668,22 @@ pub fn elastic_logistic<'py>(
 ///     "first_order" (default), "second_order", or "combined".
 /// second_order_weight : float, optional
 ///     Weight for combined penalty (default 0.1).
+/// strict : bool, optional
+///     Validate the input (default False). With ``strict=True`` invalid input
+///     raises ``ValueError`` (fdars-core ``try_elastic_align_pair_penalized``)
+///     instead of a silently wrong or non-finite result: curves of a length
+///     other than ``len(argvals)`` or m < 2; non-finite or not strictly
+///     increasing argvals; non-finite curve values; negative or non-finite
+///     ``lambda_``; with ``penalty_type="combined"`` a negative or non-finite
+///     ``second_order_weight``. The documented smoothing-weight floors are
+///     kept. On valid input both settings give bit-identical results.
 ///
 /// Returns
 /// -------
 /// dict
 ///     f_aligned (m,), gamma (m,), distance.
 #[pyfunction]
-#[pyo3(signature = (curve1, curve2, argvals, lambda_=0.0, penalty_type="first_order", second_order_weight=0.1))]
+#[pyo3(signature = (curve1, curve2, argvals, lambda_=0.0, penalty_type="first_order", second_order_weight=0.1, strict=false))]
 pub fn elastic_align_pair_penalized<'py>(
     py: Python<'py>,
     curve1: PyReadonlyArray1<'py, f64>,
@@ -683,6 +692,7 @@ pub fn elastic_align_pair_penalized<'py>(
     lambda_: f64,
     penalty_type: &str,
     second_order_weight: f64,
+    strict: bool,
 ) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
     let c1 = numpy1d_to_vec(curve1);
     let c2 = numpy1d_to_vec(curve2);
@@ -694,7 +704,13 @@ pub fn elastic_align_pair_penalized<'py>(
         },
         _ => fdars_core::alignment::WarpPenaltyType::FirstOrder,
     };
-    let result = fdars_core::alignment::elastic_align_pair_penalized(&c1, &c2, &av, lambda_, pt);
+    let result = if strict {
+        to_pyresult(fdars_core::alignment::try_elastic_align_pair_penalized(
+            &c1, &c2, &av, lambda_, pt,
+        ))?
+    } else {
+        fdars_core::alignment::elastic_align_pair_penalized(&c1, &c2, &av, lambda_, pt)
+    };
 
     let dict = pyo3::types::PyDict::new(py);
     dict.set_item("f_aligned", vec_to_numpy1d(py, result.f_aligned))?;
@@ -775,51 +791,126 @@ pub fn bayesian_align_pair<'py>(
 
 // ─── Closed curve alignment ─────────────────────────────────────────────────
 
+/// `ClosedAlignConfig` reproducing the plain closed functions (default warp
+/// optimiser with weight `lambda`), with the sub-sample shift refinement on.
+fn closed_refine_options(lambda: f64) -> fdars_core::alignment::ClosedAlignConfig {
+    let mut opts = fdars_core::alignment::ClosedAlignConfig::default();
+    opts.warp_optim.lambda = lambda;
+    opts.seed_refine = true;
+    opts
+}
+
 /// Align closed (periodic) curve f2 to f1 with rotation search.
+///
+/// Parameters
+/// ----------
+/// f1 : numpy.ndarray
+///     Target curve, length m.
+/// f2 : numpy.ndarray
+///     Curve to align, length m.
+/// argvals : numpy.ndarray
+///     Evaluation points, length m.
+/// lambda_ : float, optional
+///     Warp penalty weight (default 0.0).
+/// seed_refine : bool, optional
+///     Sub-sample circular-shift refinement (default False). The shift search
+///     only tries integer sample shifts; with ``seed_refine=True`` the best
+///     integer shift k is followed by a search of an offset δ in (−1, 1)
+///     samples (grid pre-scan plus golden section, ≈ 23 extra pair
+///     alignments), restarting f2 at k + δ by periodic cubic-spline
+///     interpolation (period m samples). The refined result is kept only if it
+///     strictly lowers the distance, so it is never worse. With
+///     ``seed_refine=True`` ``argvals`` must also be strictly increasing.
+///
+/// Returns
+/// -------
+/// dict
+///     f_aligned (m,), gamma (m,), distance, optimal_rotation (integer shift),
+///     rotation_offset (fractional offset in samples; the total shift is
+///     ``optimal_rotation + rotation_offset``; always 0.0 when
+///     ``seed_refine=False``).
 #[pyfunction]
-#[pyo3(signature = (f1, f2, argvals, lambda_=0.0))]
+#[pyo3(signature = (f1, f2, argvals, lambda_=0.0, seed_refine=false))]
 pub fn elastic_align_pair_closed<'py>(
     py: Python<'py>,
     f1: PyReadonlyArray1<'py, f64>,
     f2: PyReadonlyArray1<'py, f64>,
     argvals: PyReadonlyArray1<'py, f64>,
     lambda_: f64,
+    seed_refine: bool,
 ) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
     let c1 = numpy1d_to_vec(f1);
     let c2 = numpy1d_to_vec(f2);
     let av = numpy1d_to_vec(argvals);
-    let result = to_pyresult(fdars_core::alignment::elastic_align_pair_closed(
-        &c1, &c2, &av, lambda_,
-    ))?;
+    let result = if seed_refine {
+        to_pyresult(
+            fdars_core::alignment::elastic_align_pair_closed_with_options(
+                &c1,
+                &c2,
+                &av,
+                &closed_refine_options(lambda_),
+            ),
+        )?
+    } else {
+        to_pyresult(fdars_core::alignment::elastic_align_pair_closed(
+            &c1, &c2, &av, lambda_,
+        ))?
+    };
 
     let dict = pyo3::types::PyDict::new(py);
     dict.set_item("f_aligned", vec_to_numpy1d(py, result.f_aligned))?;
     dict.set_item("gamma", vec_to_numpy1d(py, result.gamma))?;
     dict.set_item("distance", result.distance)?;
     dict.set_item("optimal_rotation", result.optimal_rotation)?;
+    dict.set_item("rotation_offset", result.rotation_offset)?;
     Ok(dict)
 }
 
 /// Elastic distance between two closed curves.
+///
+/// Minimised over circular shifts of f2. ``seed_refine`` adds the sub-sample
+/// shift refinement of ``elastic_align_pair_closed`` (default False; never
+/// increases the distance).
 #[pyfunction]
-#[pyo3(signature = (f1, f2, argvals, lambda_=0.0))]
+#[pyo3(signature = (f1, f2, argvals, lambda_=0.0, seed_refine=false))]
 pub fn elastic_distance_closed(
     f1: PyReadonlyArray1<'_, f64>,
     f2: PyReadonlyArray1<'_, f64>,
     argvals: PyReadonlyArray1<'_, f64>,
     lambda_: f64,
+    seed_refine: bool,
 ) -> PyResult<f64> {
     let c1 = numpy1d_to_vec(f1);
     let c2 = numpy1d_to_vec(f2);
     let av = numpy1d_to_vec(argvals);
-    to_pyresult(fdars_core::alignment::elastic_distance_closed(
-        &c1, &c2, &av, lambda_,
-    ))
+    if seed_refine {
+        to_pyresult(fdars_core::alignment::elastic_distance_closed_with_options(
+            &c1,
+            &c2,
+            &av,
+            &closed_refine_options(lambda_),
+        ))
+    } else {
+        to_pyresult(fdars_core::alignment::elastic_distance_closed(
+            &c1, &c2, &av, lambda_,
+        ))
+    }
 }
 
 /// Karcher mean for closed (periodic) curves.
+///
+/// ``seed_refine`` (default False) applies the sub-sample shift refinement of
+/// ``elastic_align_pair_closed`` to every curve-to-mean alignment; the
+/// fractional offsets are reported in ``rotation_offsets`` (all 0.0 without
+/// it) and applied to ``aligned_data``.
+///
+/// Returns
+/// -------
+/// dict
+///     mean (m,), mean_srsf (m,), aligned_data (n, m), gammas (n, m),
+///     rotations (n,), rotation_offsets (n,), n_iter, converged.
 #[pyfunction]
-#[pyo3(signature = (data, argvals, max_iter=20, tol=1e-4, lambda_=0.0))]
+#[pyo3(signature = (data, argvals, max_iter=20, tol=1e-4, lambda_=0.0, seed_refine=false))]
 pub fn karcher_mean_closed<'py>(
     py: Python<'py>,
     data: PyReadonlyArray2<'py, f64>,
@@ -827,12 +918,23 @@ pub fn karcher_mean_closed<'py>(
     max_iter: usize,
     tol: f64,
     lambda_: f64,
+    seed_refine: bool,
 ) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
     let mat = numpy2d_to_fdmatrix(data)?;
     let av = numpy1d_to_vec(argvals);
-    let result = to_pyresult(fdars_core::alignment::karcher_mean_closed(
-        &mat, &av, max_iter, tol, lambda_,
-    ))?;
+    let result = if seed_refine {
+        to_pyresult(fdars_core::alignment::karcher_mean_closed_with_options(
+            &mat,
+            &av,
+            max_iter,
+            tol,
+            &closed_refine_options(lambda_),
+        ))?
+    } else {
+        to_pyresult(fdars_core::alignment::karcher_mean_closed(
+            &mat, &av, max_iter, tol, lambda_,
+        ))?
+    };
 
     let dict = pyo3::types::PyDict::new(py);
     dict.set_item("mean", vec_to_numpy1d(py, result.mean))?;
@@ -843,6 +945,10 @@ pub fn karcher_mean_closed<'py>(
     )?;
     dict.set_item("gammas", fdmatrix_to_numpy2d(py, &result.gammas))?;
     dict.set_item("rotations", usize_vec_to_numpy1d(py, result.rotations))?;
+    dict.set_item(
+        "rotation_offsets",
+        vec_to_numpy1d(py, result.rotation_offsets),
+    )?;
     dict.set_item("n_iter", result.n_iter)?;
     dict.set_item("converged", result.converged)?;
     Ok(dict)
@@ -851,8 +957,40 @@ pub fn karcher_mean_closed<'py>(
 // ─── Constrained alignment ──────────────────────────────────────────────────
 
 /// Landmark-constrained elastic alignment.
+///
+/// The warp maps ``landmark_targets[k]`` (time on f1) to
+/// ``landmark_sources[k]`` (time on f2); landmarks are snapped to the nearest
+/// grid point.
+///
+/// Parameters
+/// ----------
+/// f1, f2 : numpy.ndarray
+///     Target curve and curve to align, length m.
+/// argvals : numpy.ndarray
+///     Evaluation points, length m.
+/// landmark_targets, landmark_sources : array_like
+///     Landmark times on f1 and on f2 (paired by position).
+/// lambda_ : float, optional
+///     Warp penalty weight (default 0.0).
+/// strict : bool, optional
+///     Validate the input (default False). With ``strict=False`` inconsistent
+///     input is answered silently as before (offending landmark pairs are
+///     dropped, mismatched lengths misalign). With ``strict=True`` it raises
+///     ``ValueError`` (fdars-core ``try_elastic_align_pair_constrained``):
+///     f1 / f2 / argvals of different lengths or m < 2; non-finite or not
+///     strictly increasing argvals; non-finite curve values; negative or
+///     non-finite ``lambda_``; a landmark pair that is non-finite, outside the
+///     domain, not strictly after the previous pair in both coordinates, snaps
+///     to a grid point on the domain boundary in only one coordinate, or snaps
+///     to the same grid row / column as the previous pair. On valid input both
+///     settings give bit-identical results.
+///
+/// Returns
+/// -------
+/// dict
+///     f_aligned (m,), gamma (m,), distance.
 #[pyfunction]
-#[pyo3(signature = (f1, f2, argvals, landmark_targets, landmark_sources, lambda_=0.0))]
+#[pyo3(signature = (f1, f2, argvals, landmark_targets, landmark_sources, lambda_=0.0, strict=false))]
 pub fn elastic_align_pair_constrained<'py>(
     py: Python<'py>,
     f1: PyReadonlyArray1<'py, f64>,
@@ -861,15 +999,28 @@ pub fn elastic_align_pair_constrained<'py>(
     landmark_targets: PyArrayLike1<'py, f64, AllowTypeChange>,
     landmark_sources: PyArrayLike1<'py, f64, AllowTypeChange>,
     lambda_: f64,
+    strict: bool,
 ) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
     let c1 = numpy1d_to_vec(f1);
     let c2 = numpy1d_to_vec(f2);
     let av = numpy1d_to_vec(argvals);
     let lt = landmark_targets.as_array().to_vec();
     let ls = landmark_sources.as_array().to_vec();
+    if strict && lt.len() != ls.len() {
+        return Err(pyo3::exceptions::PyValueError::new_err(format!(
+            "landmark_targets has {} values but landmark_sources has {}",
+            lt.len(),
+            ls.len()
+        )));
+    }
     let pairs: Vec<(f64, f64)> = lt.into_iter().zip(ls).collect();
-    let result =
-        fdars_core::alignment::elastic_align_pair_constrained(&c1, &c2, &av, &pairs, lambda_);
+    let result = if strict {
+        to_pyresult(fdars_core::alignment::try_elastic_align_pair_constrained(
+            &c1, &c2, &av, &pairs, lambda_,
+        ))?
+    } else {
+        fdars_core::alignment::elastic_align_pair_constrained(&c1, &c2, &av, &pairs, lambda_)
+    };
 
     let dict = pyo3::types::PyDict::new(py);
     dict.set_item("f_aligned", vec_to_numpy1d(py, result.f_aligned))?;
@@ -1444,6 +1595,11 @@ pub fn phase_boxplot<'py>(
 // ─── Quality ────────────────────────────────────────────────────────────────
 
 /// Comprehensive alignment quality metrics.
+///
+/// The variance split omits the Kneip–Ramsay ``C_R`` factor:
+/// ``amplitude_variance`` is ``mse_amplitude / c_r`` of
+/// ``amplitude_phase_decomposition`` and ``phase_amplitude_ratio`` equals its
+/// (scikit-fda) ``r_squared`` only when ``c_r == 1``.
 #[pyfunction]
 #[pyo3(signature = (data, argvals, lambda_=0.0, max_iter=20, tol=1e-4))]
 pub fn alignment_quality<'py>(
@@ -1479,6 +1635,76 @@ pub fn alignment_quality<'py>(
         vec_to_numpy1d(py, result.pointwise_variance_ratio),
     )?;
     dict.set_item("mean_variance_reduction", result.mean_variance_reduction)?;
+    Ok(dict)
+}
+
+/// Kneip–Ramsay amplitude/phase decomposition of registered functional data.
+///
+/// The estimand of scikit-fda's ``AmplitudePhaseDecomposition().stats(X, y)``
+/// (Kneip & Ramsay 2008; Ramsay, Hooker & Graves 2009, §8.5). With ``x_i`` the
+/// unregistered curves, ``y_i`` the registered curves and bars their pointwise
+/// means (integrals by Simpson's rule on ``argvals``)::
+///
+///     C_R       = Σ_i ∫ x_i² dt / Σ_i ∫ y_i² dt
+///     MSE_amp   = C_R · (1/n) Σ_i ∫ (y_i − ȳ)² dt
+///     MSE_phase = C_R ∫ ȳ² dt − ∫ x̄² dt
+///     MSE_total = MSE_amp + MSE_phase = (1/n) Σ_i ∫ (x_i − x̄)² dt
+///     R²        = MSE_phase / MSE_total
+///
+/// ``mse_phase`` is not clamped (it can be slightly negative, as in the
+/// reference); ``r_squared`` is 0.0 when ``mse_total == 0`` (scikit-fda gives
+/// NaN). On a uniform grid with an odd number of points this matches
+/// scikit-fda 0.10.1 to ~1e-12; with an even number of points the last
+/// interval is closed with the trapezoidal rule (SciPy's ``simpson`` uses a
+/// Cartwright correction), so the integrals differ slightly.
+///
+/// Relation to ``alignment_quality``: its ``total_variance`` equals
+/// ``mse_total``, but its ``amplitude_variance`` equals ``mse_amplitude / c_r``
+/// (it omits the ``C_R`` factor), its ``phase_variance`` is
+/// ``max(total_variance − amplitude_variance, 0)``, and its
+/// ``phase_amplitude_ratio`` equals ``r_squared`` only when ``c_r == 1``. Use
+/// this function when a Kneip–Ramsay / scikit-fda compatible R² is required.
+///
+/// Parameters
+/// ----------
+/// data : numpy.ndarray
+///     Unregistered curves, shape (n, m).
+/// registered : numpy.ndarray
+///     Registered curves, shape (n, m), e.g. ``aligned_data`` of
+///     ``karcher_mean``.
+/// argvals : numpy.ndarray
+///     Evaluation points, length m (>= 2).
+///
+/// Returns
+/// -------
+/// dict
+///     r_squared, mse_amplitude, mse_phase, mse_total, c_r.
+///
+/// Raises
+/// ------
+/// ValueError
+///     For empty data, mismatched shapes, ``len(argvals) != m``, m < 2, or
+///     registered curves with zero (or non-finite) total L² energy (C_R
+///     undefined).
+#[pyfunction]
+pub fn amplitude_phase_decomposition<'py>(
+    py: Python<'py>,
+    data: PyReadonlyArray2<'py, f64>,
+    registered: PyReadonlyArray2<'py, f64>,
+    argvals: PyReadonlyArray1<'py, f64>,
+) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
+    let x = numpy2d_to_fdmatrix(data)?;
+    let y = numpy2d_to_fdmatrix(registered)?;
+    let av = numpy1d_to_vec(argvals);
+    let r = to_pyresult(fdars_core::alignment::amplitude_phase_decomposition(
+        &x, &y, &av,
+    ))?;
+    let dict = pyo3::types::PyDict::new(py);
+    dict.set_item("r_squared", r.r_squared)?;
+    dict.set_item("mse_amplitude", r.mse_amplitude)?;
+    dict.set_item("mse_phase", r.mse_phase)?;
+    dict.set_item("mse_total", r.mse_total)?;
+    dict.set_item("c_r", r.c_r)?;
     Ok(dict)
 }
 
@@ -1941,6 +2167,15 @@ fn landmark_result_to_dict<'py>(
 ///     Landmark positions for each curve (one list per row of `data`).
 /// target : numpy.ndarray, optional
 ///     Common target landmark positions. Defaults to the per-landmark mean.
+/// strict : bool, optional
+///     Validate the input (default False). With ``strict=True`` inconsistent
+///     input raises ``ValueError`` (fdars-core ``try_landmark_register``):
+///     empty ``data``; ``argvals`` of the wrong length, non-finite or not
+///     strictly increasing; ``len(landmarks) != n``; curves with different
+///     numbers of landmarks; landmarks that are non-finite, outside
+///     ``[argvals[0], argvals[-1]]`` or not strictly increasing; a ``target``
+///     of the wrong length or with such invalid values. On valid input both
+///     settings give bit-identical results.
 ///
 /// Returns
 /// -------
@@ -1950,21 +2185,31 @@ fn landmark_result_to_dict<'py>(
 ///
 /// Notes
 /// -----
-/// Inconsistent input (``len(landmarks) != n``, ``len(argvals) != m`` or an
-/// empty ``data``) raises no error: the curves are returned unchanged with
-/// identity warps on ``[argvals[0], argvals[-1]]``.
+/// With ``strict=False``, inconsistent input (``len(landmarks) != n``,
+/// ``len(argvals) != m`` or an empty ``data``) raises no error: the curves are
+/// returned unchanged with identity warps on ``[argvals[0], argvals[-1]]``.
 #[pyfunction]
-#[pyo3(signature = (data, argvals, landmarks, target=None))]
+#[pyo3(signature = (data, argvals, landmarks, target=None, strict=false))]
 pub fn landmark_register<'py>(
     py: Python<'py>,
     data: PyReadonlyArray2<'py, f64>,
     argvals: PyReadonlyArray1<'py, f64>,
     landmarks: Vec<Vec<f64>>,
     target: Option<Vec<f64>>,
+    strict: bool,
 ) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
     let mat = numpy2d_to_fdmatrix(data)?;
     let av = numpy1d_to_vec(argvals);
-    let result = fdars_core::landmark::landmark_register(&mat, &av, &landmarks, target.as_deref());
+    let result = if strict {
+        to_pyresult(fdars_core::landmark::try_landmark_register(
+            &mat,
+            &av,
+            &landmarks,
+            target.as_deref(),
+        ))?
+    } else {
+        fdars_core::landmark::landmark_register(&mat, &av, &landmarks, target.as_deref())
+    };
     landmark_result_to_dict(py, &result)
 }
 
@@ -1988,13 +2233,21 @@ pub fn landmark_register<'py>(
 ///     ``expected_count`` detected features of each curve, in time order, are
 ///     paired across curves.  Must be >= 1, and every curve must have at least
 ///     that many detected features; otherwise ``ValueError`` is raised.
+/// strict : bool, optional
+///     Validate the input (default False). With ``strict=False`` an empty
+///     ``data`` or ``len(argvals) != m`` returns the curves unchanged with
+///     identity warps. With ``strict=True`` it raises ``ValueError``
+///     (fdars-core ``try_detect_and_register``): empty ``data``; ``argvals``
+///     of the wrong length, non-finite or not strictly increasing; NaN
+///     ``min_prominence``. On valid input both settings give bit-identical
+///     results.
 ///
 /// Returns
 /// -------
 /// dict
 ///     ``registered``, ``gammas``, ``landmarks``, ``target_landmarks``.
 #[pyfunction]
-#[pyo3(signature = (data, argvals, kind="peak", min_prominence=0.0, expected_count=1))]
+#[pyo3(signature = (data, argvals, kind="peak", min_prominence=0.0, expected_count=1, strict=false))]
 pub fn landmark_detect_and_register<'py>(
     py: Python<'py>,
     data: PyReadonlyArray2<'py, f64>,
@@ -2002,6 +2255,7 @@ pub fn landmark_detect_and_register<'py>(
     kind: &str,
     min_prominence: f64,
     expected_count: usize,
+    strict: bool,
 ) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
     let mat = numpy2d_to_fdmatrix(data)?;
     let av = numpy1d_to_vec(argvals);
@@ -2011,8 +2265,17 @@ pub fn landmark_detect_and_register<'py>(
             "expected_count must be >= 1 (0 would register no landmarks)",
         ));
     }
-    let result =
-        fdars_core::landmark::detect_and_register(&mat, &av, k, min_prominence, expected_count);
+    let result = if strict {
+        to_pyresult(fdars_core::landmark::try_detect_and_register(
+            &mat,
+            &av,
+            k,
+            min_prominence,
+            expected_count,
+        ))?
+    } else {
+        fdars_core::landmark::detect_and_register(&mat, &av, k, min_prominence, expected_count)
+    };
     if let Some((i, lms)) = result
         .landmarks
         .iter()
@@ -2455,6 +2718,7 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(peak_persistence, m)?)?;
     m.add_function(wrap_pyfunction!(phase_boxplot, m)?)?;
     m.add_function(wrap_pyfunction!(alignment_quality, m)?)?;
+    m.add_function(wrap_pyfunction!(amplitude_phase_decomposition, m)?)?;
     m.add_function(wrap_pyfunction!(pairwise_consistency, m)?)?;
     m.add_function(wrap_pyfunction!(shape_mean, m)?)?;
     m.add_function(wrap_pyfunction!(shape_self_distance_matrix, m)?)?;

@@ -650,18 +650,34 @@ pub fn align_to_target_with_config<'py>(
     Ok(dict)
 }
 
+/// `ClosedAlignConfig` from a warp optimiser and the `seed_refine` kwarg.
+fn closed_options(
+    warp_optim: fdars_core::alignment::WarpOptimConfig,
+    seed_refine: bool,
+) -> fdars_core::alignment::ClosedAlignConfig {
+    let mut opts = fdars_core::alignment::ClosedAlignConfig::default();
+    opts.warp_optim = warp_optim;
+    opts.seed_refine = seed_refine;
+    opts
+}
+
 /// Align a closed (periodic) curve f2 to f1 with rotation search and a configurable warp optimiser.
 ///
 /// The ``_with_config`` twin of ``elastic_align_pair_closed``; the
 /// warp-optimiser keyword arguments are those of
-/// ``elastic_align_pair_with_config``.
+/// ``elastic_align_pair_with_config``. ``seed_refine`` (default False) adds
+/// the sub-sample circular-shift refinement described in
+/// ``elastic_align_pair_closed`` (fdars-core ``ClosedAlignConfig``); every
+/// refinement evaluation uses the same warp optimiser.
 ///
 /// Returns
 /// -------
 /// dict
-///     f_aligned (m,), gamma (m,), distance, optimal_rotation.
+///     f_aligned (m,), gamma (m,), distance, optimal_rotation,
+///     rotation_offset (fractional shift in samples, 0.0 without
+///     ``seed_refine``).
 #[pyfunction]
-#[pyo3(signature = (f1, f2, argvals, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost="piecewise_linear", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
+#[pyo3(signature = (f1, f2, argvals, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost="piecewise_linear", dp_prune=true, band_frac=0.0, lambda_scale="native", seed_refine=false))]
 pub fn elastic_align_pair_closed_with_config<'py>(
     py: Python<'py>,
     f1: PyReadonlyArray1<'py, f64>,
@@ -678,6 +694,7 @@ pub fn elastic_align_pair_closed_with_config<'py>(
     dp_prune: bool,
     band_frac: f64,
     lambda_scale: &str,
+    seed_refine: bool,
 ) -> PyResult<Bound<'py, PyDict>> {
     let cfg = warp_optim(
         method,
@@ -696,13 +713,19 @@ pub fn elastic_align_pair_closed_with_config<'py>(
     let c2 = numpy1d_to_vec(f2);
     let av = numpy1d_to_vec(argvals);
     let r = to_pyresult(
-        fdars_core::alignment::elastic_align_pair_closed_with_config(&c1, &c2, &av, &cfg),
+        fdars_core::alignment::elastic_align_pair_closed_with_options(
+            &c1,
+            &c2,
+            &av,
+            &closed_options(cfg, seed_refine),
+        ),
     )?;
     let dict = PyDict::new(py);
     dict.set_item("f_aligned", vec_to_numpy1d(py, r.f_aligned))?;
     dict.set_item("gamma", vec_to_numpy1d(py, r.gamma))?;
     dict.set_item("distance", r.distance)?;
     dict.set_item("optimal_rotation", r.optimal_rotation)?;
+    dict.set_item("rotation_offset", r.rotation_offset)?;
     Ok(dict)
 }
 
@@ -710,14 +733,15 @@ pub fn elastic_align_pair_closed_with_config<'py>(
 ///
 /// The ``_with_config`` twin of ``elastic_distance_closed``; the
 /// warp-optimiser keyword arguments are those of
-/// ``elastic_align_pair_with_config``.
+/// ``elastic_align_pair_with_config``. ``seed_refine`` (default False) adds
+/// the sub-sample circular-shift refinement (never increases the distance).
 ///
 /// Returns
 /// -------
 /// float
 ///     Elastic distance minimised over rotations.
 #[pyfunction]
-#[pyo3(signature = (f1, f2, argvals, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost="piecewise_linear", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
+#[pyo3(signature = (f1, f2, argvals, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost="piecewise_linear", dp_prune=true, band_frac=0.0, lambda_scale="native", seed_refine=false))]
 pub fn elastic_distance_closed_with_config(
     f1: PyReadonlyArray1<'_, f64>,
     f2: PyReadonlyArray1<'_, f64>,
@@ -733,6 +757,7 @@ pub fn elastic_distance_closed_with_config(
     dp_prune: bool,
     band_frac: f64,
     lambda_scale: &str,
+    seed_refine: bool,
 ) -> PyResult<f64> {
     let cfg = warp_optim(
         method,
@@ -750,8 +775,11 @@ pub fn elastic_distance_closed_with_config(
     let c1 = numpy1d_to_vec(f1);
     let c2 = numpy1d_to_vec(f2);
     let av = numpy1d_to_vec(argvals);
-    to_pyresult(fdars_core::alignment::elastic_distance_closed_with_config(
-        &c1, &c2, &av, &cfg,
+    to_pyresult(fdars_core::alignment::elastic_distance_closed_with_options(
+        &c1,
+        &c2,
+        &av,
+        &closed_options(cfg, seed_refine),
     ))
 }
 
@@ -759,14 +787,17 @@ pub fn elastic_distance_closed_with_config(
 ///
 /// The ``_with_config`` twin of ``karcher_mean_closed``; the warp-optimiser
 /// keyword arguments are those of ``elastic_align_pair_with_config``.
+/// ``seed_refine`` (default False) applies the sub-sample circular-shift
+/// refinement to every curve-to-mean alignment.
 ///
 /// Returns
 /// -------
 /// dict
 ///     mean (m,), mean_srsf (m,), aligned_data (n, m), gammas (n, m),
-///     rotations (n,), n_iter, converged.
+///     rotations (n,), rotation_offsets (n,; 0.0 without ``seed_refine``),
+///     n_iter, converged.
 #[pyfunction]
-#[pyo3(signature = (data, argvals, max_iter=20, tol=1e-4, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost="piecewise_linear", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
+#[pyo3(signature = (data, argvals, max_iter=20, tol=1e-4, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost="piecewise_linear", dp_prune=true, band_frac=0.0, lambda_scale="native", seed_refine=false))]
 pub fn karcher_mean_closed_with_config<'py>(
     py: Python<'py>,
     data: PyReadonlyArray2<'py, f64>,
@@ -784,6 +815,7 @@ pub fn karcher_mean_closed_with_config<'py>(
     dp_prune: bool,
     band_frac: f64,
     lambda_scale: &str,
+    seed_refine: bool,
 ) -> PyResult<Bound<'py, PyDict>> {
     let cfg = warp_optim(
         method,
@@ -800,8 +832,12 @@ pub fn karcher_mean_closed_with_config<'py>(
     )?;
     let mat = numpy2d_to_fdmatrix(data)?;
     let av = numpy1d_to_vec(argvals);
-    let r = to_pyresult(fdars_core::alignment::karcher_mean_closed_with_config(
-        &mat, &av, max_iter, tol, &cfg,
+    let r = to_pyresult(fdars_core::alignment::karcher_mean_closed_with_options(
+        &mat,
+        &av,
+        max_iter,
+        tol,
+        &closed_options(cfg, seed_refine),
     ))?;
     let dict = karcher_dict(
         py,
@@ -813,6 +849,7 @@ pub fn karcher_mean_closed_with_config<'py>(
         r.converged,
     )?;
     dict.set_item("rotations", usize_vec_to_numpy1d(py, r.rotations))?;
+    dict.set_item("rotation_offsets", vec_to_numpy1d(py, r.rotation_offsets))?;
     Ok(dict)
 }
 
@@ -823,13 +860,24 @@ pub fn karcher_mean_closed_with_config<'py>(
 /// on f2). The warp-optimiser keyword arguments are those of
 /// ``elastic_align_pair_with_config``; ``band_frac`` must be 0.
 ///
+/// ``strict`` (default False): with ``strict=False`` landmark pairs that
+/// cannot be enforced are silently dropped (see ``enforced_landmarks``). With
+/// ``strict=True`` (fdars-core
+/// ``try_elastic_align_pair_constrained_with_config``) the call raises
+/// ``ValueError`` instead for: non-finite argvals or curve values; a landmark
+/// pair that is non-finite, outside the domain, not strictly after the
+/// previous pair in both coordinates, snaps to a grid point on the domain
+/// boundary in only one coordinate, or snaps to the same grid row / column as
+/// the previous pair; ``landmark_targets`` and ``landmark_sources`` of
+/// different lengths. On valid input both settings give bit-identical results.
+///
 /// Returns
 /// -------
 /// dict
 ///     f_aligned (m,), gamma (m,), distance, enforced_landmarks (K, 2) of
 ///     the (target, source) pairs actually enforced after snapping to the grid.
 #[pyfunction]
-#[pyo3(signature = (f1, f2, argvals, landmark_targets, landmark_sources, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost="piecewise_linear", dp_prune=true, band_frac=0.0, lambda_scale="native"))]
+#[pyo3(signature = (f1, f2, argvals, landmark_targets, landmark_sources, method="dp", lambda_=0.0, penalty="l2gam", optim_max_iter=30, scl=3, nbhd_dim=10, dp_scl=1, dp_cost="piecewise_linear", dp_prune=true, band_frac=0.0, lambda_scale="native", strict=false))]
 pub fn elastic_align_pair_constrained_with_config<'py>(
     py: Python<'py>,
     f1: PyReadonlyArray1<'py, f64>,
@@ -848,6 +896,7 @@ pub fn elastic_align_pair_constrained_with_config<'py>(
     dp_prune: bool,
     band_frac: f64,
     lambda_scale: &str,
+    strict: bool,
 ) -> PyResult<Bound<'py, PyDict>> {
     let cfg = warp_optim(
         method,
@@ -867,12 +916,27 @@ pub fn elastic_align_pair_constrained_with_config<'py>(
     let av = numpy1d_to_vec(argvals);
     let lt = landmark_targets.as_array().to_vec();
     let ls = landmark_sources.as_array().to_vec();
+    if strict && lt.len() != ls.len() {
+        return Err(PyValueError::new_err(format!(
+            "landmark_targets has {} values but landmark_sources has {}",
+            lt.len(),
+            ls.len()
+        )));
+    }
     let pairs: Vec<(f64, f64)> = lt.into_iter().zip(ls).collect();
-    let r = to_pyresult(
-        fdars_core::alignment::elastic_align_pair_constrained_with_config(
-            &c1, &c2, &av, &pairs, &cfg,
-        ),
-    )?;
+    let r = if strict {
+        to_pyresult(
+            fdars_core::alignment::try_elastic_align_pair_constrained_with_config(
+                &c1, &c2, &av, &pairs, &cfg,
+            ),
+        )?
+    } else {
+        to_pyresult(
+            fdars_core::alignment::elastic_align_pair_constrained_with_config(
+                &c1, &c2, &av, &pairs, &cfg,
+            ),
+        )?
+    };
     let k = r.enforced_landmarks.len();
     let enforced = PyArray2::from_owned_array(
         py,
