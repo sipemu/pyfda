@@ -1,9 +1,11 @@
 //! Statistical Process Monitoring for functional data.
 
 use crate::convert::*;
+use fdars_core::spm::{LocalResidualChart, LocalResidualConfig, ScanDirection};
 use numpy::{PyArray1, PyArray2, PyReadonlyArray1, PyReadonlyArray2};
+use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
-use pyo3::types::PyList;
+use pyo3::types::{PyDict, PyList};
 
 /// SPM Phase I estimation.
 ///
@@ -1018,6 +1020,262 @@ pub fn spe_multivariate<'py>(
     Ok(vec_to_numpy1d(py, result))
 }
 
+// ---------------------------------------------------------------------------
+// Local residual (sup / scan) monitoring for short events (GH #101)
+// ---------------------------------------------------------------------------
+
+fn scan_direction(direction: &str) -> PyResult<ScanDirection> {
+    match direction {
+        "two_sided" => Ok(ScanDirection::TwoSided),
+        "lower" | "dips" => Ok(ScanDirection::Lower),
+        "upper" | "spikes" => Ok(ScanDirection::Upper),
+        _ => Err(PyValueError::new_err(format!(
+            "direction must be one of 'two_sided', 'lower' ('dips'), 'upper' ('spikes'), \
+             got '{direction}'"
+        ))),
+    }
+}
+
+fn scan_direction_name(direction: ScanDirection) -> &'static str {
+    match direction {
+        ScanDirection::Lower => "lower",
+        ScanDirection::Upper => "upper",
+        _ => "two_sided",
+    }
+}
+
+fn local_chart_dict<'py>(py: Python<'py>, c: &LocalResidualChart) -> PyResult<Bound<'py, PyDict>> {
+    let d = PyDict::new(py);
+    // Embedded SPE / T² chart: the keys of `spm_phase1` (feed them to `spm_monitor`).
+    d.set_item("t2", vec_to_numpy1d(py, c.spm.t2_phase1.clone()))?;
+    d.set_item("spe", vec_to_numpy1d(py, c.spm.spe_phase1.clone()))?;
+    d.set_item("t2_limit", c.spm.t2_limit.ucl)?;
+    d.set_item("spe_limit", c.spm.spe_limit.ucl)?;
+    d.set_item("mean", vec_to_numpy1d(py, c.spm.fpca.mean.clone()))?;
+    d.set_item("loadings", fdmatrix_to_numpy2d(py, &c.spm.fpca.rotation))?;
+    d.set_item("weights", vec_to_numpy1d(py, c.spm.fpca.weights.clone()))?;
+    d.set_item("eigenvalues", vec_to_numpy1d(py, c.spm.eigenvalues.clone()))?;
+    // Local statistics.
+    d.set_item("widths", usize_vec_to_numpy1d(py, c.widths.clone()))?;
+    d.set_item("direction", scan_direction_name(c.config.direction))?;
+    d.set_item("local_alpha", c.config.alpha)?;
+    d.set_item("residual_mean", vec_to_numpy1d(py, c.residual_mean.clone()))?;
+    d.set_item("residual_sd", vec_to_numpy1d(py, c.residual_sd.clone()))?;
+    d.set_item("sup_phase1", vec_to_numpy1d(py, c.sup_phase1.clone()))?;
+    d.set_item(
+        "scan_by_width_phase1",
+        fdmatrix_to_numpy2d(py, &c.scan_by_width_phase1),
+    )?;
+    d.set_item("scan_phase1", vec_to_numpy1d(py, c.scan_phase1.clone()))?;
+    d.set_item("sup_limit", c.sup_limit.ucl)?;
+    d.set_item("scan_limit", c.scan_limit.ucl)?;
+    d.set_item(
+        "scan_width_mean",
+        vec_to_numpy1d(py, c.scan_width_mean.clone()),
+    )?;
+    d.set_item("scan_width_sd", vec_to_numpy1d(py, c.scan_width_sd.clone()))?;
+    d.set_item("false_alarm_rate", c.false_alarm_rate)?;
+    d.set_item("arl0", c.arl0)?;
+    Ok(d)
+}
+
+/// Phase I chart for local residual monitoring (LocalResidualChart).
+///
+/// Returned as ``"chart"`` by ``spm_local_phase1``; pass it to
+/// ``spm_local_monitor``.
+#[pyclass(name = "PyLocalResidualChart")]
+pub struct PyLocalResidualChart {
+    pub inner: LocalResidualChart,
+}
+
+#[pymethods]
+impl PyLocalResidualChart {
+    /// Resolved window widths (grid points).
+    #[getter]
+    pub fn widths<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<i64>> {
+        usize_vec_to_numpy1d(py, self.inner.widths.clone())
+    }
+
+    /// Sup statistic control limit.
+    #[getter]
+    pub fn sup_limit(&self) -> f64 {
+        self.inner.sup_limit.ucl
+    }
+
+    /// Combined scan statistic control limit.
+    #[getter]
+    pub fn scan_limit(&self) -> f64 {
+        self.inner.scan_limit.ucl
+    }
+
+    /// Stated per-curve false-alarm rate of both local charts.
+    #[getter]
+    pub fn false_alarm_rate(&self) -> f64 {
+        self.inner.false_alarm_rate
+    }
+
+    /// The fields of the chart as a dict (as returned by ``spm_local_phase1``).
+    pub fn to_dict<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        local_chart_dict(py, &self.inner)
+    }
+}
+
+/// SPM Phase I with local residual (sup / scan-window) statistics for short events.
+///
+/// Builds the SPE / T² chart exactly as ``spm_phase1`` (same keys, identical
+/// values for the same ``ncomp`` / ``alpha`` and default split) and
+/// calibrates two local statistics of the FPCA reconstruction residual on
+/// the chart's out-of-sample calibration curves: the sup statistic
+/// ``max_t |z(t)|`` of the pointwise-standardised residual and the scan
+/// statistic ``max_w (S_w - a_w) / b_w`` with ``S_w`` the most extreme
+/// standardised window mean of width ``w``. Standardisation and limits use
+/// leave-one-out calibration moments; both limits are the conformal order
+/// statistic ``k = ceil((n_cal + 1)(1 - local_alpha))`` with stated
+/// false-alarm rate ``(n_cal + 1 - k) / (n_cal + 1) <= local_alpha`` and
+/// ``ARL0 = 1 / rate``. fdars-core ``spm_local_phase1``.
+///
+/// Parameters
+/// ----------
+/// data : numpy.ndarray
+///     In-control curves, shape (n, m), finite.
+/// argvals : numpy.ndarray
+///     Evaluation points, length m.
+/// ncomp : int, optional
+///     FPC components of the SPE / T² chart (default 3, as ``spm_phase1``).
+/// alpha : float, optional
+///     Significance level of the SPE / T² limits (default 0.05).
+/// tuning_fraction : float, optional
+///     Share of the curves used for the FPCA (default 0.5); the rest
+///     calibrate the limits.
+/// seed : int, optional
+///     Seed of the tuning / calibration split (default 42).
+/// widths : sequence of int or None, optional
+///     Scan window widths in grid points, each in 1..=m (default None =
+///     1, 2, 4, ... up to max(1, m // 4)).
+/// direction : str, optional
+///     ``"two_sided"`` (default, dips and spikes), ``"lower"`` (alias
+///     ``"dips"``) or ``"upper"`` (alias ``"spikes"``).
+/// local_alpha : float, optional
+///     Nominal per-curve false-alarm rate of both local charts, in (0, 1)
+///     (default 0.05).
+///
+/// Returns
+/// -------
+/// dict
+///     The ``spm_phase1`` keys (``t2``, ``spe`` of the calibration curves,
+///     ``t2_limit``, ``spe_limit``, ``mean``, ``loadings``, ``weights``,
+///     ``eigenvalues``), ``widths``, ``direction``, ``local_alpha``,
+///     ``residual_mean`` / ``residual_sd`` (m,), leave-one-out calibration
+///     ``sup_phase1`` (n_cal,), ``scan_by_width_phase1`` (n_cal, n_widths),
+///     ``scan_phase1`` (n_cal,), ``sup_limit``, ``scan_limit``,
+///     ``scan_width_mean`` / ``scan_width_sd`` (n_widths,),
+///     ``false_alarm_rate``, ``arl0`` and ``chart``
+///     (``PyLocalResidualChart`` for ``spm_local_monitor``).
+///
+/// Raises
+/// ------
+/// ValueError
+///     For non-finite data, ``local_alpha`` outside (0, 1), a width outside
+///     1..=m, an unknown ``direction``, a calibration set smaller than
+///     ``max(3, ceil((n_cal + 1)(1 - local_alpha)))``, all-zero calibration
+///     residuals, or the errors of ``spm_phase1``.
+#[pyfunction]
+#[pyo3(signature = (data, argvals, ncomp=3, alpha=0.05, tuning_fraction=0.5, seed=42, widths=None, direction="two_sided", local_alpha=0.05))]
+pub fn spm_local_phase1<'py>(
+    py: Python<'py>,
+    data: PyReadonlyArray2<'py, f64>,
+    argvals: PyReadonlyArray1<'py, f64>,
+    ncomp: usize,
+    alpha: f64,
+    tuning_fraction: f64,
+    seed: u64,
+    widths: Option<Vec<usize>>,
+    direction: &str,
+    local_alpha: f64,
+) -> PyResult<Bound<'py, PyDict>> {
+    let mut local = LocalResidualConfig::default();
+    local.widths = widths.unwrap_or_default();
+    local.direction = scan_direction(direction)?;
+    local.alpha = local_alpha;
+    let mut config = fdars_core::spm::SpmConfig::default();
+    config.ncomp = ncomp;
+    config.alpha = alpha;
+    config.tuning_fraction = tuning_fraction;
+    config.seed = seed;
+    let mat = numpy2d_to_fdmatrix(data)?;
+    let av = numpy1d_to_vec(argvals);
+    let chart = to_pyresult(fdars_core::spm::spm_local_phase1(
+        &mat, &av, &config, &local,
+    ))?;
+    let d = local_chart_dict(py, &chart)?;
+    d.set_item("chart", Py::new(py, PyLocalResidualChart { inner: chart })?)?;
+    Ok(d)
+}
+
+/// Monitor new curves with the local residual (sup / scan) statistics.
+///
+/// Also runs ``spm_monitor`` on the embedded SPE / T² chart (identical
+/// ``t2`` / ``spe`` / alarms). fdars-core ``spm_local_monitor``.
+///
+/// Parameters
+/// ----------
+/// chart : PyLocalResidualChart
+///     The ``"chart"`` of ``spm_local_phase1``.
+/// new_data : numpy.ndarray
+///     New curves, shape (n_new, m), finite.
+/// argvals : numpy.ndarray
+///     Evaluation points, length m.
+///
+/// Returns
+/// -------
+/// dict
+///     ``t2``, ``spe``, ``t2_alarm``, ``spe_alarm`` (as ``spm_monitor``),
+///     ``scores`` (n_new, ncomp), ``standardized_residuals`` (n_new, m),
+///     ``sup_stat``, ``sup_limit``, ``sup_alarm`` (``sup_stat >
+///     sup_limit``), ``sup_argmax`` (grid index), ``scan_stat``,
+///     ``scan_limit``, ``scan_alarm``, ``scan_width``, ``scan_start``,
+///     ``scan_end`` (inclusive grid indices of the most extreme window) and
+///     ``scan_by_width`` (n_new, n_widths) raw per-width ``S_w``.
+///
+/// Raises
+/// ------
+/// ValueError
+///     When ``new_data`` / ``argvals`` do not match the chart's grid or
+///     ``new_data`` is not finite.
+#[pyfunction]
+pub fn spm_local_monitor<'py>(
+    py: Python<'py>,
+    chart: &PyLocalResidualChart,
+    new_data: PyReadonlyArray2<'py, f64>,
+    argvals: PyReadonlyArray1<'py, f64>,
+) -> PyResult<Bound<'py, PyDict>> {
+    let nd = numpy2d_to_fdmatrix(new_data)?;
+    let av = numpy1d_to_vec(argvals);
+    let r = to_pyresult(fdars_core::spm::spm_local_monitor(&chart.inner, &nd, &av))?;
+    let d = PyDict::new(py);
+    d.set_item("t2", vec_to_numpy1d(py, r.spm.t2))?;
+    d.set_item("spe", vec_to_numpy1d(py, r.spm.spe))?;
+    d.set_item("t2_alarm", bool_vec_to_numpy1d(py, r.spm.t2_alarm))?;
+    d.set_item("spe_alarm", bool_vec_to_numpy1d(py, r.spm.spe_alarm))?;
+    d.set_item("scores", fdmatrix_to_numpy2d(py, &r.spm.scores))?;
+    d.set_item(
+        "standardized_residuals",
+        fdmatrix_to_numpy2d(py, &r.standardized_residuals),
+    )?;
+    d.set_item("sup_stat", vec_to_numpy1d(py, r.sup_stat))?;
+    d.set_item("sup_limit", r.sup_limit)?;
+    d.set_item("sup_alarm", bool_vec_to_numpy1d(py, r.sup_alarm))?;
+    d.set_item("sup_argmax", usize_vec_to_numpy1d(py, r.sup_argmax))?;
+    d.set_item("scan_stat", vec_to_numpy1d(py, r.scan_stat))?;
+    d.set_item("scan_limit", r.scan_limit)?;
+    d.set_item("scan_alarm", bool_vec_to_numpy1d(py, r.scan_alarm))?;
+    d.set_item("scan_width", usize_vec_to_numpy1d(py, r.scan_width))?;
+    d.set_item("scan_start", usize_vec_to_numpy1d(py, r.scan_start))?;
+    d.set_item("scan_end", usize_vec_to_numpy1d(py, r.scan_end))?;
+    d.set_item("scan_by_width", fdmatrix_to_numpy2d(py, &r.scan_by_width))?;
+    Ok(d)
+}
+
 pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(spm_cusum, m)?)?;
     m.add_function(wrap_pyfunction!(spm_ewma, m)?)?;
@@ -1025,6 +1283,9 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(spe_limit_robust, m)?)?;
     m.add_function(wrap_pyfunction!(spm_phase1, m)?)?;
     m.add_function(wrap_pyfunction!(spm_monitor, m)?)?;
+    m.add_function(wrap_pyfunction!(spm_local_phase1, m)?)?;
+    m.add_function(wrap_pyfunction!(spm_local_monitor, m)?)?;
+    m.add_class::<PyLocalResidualChart>()?;
     m.add_function(wrap_pyfunction!(hotelling_t2, m)?)?;
     m.add_function(wrap_pyfunction!(hotelling_t2_regularized, m)?)?;
     m.add_function(wrap_pyfunction!(t2_control_limit, m)?)?;
