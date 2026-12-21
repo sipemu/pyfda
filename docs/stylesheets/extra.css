@@ -6,6 +6,13 @@
   height: auto;
   margin: 1.5rem auto 2rem;
 }
+/* The diagrams are drawn for a light page: give them one in dark mode */
+[data-md-color-scheme="slate"] .fdars-diagram {
+  box-sizing: border-box;
+  background: #fff;
+  border-radius: 8px;
+  padding: 0.5rem;
+}
 
 /* ===== Build-time figures (inline SVG from markdown-exec) ===== */
 .fdars-figure {
