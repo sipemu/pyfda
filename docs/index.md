@@ -6,334 +6,248 @@ hide:
 
 <div class="fdars-hero" markdown>
 <div class="fdars-hero__text" markdown>
-<div class="fdars-hero__eyebrow">Functional data analysis · Rust-powered</div>
-<h1 class="fdars-hero__title">fdars</h1>
+<div class="fdars-hero__eyebrow">Functional data analysis · v0.15</div>
+<h1 class="fdars-hero__title">fdars<span aria-hidden="true">.</span></h1>
 <p class="fdars-hero__tagline">
-Treat entire curves, spectra, and trajectories as single observations &mdash;
-then smooth, align, decompose, and model them at native speed.
+Treat curves, spectra and trajectories as single observations &mdash;
+then smooth, register, test, model and monitor them. A Rust core
+(<code>fdars-core</code>) behind a NumPy interface.
 </p>
 <div class="fdars-hero__install">pip install fdars</div>
 <div class="fdars-hero__cta" markdown>
 [Get started](learn/introduction.md){ .md-button .md-button--primary }
-[Quick example](#quick-example){ .md-button }
+[Worked examples](examples/index.md){ .md-button }
 [GitHub](https://github.com/sipemu/pyfda){ .md-button }
 </div>
-<div class="fdars-hero__pills">
-<span>17 modules</span>
-<span>abi3 wheels</span>
-<span>NumPy-native</span>
-</div>
+<dl class="fdars-hero__stats">
+<div><dt>30</dt><dd>analysis submodules</dd></div>
+<div><dt>571</dt><dd>public callables</dd></div>
+<div><dt>28</dt><dd>scikit-learn estimators</dd></div>
+<div><dt>0.49.1</dt><dd>fdars-core (Rust)</dd></div>
+</dl>
 </div>
 </div>
 
 <div class="fdars-features" markdown>
 <div class="fdars-feature" markdown>
-<div class="fdars-feature__title">Native speed</div>
-<p class="fdars-feature__desc">Every method crosses into compiled Rust via PyO3 — no Python loop over your curves, with parallelism where it counts.</p>
+<div class="fdars-feature__title">Rust core, Python surface</div>
+<p class="fdars-feature__desc">Every numerical method runs in compiled <code>fdars-core</code> via PyO3, the engine behind the <a href="https://github.com/sipemu/fdars">fdars R package</a>. Arrays in, arrays out.</p>
 </div>
 <div class="fdars-feature" markdown>
-<div class="fdars-feature__title">A full toolbox</div>
-<p class="fdars-feature__desc">FPCA, elastic alignment, functional regression, depth, clustering, process monitoring, conformal — 17 modules.</p>
+<div class="fdars-feature__title">The whole FDA workflow</div>
+<p class="fdars-feature__desc">Smoothing, FPCA, elastic alignment, depth and outliers, functional regression, permutation inference, conformal prediction, process monitoring.</p>
 </div>
 <div class="fdars-feature" markdown>
-<div class="fdars-feature__title">Built on Rust</div>
-<p class="fdars-feature__desc">Powered by the <code>fdars-core</code> engine that also drives the <a href="https://github.com/sipemu/fdars">fdars R package</a>.</p>
+<div class="fdars-feature__title">Fits your stack</div>
+<p class="fdars-feature__desc">28 estimators in <code>fdars.sklearn</code> pass scikit-learn's full <code>check_estimator</code> suite, so they drop into <code>Pipeline</code> and <code>GridSearchCV</code>.</p>
 </div>
 <div class="fdars-feature" markdown>
-<div class="fdars-feature__title">NumPy-native</div>
-<p class="fdars-feature__desc">Plain <code>ndarray</code> in, <code>ndarray</code> out. Pre-built wheels for Linux, macOS &amp; Windows; NumPy is the only runtime dependency.</p>
+<div class="fdars-feature__title">Traceable methods</div>
+<p class="fdars-feature__desc">Method pages explain the estimator and cite its sources; the <a href="references/">references map</a> links methods to their literature.</p>
 </div>
 </div>
 
----
+## Twenty-five curves, one shape { #quick-example }
 
-## The `Fdata` Class
+Each curve is the same two-peak template, run on its own clock and rescaled.
+The cross-sectional mean blurs the peaks; the elastic (Fisher–Rao) Karcher mean
+separates timing (phase) from height (amplitude) and recovers the shape.
 
-The central object in fdars is **`Fdata`** -- a functional data container that
-bundles observation data, evaluation grid, identifiers, and per-observation
-metadata into a single object (mirroring the R package's `fdata` class).
-
-```python
+```python exec="1" source="above" result="text" session="home"
 import numpy as np
-import pandas as pd
 from fdars import Fdata
+from fdars.alignment import karcher_mean
 
-# Create functional data from a (n_obs, n_points) array + grid
-t = np.linspace(0, 1, 100)
-X = np.random.randn(30, 100)
+rng = np.random.default_rng(7)
+t = np.linspace(0, 1, 150)
+template = (np.exp(-((t - 0.35) / 0.08) ** 2)
+            + 0.6 * np.exp(-((t - 0.7) / 0.06) ** 2))
 
-# Attach metadata as a pandas DataFrame
-meta = pd.DataFrame({
-    "group": ["control"] * 15 + ["treatment"] * 15,
-    "age": np.random.randint(20, 60, 30),
-})
-fd = Fdata(X, argvals=t, metadata=meta)
-fd
-# Fdata (1D)  –  30 obs × 100 points  –  range [0.0, 1.0]  –  metadata: group, age
+curves = [rng.uniform(0.8, 1.2)                     # amplitude
+          * np.interp(t ** rng.uniform(0.6, 1.6),   # random time warp
+                      t, template)
+          for _ in range(25)]
+fd = Fdata(np.array(curves), argvals=t)
+print(fd)
 
-# Methods delegate to the Rust backend
-mu = fd.mean()                     # pointwise mean
-fd_c = fd.center()                 # centered Fdata
-d1 = fd.deriv(nderiv=1)            # first derivative (returns Fdata)
-norms = fd.norm(p=2.0)             # L2 norms per curve
-depths = fd.depth("fraiman_muniz") # depth values
-D = fd.distance(method="lp")       # self-distance matrix
-
-# Subset -- metadata DataFrame and IDs are preserved
-fd_sub = fd[0:10]
-fd_sub.metadata  # DataFrame with 10 rows
+res = karcher_mean(fd.data, fd.argvals, max_iter=60)
+aligned = res["aligned_data"]
+print("converged:", res["converged"])
+print(f"mean pointwise variance  raw {fd.data.var(0).mean():.4f}"
+      f"  ->  aligned {aligned.var(0).mean():.4f}")
 ```
 
-See the [Fdata reference](reference/fdata.md) and
-[Introduction](learn/introduction.md) for a full walkthrough.
+```python exec="1" html="1" session="home"
+from docs_fig import fig, render
 
----
-
-<!-- ===== Learn ===== -->
-<div class="fdars-section-heading fdars-learn">Learn</div>
-<p class="fdars-section-desc">Tutorials and guides to get started with functional data analysis in Python.</p>
-
-<div class="fdars-gallery fdars-sec-learn">
-<a class="fdars-gallery-item" href="learn/introduction/">
-<img class="fdars-gallery-thumb" src="assets/thumb/introduction.svg" alt="">
-<div class="fdars-gallery-title">Introduction to fdars</div>
-<div class="fdars-gallery-desc">What is FDA? Core concepts, data layout, and your first analysis with fdars.</div>
-</a>
-<a class="fdars-gallery-item" href="learn/simulation/">
-<img class="fdars-gallery-thumb" src="assets/thumb/simulation.svg" alt="">
-<div class="fdars-gallery-title">Simulation Toolbox</div>
-<div class="fdars-gallery-desc">Generate synthetic curves with Karhunen-Loeve expansions and Gaussian processes.</div>
-</a>
-<a class="fdars-gallery-item" href="learn/smoothing/">
-<img class="fdars-gallery-thumb" src="assets/thumb/smoothing.svg" alt="">
-<div class="fdars-gallery-title">Smoothing</div>
-<div class="fdars-gallery-desc">Nadaraya-Watson, local polynomial, k-NN, and basis smoothing with automatic bandwidth selection.</div>
-</a>
-<a class="fdars-gallery-item" href="learn/derivatives/">
-<img class="fdars-gallery-thumb" src="assets/thumb/derivatives.svg" alt="">
-<div class="fdars-gallery-title">Working with Derivatives</div>
-<div class="fdars-gallery-desc">Compute first, second, and higher-order derivatives of functional data.</div>
-</a>
-</div>
-
-<!-- ===== Represent ===== -->
-<div class="fdars-section-heading fdars-represent">Represent</div>
-<p class="fdars-section-desc">Basis expansions, dimensionality reduction, depth, and distances for functional data.</p>
-
-<div class="fdars-gallery fdars-sec-represent">
-<a class="fdars-gallery-item" href="represent/fpca/">
-<img class="fdars-gallery-thumb" src="assets/thumb/fpca.svg" alt="">
-<div class="fdars-gallery-title">Functional PCA</div>
-<div class="fdars-gallery-desc">Extract dominant modes of variation with weighted FPCA.</div>
-</a>
-<a class="fdars-gallery-item" href="represent/basis-representation/">
-<img class="fdars-gallery-thumb" src="assets/thumb/basis-representation.svg" alt="">
-<div class="fdars-gallery-title">Basis Representation</div>
-<div class="fdars-gallery-desc">B-spline, Fourier, and P-spline basis expansions with automatic selection.</div>
-</a>
-<a class="fdars-gallery-item" href="represent/depth-functions/">
-<img class="fdars-gallery-thumb" src="assets/thumb/depth-functions.svg" alt="">
-<div class="fdars-gallery-title">Depth Functions</div>
-<div class="fdars-gallery-desc">Fraiman-Muniz, band, modal, random projection, Tukey, and spatial depth.</div>
-</a>
-<a class="fdars-gallery-item" href="represent/distance-metrics/">
-<img class="fdars-gallery-thumb" src="assets/thumb/distance-metrics.svg" alt="">
-<div class="fdars-gallery-title">Distance Metrics</div>
-<div class="fdars-gallery-desc">Lp, Hausdorff, DTW, Soft-DTW, Fourier, and horizontal-shift distances.</div>
-</a>
-</div>
-
-<!-- ===== Align ===== -->
-<div class="fdars-section-heading fdars-align">Align</div>
-<p class="fdars-section-desc">Curve registration and elastic alignment methods.</p>
-
-<div class="fdars-gallery fdars-sec-align">
-<a class="fdars-gallery-item" href="align/elastic-alignment/">
-<img class="fdars-gallery-thumb" src="assets/thumb/elastic-alignment.svg" alt="">
-<div class="fdars-gallery-title">Elastic Alignment</div>
-<div class="fdars-gallery-desc">SRSF-based alignment, Karcher mean, and elastic FPCA.</div>
-</a>
-<a class="fdars-gallery-item" href="align/shape-analysis/">
-<img class="fdars-gallery-thumb" src="assets/thumb/shape-analysis.svg" alt="">
-<div class="fdars-gallery-title">Shape Analysis</div>
-<div class="fdars-gallery-desc">Shape-preserving registration and geodesic computations.</div>
-</a>
-</div>
-
-<!-- ===== Regression ===== -->
-<div class="fdars-section-heading fdars-regression">Regression</div>
-<p class="fdars-section-desc">Functional regression, classification, and prediction.</p>
-
-<div class="fdars-gallery fdars-sec-regression">
-<a class="fdars-gallery-item" href="regression/scalar-on-function/">
-<img class="fdars-gallery-thumb" src="assets/thumb/scalar-on-function.svg" alt="">
-<div class="fdars-gallery-title">Scalar-on-Function</div>
-<div class="fdars-gallery-desc">FPC linear, PLS, and nonparametric regression with a scalar response.</div>
-</a>
-<a class="fdars-gallery-item" href="regression/function-on-scalar/">
-<img class="fdars-gallery-thumb" src="assets/thumb/function-on-scalar.svg" alt="">
-<div class="fdars-gallery-title">Function-on-Scalar</div>
-<div class="fdars-gallery-desc">FOSR and FANOVA for predicting functional responses.</div>
-</a>
-<a class="fdars-gallery-item" href="regression/classification/">
-<img class="fdars-gallery-thumb" src="assets/thumb/classification.svg" alt="">
-<div class="fdars-gallery-title">Classification</div>
-<div class="fdars-gallery-desc">LDA, QDA, k-NN, and kernel classifiers with cross-validation.</div>
-</a>
-<a class="fdars-gallery-item" href="regression/elastic-regression/">
-<img class="fdars-gallery-thumb" src="assets/thumb/elastic-regression.svg" alt="">
-<div class="fdars-gallery-title">Elastic Regression</div>
-<div class="fdars-gallery-desc">Regression models in the SRSF space for phase-invariant prediction.</div>
-</a>
-<a class="fdars-gallery-item" href="regression/explainability/">
-<img class="fdars-gallery-thumb" src="assets/thumb/explainability.svg" alt="">
-<div class="fdars-gallery-title">Explainability</div>
-<div class="fdars-gallery-desc">SHAP, PDP, permutation importance, and significant region detection.</div>
-</a>
-<a class="fdars-gallery-item" href="regression/conformal-prediction/">
-<img class="fdars-gallery-thumb" src="assets/thumb/conformal-prediction.svg" alt="">
-<div class="fdars-gallery-title">Conformal Prediction</div>
-<div class="fdars-gallery-desc">Distribution-free split-conformal prediction intervals and sets, including for partially observed curves.</div>
-</a>
-<a class="fdars-gallery-item" href="regression/robust-regression/">
-<img class="fdars-gallery-thumb" src="assets/thumb/robust-regression.svg" alt="">
-<div class="fdars-gallery-title">Robust Regression</div>
-<div class="fdars-gallery-desc">Depth-weighted and trimmed regression resistant to outliers.</div>
-</a>
-</div>
-
-<!-- ===== Monitoring ===== -->
-<div class="fdars-section-heading fdars-monitoring">Monitoring</div>
-<p class="fdars-section-desc">Statistical process monitoring for functional profiles.</p>
-
-<div class="fdars-gallery fdars-sec-monitoring">
-<a class="fdars-gallery-item" href="monitoring/spm/">
-<img class="fdars-gallery-thumb" src="assets/thumb/process-monitoring.svg" alt="">
-<div class="fdars-gallery-title">Process Monitoring</div>
-<div class="fdars-gallery-desc">Phase I/II control charts, EWMA, CUSUM for functional quality profiles.</div>
-</a>
-</div>
-
-<!-- ===== Analyze ===== -->
-<div class="fdars-section-heading fdars-analyze">Analyze</div>
-<p class="fdars-section-desc">Clustering, outlier detection, tolerance bands, and seasonal decomposition.</p>
-
-<div class="fdars-gallery fdars-sec-analyze">
-<a class="fdars-gallery-item" href="analyze/clustering/">
-<img class="fdars-gallery-thumb" src="assets/thumb/clustering.svg" alt="">
-<div class="fdars-gallery-title">Clustering</div>
-<div class="fdars-gallery-desc">K-means, fuzzy c-means, and GMM clustering for functional data.</div>
-</a>
-<a class="fdars-gallery-item" href="analyze/outlier-detection/">
-<img class="fdars-gallery-thumb" src="assets/thumb/outlier-detection.svg" alt="">
-<div class="fdars-gallery-title">Outlier Detection</div>
-<div class="fdars-gallery-desc">LRT, outliergram, and magnitude-shape methods for anomaly detection.</div>
-</a>
-<a class="fdars-gallery-item" href="analyze/tolerance-bands/">
-<img class="fdars-gallery-thumb" src="assets/thumb/tolerance-bands.svg" alt="">
-<div class="fdars-gallery-title">Tolerance Bands</div>
-<div class="fdars-gallery-desc">FPCA-based tolerance bands, conformal bands, and Degras SCBs.</div>
-</a>
-<a class="fdars-gallery-item" href="analyze/seasonal-analysis/">
-<img class="fdars-gallery-thumb" src="assets/thumb/seasonal-analysis.svg" alt="">
-<div class="fdars-gallery-title">Seasonal Analysis</div>
-<div class="fdars-gallery-desc">SAZED, autoperiod, STL, and peak detection for periodic functional data.</div>
-</a>
-<a class="fdars-gallery-item" href="analyze/equivalence-testing/">
-<img class="fdars-gallery-thumb" src="assets/thumb/equivalence-testing.svg" alt="">
-<div class="fdars-gallery-title">Equivalence Testing</div>
-<div class="fdars-gallery-desc">TOST-based equivalence tests for functional means.</div>
-</a>
-<a class="fdars-gallery-item" href="analyze/covariance-functions/">
-<img class="fdars-gallery-thumb" src="assets/thumb/covariance-functions.svg" alt="">
-<div class="fdars-gallery-title">Covariance Functions</div>
-<div class="fdars-gallery-desc">Gaussian, exponential, Matern, and periodic covariance kernels.</div>
-</a>
-</div>
-
----
-
-## Installation
-
-```bash
-pip install fdars
+f, (a1, a2) = fig(ncols=2, figsize=(8.2, 3.4), sharey=True)
+a1.plot(t, fd.data.T, color="#3f51b5", lw=0.9, alpha=0.45)
+a1.plot(t, fd.data.mean(0), color="#dc3545", lw=2.6, label="cross-sectional mean")
+a1.set(title="Observed", xlabel="t", ylabel="f(t)")
+a1.legend(loc="upper right", fontsize=8.5)
+a2.plot(t, aligned.T, color="#198754", lw=0.9, alpha=0.45)
+a2.plot(t, res["mean"], color="#e8710a", lw=2.6, label="Karcher mean")
+a2.set(title="Elastically aligned", xlabel="t")
+a2.legend(loc="upper right", fontsize=8.5)
+print(render(f))
 ```
 
-fdars ships pre-built wheels for Linux, macOS, and Windows on Python 3.9+.
-The only runtime dependency is **NumPy**.
+Next: [how elastic alignment works](align/elastic-alignment.md) ·
+[which registration method to use](align/choosing-a-method.md)
 
-!!! tip "Development install"
-    To build from source (requires a Rust toolchain):
+## What you can do
+
+<div class="fdars-areas">
+<a class="fdars-area" style="--area:#198754" href="represent/">
+<img aria-hidden="true" src="assets/thumb/fpca.svg" alt="">
+<span class="fdars-area__title">Represent</span>
+<span class="fdars-area__desc">Basis expansions, FPCA (classic, elastic, PACE for sparse curves), depth, distances and DTW.</span>
+</a>
+<a class="fdars-area" style="--area:#fd7e14" href="align/">
+<img aria-hidden="true" src="assets/thumb/elastic-alignment.svg" alt="">
+<span class="fdars-area__title">Align</span>
+<span class="fdars-area__desc">Shift, affine, landmark, continuous and elastic registration; shapes of curves in R<sup>d</sup>.</span>
+</a>
+<a class="fdars-area" style="--area:#6f42c1" href="analyze/">
+<img aria-hidden="true" src="assets/thumb/clustering.svg" alt="">
+<span class="fdars-area__title">Analyze</span>
+<span class="fdars-area__desc">Clustering, outlier detection, tolerance bands, functional time series, seasonality.</span>
+</a>
+<a class="fdars-area" style="--area:#dc3545" href="regression/">
+<img aria-hidden="true" src="assets/thumb/scalar-on-function.svg" alt="">
+<span class="fdars-area__title">Regression</span>
+<span class="fdars-area__desc">Scalar-on-function, function-on-scalar and function-on-function models, classification, conformal prediction.</span>
+</a>
+<a class="fdars-area" style="--area:#0f8b8d" href="inference/functional-inference/">
+<img aria-hidden="true" src="assets/thumb/inference.svg" alt="">
+<span class="fdars-area__title">Inference</span>
+<span class="fdars-area__desc">Two-sample tests, simultaneous bands, FANOVA, PERMANOVA, interval-wise testing.</span>
+</a>
+<a class="fdars-area" style="--area:#6610f2" href="monitoring/">
+<img aria-hidden="true" src="assets/thumb/process-monitoring.svg" alt="">
+<span class="fdars-area__title">Monitoring</span>
+<span class="fdars-area__desc">Phase I/II control charts for profiles: T², SPE, EWMA, run rules, local residual charts.</span>
+</a>
+<a class="fdars-area" style="--area:#d63384" href="advisor/">
+<img aria-hidden="true" src="assets/thumb/advisor.svg" alt="">
+<span class="fdars-area__title">AI Advisor</span>
+<span class="fdars-area__desc">Diagnostics computed by fdars, interpreted by an LLM that may only cite those numbers.</span>
+</a>
+<a class="fdars-area" style="--area:#3f51b5" href="sklearn/">
+<img aria-hidden="true" src="assets/thumb/sklearn.svg" alt="">
+<span class="fdars-area__title">scikit-learn</span>
+<span class="fdars-area__desc">Smoothers, FPCA transformers, regressors, classifiers and clusterers as estimators.</span>
+</a>
+</div>
+
+## New in 0.15
+
+<div class="fdars-news">
+<a href="align/elastic-optimisers/#dynamic-programming-methoddp">
+<strong>fdasrvf 2.6.0 default DP</strong>
+<span>Elastic alignment now defaults to <code>nbhd_dim=10</code> with a piecewise-linear edge cost; the earlier default is one keyword away.</span>
+</a>
+<a href="inference/interval-inference/#choosing-nbasis-automatically">
+<strong>ITP chooses <code>nbasis</code></strong>
+<span><code>nbasis_selection="auto"</code> (GCV floor, finest supported basis) and a ladder over all candidates as a sensitivity check.</span>
+</a>
+<a href="inference/functional-inference/#energy-test-any-difference-in-distribution">
+<strong>Energy test &amp; PERMDISP</strong>
+<span>Test any difference in distribution, or in dispersion alone; PERMANOVA gains blocked permutations via <code>strata</code>.</span>
+</a>
+<a href="align/alignment-comparison/#kneipramsay-decomposition-amplitude_phase_decomposition">
+<strong>Kneip–Ramsay decomposition</strong>
+<span><code>amplitude_phase_decomposition</code> splits the variance into amplitude and phase parts after registration.</span>
+</a>
+<a href="analyze/tolerance-bands/#elastic-pca-tolerance-region-fdasrvf-pcatb">
+<strong>Elastic PCA tolerance region</strong>
+<span>The region of fdasrvf's <code>pcaTB</code>, in joint amplitude and phase principal components.</span>
+</a>
+<a href="monitoring/advanced-spm/#local-residual-charts-for-short-events">
+<strong>Local SPM charts</strong>
+<span>Sup and scan statistics of the standardised residual catch short events that SPE averages away.</span>
+</a>
+</div>
+
+## Worked examples on real data
+
+<div class="fdars-gallery fdars-gallery--compact fdars-sec-examples">
+<a class="fdars-gallery-item" href="examples/growth-alignment/">
+<img class="fdars-gallery-thumb" aria-hidden="true" src="assets/thumb/ex-growth-alignment.svg" alt="">
+<div class="fdars-gallery-title">Berkeley growth</div>
+<div class="fdars-gallery-desc">Aligning the pubertal growth spurt across 93 children.</div>
+</a>
+<a class="fdars-gallery-item" href="examples/tecator-regression/">
+<img class="fdars-gallery-thumb" aria-hidden="true" src="assets/thumb/ex-tecator-regression.svg" alt="">
+<div class="fdars-gallery-title">Tecator spectra</div>
+<div class="fdars-gallery-desc">Predicting fat content from absorbance spectra.</div>
+</a>
+<a class="fdars-gallery-item" href="examples/canadian-weather/">
+<img class="fdars-gallery-thumb" aria-hidden="true" src="assets/thumb/ex-canadian-weather.svg" alt="">
+<div class="fdars-gallery-title">Canadian weather</div>
+<div class="fdars-gallery-desc">FPCA and clustering of temperature curves.</div>
+</a>
+<a class="fdars-gallery-item" href="examples/biopharma-monitoring/">
+<img class="fdars-gallery-thumb" aria-hidden="true" src="assets/thumb/ex-biopharma-monitoring.svg" alt="">
+<div class="fdars-gallery-title">Penicillin batches</div>
+<div class="fdars-gallery-desc">Control charts for simulated fed-batch fermentation runs.</div>
+</a>
+</div>
+
+[All 24 worked examples](examples/index.md){ .md-button }
+
+## Install
+
+=== "pip"
+
     ```bash
-    git clone https://github.com/sipemu/pyfda.git
-    cd fdars
-    pip install maturin
-    maturin develop --release
+    pip install fdars
     ```
 
----
+=== "with extras"
 
-## Quick Example
+    ```bash
+    pip install "fdars[plot,sklearn]"   # matplotlib plotting, scikit-learn estimators
+    pip install "fdars[advisor]"        # AI advisor (Anthropic; also [openai], [gemini], [ollama])
+    ```
 
-A minimal end-to-end workflow: create an `Fdata` object, compute depth
-rankings, and cluster.
+=== "from source"
 
-```python
-import numpy as np
-import pandas as pd
-from fdars import Fdata
-from fdars.simulation import simulate
-from fdars.clustering import kmeans_fd
+    ```bash
+    git clone https://github.com/sipemu/pyfda.git
+    cd pyfda
+    pip install maturin
+    maturin develop --release   # needs a Rust toolchain
+    ```
 
-# 1. Simulate 60 curves on a regular grid
-argvals = np.linspace(0, 1, 100)
-data = simulate(n=60, argvals=argvals, n_basis=7, seed=42)
+Pre-built abi3 wheels for Linux, macOS and Windows cover Python 3.9 and later;
+the runtime dependencies are NumPy and pandas.
 
-# 2. Wrap in an Fdata object with metadata
-meta = pd.DataFrame({"batch": np.repeat(["A", "B", "C"], 20)})
-fd = Fdata(data, argvals=argvals, metadata=meta)
-print(fd)
-# Fdata (1D)  –  60 obs × 100 points  –  range [0.0, 1.0]  –  metadata: batch
+<div class="fdars-next" markdown>
+<div markdown>
+**New to FDA?** Start with the [introduction](learn/introduction.md):
+curves as observations, the `Fdata` container, first plots.
+</div>
+<div markdown>
+**Registering curves?** The [method chooser](align/choosing-a-method.md)
+picks between shift, landmark, continuous and elastic registration.
+</div>
+<div markdown>
+**Looking for a function?** Browse the [API reference](reference/index.md)
+or the [capability map](ai-capability-map.md) of all 571 callables.
+</div>
+</div>
 
-# 3. Rank curves by Fraiman-Muniz depth
-depths = fd.depth("fraiman_muniz")
-deepest = np.argmax(depths)
-print(f"Most central curve: {deepest}, depth = {depths[deepest]:.4f}")
+## Cite fdars
 
-# 4. Center the data
-fd_c = fd.center()     # returns Fdata with metadata preserved
+If fdars contributes to your work, please cite the software paper
+(metadata in [`CITATION.cff`](https://github.com/sipemu/pyfda/blob/main/CITATION.cff)):
 
-# 5. Cluster into 3 groups
-result = kmeans_fd(fd.data, fd.argvals, k=3, seed=0)
-print(f"Cluster sizes: {np.bincount(result['cluster'])}")
+```bibtex
+@article{mueller2026fdars,
+  title   = {fdars: Functional Data Analysis in Rust with Python Bindings},
+  author  = {M{\"u}ller, Simon},
+  journal = {arXiv preprint},
+  year    = {2026}
+}
 ```
-
-!!! info "Rust under the hood"
-    Every method call on `Fdata` crosses into compiled Rust code via
-    [PyO3](https://pyo3.rs).  There is no Python loop over the 60
-    curves -- the entire computation runs at native speed with
-    multithreaded parallelism where applicable.
-
----
-
-## Package Modules
-
-| Module | Description |
-|--------|-------------|
-| [`fdars.Fdata`](reference/fdata.md) | **Functional data container** — the main entry point (1D curves, 2D surfaces, metadata) |
-| `fdars.fdata` | Low-level functional data operations: mean, center, derivatives, norms, normalization |
-| `fdars.depth` | Fraiman-Muniz, modal, band, random projection, Tukey, spatial depth |
-| `fdars.metric` | Lp, Hausdorff, DTW, Soft-DTW, Fourier, horizontal-shift |
-| `fdars.basis` | B-spline, Fourier, P-spline basis operations |
-| `fdars.smoothing` | Nadaraya-Watson, local polynomial, k-NN, bandwidth CV |
-| `fdars.clustering` | K-means, fuzzy c-means, GMM |
-| `fdars.regression` | FPCA, PLS, nonparametric, robust, FOSR, FANOVA |
-| `fdars.alignment` | SRSF alignment, Karcher mean, elastic FPCA |
-| `fdars.outliers` | LRT, outliergram, magnitude-shape |
-| `fdars.seasonal` | SAZED, autoperiod, STL, peak detection |
-| `fdars.spm` | Phase I/II, EWMA, CUSUM process monitoring |
-| `fdars.classification` | LDA, QDA, k-NN, kernel classifiers |
-| `fdars.tolerance` | FPCA, conformal, Degras tolerance/confidence bands |
-| `fdars.conformal` | Split-conformal prediction |
-| `fdars.simulation` | Karhunen-Loeve simulation, Gaussian processes |
-| `fdars.explain` | SHAP, PDP, permutation importance, significant regions |
