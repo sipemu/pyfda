@@ -517,3 +517,17 @@
   font-size: 0.8rem;
 }
 .fdars-next > div > p { margin: 0; }
+
+/* homepage code fits a phone screen without sideways scrolling */
+@media (max-width: 480px) {
+  .md-typeset:has(.fdars-hero) .highlight code { font-size: 0.72em; }
+}
+
+/* accent-coloured text needs lifting on the dark palette */
+[data-md-color-scheme="slate"] .fdars-gallery-title {
+  color: color-mix(in srgb, var(--fdars-accent, #3f51b5) 50%, white);
+}
+[data-md-color-scheme="slate"] .md-typeset > p > .md-button:not(.md-button--primary) {
+  color: var(--md-typeset-a-color);
+  border-color: currentColor;
+}

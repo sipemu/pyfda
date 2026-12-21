@@ -1,6 +1,7 @@
 ---
 title: fdars - Functional Data Analysis for Python
 hide:
+  - navigation
   - toc
 ---
 
@@ -60,21 +61,29 @@ from fdars.alignment import karcher_mean
 
 rng = np.random.default_rng(7)
 t = np.linspace(0, 1, 150)
-template = (np.exp(-((t - 0.35) / 0.08) ** 2)
-            + 0.6 * np.exp(-((t - 0.7) / 0.06) ** 2))
 
-curves = [rng.uniform(0.8, 1.2)                     # amplitude
-          * np.interp(t ** rng.uniform(0.6, 1.6),   # random time warp
-                      t, template)
-          for _ in range(25)]
+def bump(centre, width):
+    return np.exp(-((t - centre) / width) ** 2)
+
+template = (bump(0.35, 0.08)
+            + 0.6 * bump(0.7, 0.06))
+
+curves = []
+for _ in range(25):
+    amp = rng.uniform(0.8, 1.2)         # own height
+    clock = t ** rng.uniform(0.6, 1.6)  # own clock
+    warped = np.interp(clock, t, template)
+    curves.append(amp * warped)
 fd = Fdata(np.array(curves), argvals=t)
 print(fd)
 
-res = karcher_mean(fd.data, fd.argvals, max_iter=60)
+res = karcher_mean(fd.data, t, max_iter=60)
 aligned = res["aligned_data"]
 print("converged:", res["converged"])
-print(f"mean pointwise variance  raw {fd.data.var(0).mean():.4f}"
-      f"  ->  aligned {aligned.var(0).mean():.4f}")
+var_raw = fd.data.var(0).mean()
+var_aligned = aligned.var(0).mean()
+print(f"mean variance raw     {var_raw:.4f}")
+print(f"mean variance aligned {var_aligned:.4f}")
 ```
 
 ```python exec="1" html="1" session="home"
