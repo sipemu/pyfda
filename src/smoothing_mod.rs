@@ -168,9 +168,12 @@ pub fn knn_smoother<'py>(
 /// n_grid : int, optional
 ///     Number of grid points for search (default 50).
 /// h_min : float or None, optional
-///     Minimum bandwidth. If None, auto-selected.
+///     Minimum bandwidth. Must be given together with ``h_max`` (or neither);
+///     giving only one raises ``ValueError``. With neither, fdars-core's
+///     default grid is used.
 /// h_max : float or None, optional
-///     Maximum bandwidth. If None, auto-selected.
+///     Maximum bandwidth. Must be given together with ``h_min`` (or neither).
+///     When both are given, requires ``0 < h_min < h_max``.
 ///
 /// Returns
 /// -------
@@ -201,8 +204,26 @@ pub fn optim_bandwidth<'py>(
         }
     };
     let h_range = match (h_min, h_max) {
-        (Some(lo), Some(hi)) => Some((lo, hi)),
-        _ => None,
+        (Some(lo), Some(hi)) => {
+            if !(lo.is_finite() && hi.is_finite() && 0.0 < lo && lo < hi) {
+                return Err(pyo3::exceptions::PyValueError::new_err(format!(
+                    "h_min and h_max must satisfy 0 < h_min < h_max, got \
+                     h_min={lo}, h_max={hi}"
+                )));
+            }
+            Some((lo, hi))
+        }
+        (None, None) => None,
+        (Some(_), None) => {
+            return Err(pyo3::exceptions::PyValueError::new_err(
+                "h_min and h_max must be given together (got only h_min)",
+            ))
+        }
+        (None, Some(_)) => {
+            return Err(pyo3::exceptions::PyValueError::new_err(
+                "h_min and h_max must be given together (got only h_max)",
+            ))
+        }
     };
     let result = fdars_core::smoothing::optim_bandwidth(&xv, &yv, h_range, crit, kernel, n_grid);
     let dict = pyo3::types::PyDict::new(py);

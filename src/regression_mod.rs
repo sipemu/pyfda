@@ -345,14 +345,17 @@ pub fn functional_logistic<'py>(
 /// response : numpy.ndarray
 ///     Functional response, shape (n, m).
 /// predictors : numpy.ndarray
-///     Scalar predictors, shape (n, p).
+///     Scalar predictors, shape (n, p), WITHOUT an intercept column. fosr
+///     adds the intercept function mu(t) internally; passing a column of ones
+///     makes the design singular and raises ValueError.
 /// lambda_ : float, optional
 ///     Roughness penalty (default 0.0, negative for GCV selection).
 ///
 /// Returns
 /// -------
 /// dict
-///     fitted (n, m), beta (p, m), residuals (n, m), r_squared.
+///     fitted (n, m), beta (p, m) with one row per predictor column (does
+///     not include the intercept function), residuals (n, m), r_squared.
 #[pyfunction]
 #[pyo3(signature = (response, predictors, lambda_=0.0))]
 pub fn fosr<'py>(

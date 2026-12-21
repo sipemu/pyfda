@@ -7,6 +7,23 @@ use numpy::{
 use pyo3::prelude::*;
 use std::collections::HashMap;
 
+/// Validate that two curves and the evaluation grid all have the same
+/// length, before dispatching to an infallible fdars-core function.
+///
+/// The infallible `elastic_align_pair_penalized` / `elastic_align_pair_constrained`
+/// (non-strict path) panic on a length mismatch (`PanicException`, a
+/// `BaseException` that escapes `except Exception` in caller code). This
+/// turns that into a `ValueError` regardless of `strict`.
+fn check_pair_lengths(name1: &str, n1: usize, name2: &str, n2: usize, m: usize) -> PyResult<()> {
+    if n1 != m || n2 != m {
+        return Err(pyo3::exceptions::PyValueError::new_err(format!(
+            "{name1} has length {n1} and {name2} has length {n2}, but argvals has \
+             length {m}; all three must be equal"
+        )));
+    }
+    Ok(())
+}
+
 /// Pairwise elastic alignment of two curves.
 ///
 /// Parameters
@@ -669,14 +686,16 @@ pub fn elastic_logistic<'py>(
 /// second_order_weight : float, optional
 ///     Weight for combined penalty (default 0.1).
 /// strict : bool, optional
-///     Validate the input (default False). With ``strict=True`` invalid input
-///     raises ``ValueError`` (fdars-core ``try_elastic_align_pair_penalized``)
-///     instead of a silently wrong or non-finite result: curves of a length
-///     other than ``len(argvals)`` or m < 2; non-finite or not strictly
-///     increasing argvals; non-finite curve values; negative or non-finite
-///     ``lambda_``; with ``penalty_type="combined"`` a negative or non-finite
-///     ``second_order_weight``. The documented smoothing-weight floors are
-///     kept. On valid input both settings give bit-identical results.
+///     Validate the input (default False). A length mismatch between the
+///     curves and ``argvals`` always raises ``ValueError``, whatever
+///     ``strict`` is. With ``strict=True`` invalid input also raises
+///     ``ValueError`` (fdars-core ``try_elastic_align_pair_penalized``)
+///     instead of a silently wrong or non-finite result: m < 2; non-finite
+///     or not strictly increasing argvals; non-finite curve values;
+///     negative or non-finite ``lambda_``; with ``penalty_type="combined"``
+///     a negative or non-finite ``second_order_weight``. The documented
+///     smoothing-weight floors are kept. On valid input both settings give
+///     bit-identical results.
 ///
 /// Returns
 /// -------
@@ -709,6 +728,7 @@ pub fn elastic_align_pair_penalized<'py>(
             &c1, &c2, &av, lambda_, pt,
         ))?
     } else {
+        check_pair_lengths("curve1", c1.len(), "curve2", c2.len(), av.len())?;
         fdars_core::alignment::elastic_align_pair_penalized(&c1, &c2, &av, lambda_, pt)
     };
 
@@ -973,11 +993,12 @@ pub fn karcher_mean_closed<'py>(
 /// lambda_ : float, optional
 ///     Warp penalty weight (default 0.0).
 /// strict : bool, optional
-///     Validate the input (default False). With ``strict=False`` inconsistent
-///     input is answered silently as before (offending landmark pairs are
-///     dropped, mismatched lengths misalign). With ``strict=True`` it raises
-///     ``ValueError`` (fdars-core ``try_elastic_align_pair_constrained``):
-///     f1 / f2 / argvals of different lengths or m < 2; non-finite or not
+///     Validate the input (default False). A length mismatch between f1,
+///     f2 and ``argvals`` always raises ``ValueError``, whatever ``strict``
+///     is. With ``strict=False`` otherwise-inconsistent input is answered
+///     silently as before (offending landmark pairs are dropped). With
+///     ``strict=True`` it raises ``ValueError`` (fdars-core
+///     ``try_elastic_align_pair_constrained``): m < 2; non-finite or not
 ///     strictly increasing argvals; non-finite curve values; negative or
 ///     non-finite ``lambda_``; a landmark pair that is non-finite, outside the
 ///     domain, not strictly after the previous pair in both coordinates, snaps
@@ -1019,6 +1040,7 @@ pub fn elastic_align_pair_constrained<'py>(
             &c1, &c2, &av, &pairs, lambda_,
         ))?
     } else {
+        check_pair_lengths("f1", c1.len(), "f2", c2.len(), av.len())?;
         fdars_core::alignment::elastic_align_pair_constrained(&c1, &c2, &av, &pairs, lambda_)
     };
 
