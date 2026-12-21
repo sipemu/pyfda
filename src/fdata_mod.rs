@@ -167,7 +167,9 @@ pub fn deriv_2d<'py>(
 /// argvals : numpy.ndarray
 ///     1D array of evaluation points for integration.
 /// p : float, optional
-///     Order of the norm (default 2.0 for L2).
+///     Order of the norm > 0 (default 2.0 for L2). ``float('inf')`` gives
+///     the sup norm ``max_k |x(t_k)|``. ``p <= 0`` or NaN raises
+///     ``ValueError``.
 ///
 /// Returns
 /// -------
@@ -181,6 +183,33 @@ pub fn norm_lp_1d<'py>(
     argvals: PyReadonlyArray1<'py, f64>,
     p: f64,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    crate::metric_mod::check_lp_exponent(p)?;
+    // Workaround for fdars-core 0.49.1 norm_lp_1d returning 1.0 for p=inf
+    // (upstream sipemu/fdars, fdata.rs norm_lp_1d generic branch); remove
+    // once upstream handles p=inf.
+    if p == f64::INFINITY {
+        let arr = data.as_array();
+        if argvals.as_array().len() != arr.ncols() {
+            return Err(pyo3::exceptions::PyValueError::new_err(format!(
+                "argvals has length {} but data has {} columns",
+                argvals.as_array().len(),
+                arr.ncols()
+            )));
+        }
+        let result: Vec<f64> = (0..arr.nrows())
+            .map(|i| {
+                arr.row(i).iter().fold(0.0f64, |m, &x| {
+                    let ax = x.abs();
+                    if ax.is_nan() || m.is_nan() {
+                        f64::NAN
+                    } else {
+                        ax.max(m)
+                    }
+                })
+            })
+            .collect();
+        return Ok(vec_to_numpy1d(py, result));
+    }
     let mat = numpy2d_to_fdmatrix(data)?;
     let av = numpy1d_to_vec(argvals);
     let result = fdars_core::fdata::norm_lp(&mat, &av, p, Dim::One);

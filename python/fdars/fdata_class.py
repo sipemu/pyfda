@@ -534,7 +534,10 @@ class Fdata:
         Parameters
         ----------
         p : float
-            Order of the norm (default 2.0 for L2).
+            Order of the norm (default 2.0 for L2).  Must be > 0 or
+            ``float('inf')``; ``p <= 0`` or NaN raises ``ValueError``.
+            ``inf`` gives the sup norm ``max |x(t)|`` for both 1-D and 2-D
+            data.
 
         Returns
         -------
@@ -549,6 +552,12 @@ class Fdata:
 
     def _norm_2d(self, p: float) -> np.ndarray:
         """Lp norm of each surface via 2-D trapezoidal integration."""
+        p = float(p)
+        if math.isnan(p) or p <= 0.0:
+            raise ValueError(
+                "p must be > 0 (use float('inf') for the sup distance/norm), "
+                f"got {p}"
+            )
         s, t = self.argvals
         m1, m2 = self.dims
         surfaces = self.data.reshape(self.n_obs, m1, m2)
