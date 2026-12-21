@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" fill="none" role="img" aria-label="AI advisor">
+  <line x1="30" y1="150" x2="138" y2="150" stroke="#d63384" stroke-opacity=".35" stroke-width="1.4"/>
+  <g fill="#d63384">
+    <rect x="40" y="96" width="16" height="54" rx="2" fill-opacity=".35"/>
+    <rect x="64" y="62" width="16" height="88" rx="2"/>
+    <rect x="88" y="112" width="16" height="38" rx="2" fill-opacity=".35"/>
+    <rect x="112" y="80" width="16" height="70" rx="2" fill-opacity=".35"/>
+  </g>
+  <path d="M72 56 C72 30 150 30 172 52" stroke="#d63384" stroke-width="1.8" stroke-dasharray="5 4"/>
+  <path d="M166 46 L174 54 L163 56" stroke="#d63384" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="172" y="58" width="122" height="82" rx="10" fill="#d63384" fill-opacity=".08" stroke="#d63384" stroke-width="1.8"/>
+  <g stroke="#d63384" stroke-width="3" stroke-linecap="round">
+    <line x1="188" y1="80" x2="272" y2="80"/>
+    <line x1="188" y1="98" x2="252" y2="98" stroke-opacity=".5"/>
+    <line x1="188" y1="116" x2="262" y2="116" stroke-opacity=".5"/>
+  </g>
+  <rect x="242" y="108" width="28" height="16" rx="4" fill="#d63384"/>
+</svg>
