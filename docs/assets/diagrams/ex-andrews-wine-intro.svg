@@ -42,7 +42,7 @@
   <text class="sm" x="280" y="109" text-anchor="middle">+ x₃cos(t) + x₄sin(2t) + …</text>
   <text class="sm" x="280" y="125" text-anchor="middle">t ∈ [−π, π] · 160 points</text>
   <!-- Smooth Andrews curve -->
-  <path d="M196 175 Q210 150 224 142 Q238 134 252 136 Q266 140 280 148 Q294 156 308 168 Q322 180 348 188 Q364 190 372 186" stroke="#fd7e14" stroke-width="2.2" fill="none"/>
+  <path d="M196 180 Q210 154 224 144 Q238 136 252 138 Q266 142 280 150 Q294 158 308 167 Q322 174 336 176 Q348 177 362 175" stroke="#fd7e14" stroke-width="2.2" fill="none"/>
   <text class="sm" x="280" y="196" text-anchor="middle">numpy only — no fdars binding</text>
 
   <!-- Arrow 2 -->

@@ -35,7 +35,7 @@
   <polygon points="356,208 360,216 364,208" fill="#56B4E9"/>
 
   <line x1="440" y1="176" x2="590" y2="212" stroke="#D55E00" stroke-width="2"/>
-  <polygon points="585,208 594,212 592,203" fill="#D55E00"/>
+  <polygon points="592,207 594,216 585,212" fill="#D55E00"/>
 
   <!-- Path A: Simple -->
   <rect x="40" y="216" width="180" height="80" rx="6" fill="#E8F4FD" stroke="#0072B2" stroke-width="2"/>

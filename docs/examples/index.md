@@ -26,6 +26,12 @@ loaded through the small helper `docs_data`.
 <div class="fdars-gallery-desc">Does elastic/TSRVF alignment help classify sonar returns? An honest head-to-head against the raw curves.</div>
 </a>
 
+<a class="fdars-gallery-item" href="phoneme-shape/">
+<img class="fdars-gallery-thumb" aria-hidden="true" src="../assets/thumb/ex-phoneme-shape.svg" alt="">
+<div class="fdars-gallery-title">Phoneme spectra: when shape hurts</div>
+<div class="fdars-gallery-desc">Elastic vs L2 distance on phoneme spectra, clustered and compared — a case where shape-based alignment makes things worse.</div>
+</a>
+
 </div>
 
 ## Representation: Andrews curves
@@ -86,10 +92,10 @@ loaded through the small helper `docs_data`.
 
 <div class="fdars-gallery fdars-sec-examples">
 
-<a class="fdars-gallery-item" href="phoneme-shape/">
-<img class="fdars-gallery-thumb" aria-hidden="true" src="../assets/thumb/ex-phoneme-shape.svg" alt="">
-<div class="fdars-gallery-title">Phoneme recognition</div>
-<div class="fdars-gallery-desc">Shape-based classification of five phonemes from their log-periodogram curves, evaluated by cross-validation.</div>
+<a class="fdars-gallery-item" href="phoneme-shapelets/">
+<img class="fdars-gallery-thumb" aria-hidden="true" src="../assets/thumb/shapelets.svg" alt="">
+<div class="fdars-gallery-title">Phoneme classification with shapelets</div>
+<div class="fdars-gallery-desc">Discover short discriminative subsequences in phoneme spectra and classify with a shapelet transform.</div>
 </a>
 
 </div>
@@ -112,8 +118,8 @@ loaded through the small helper `docs_data`.
 
 <a class="fdars-gallery-item" href="canadian-weather/">
 <img class="fdars-gallery-thumb" aria-hidden="true" src="../assets/thumb/ex-canadian-weather.svg" alt="">
-<div class="fdars-gallery-title">Weather curves: FPCA &amp; clustering</div>
-<div class="fdars-gallery-desc">Canadian Weather: FPCA finds the dominant temperature modes and k-means recovers Canada's climate regions.</div>
+<div class="fdars-gallery-title">Weather curves: FANOVA &amp; FOSR</div>
+<div class="fdars-gallery-desc">Canadian Weather: functional ANOVA tests regional differences, FOSR regresses temperature on latitude/longitude, and LDA recovers region from curve shape.</div>
 </a>
 
 <a class="fdars-gallery-item" href="canadian-seasonal/">
@@ -125,13 +131,31 @@ loaded through the small helper `docs_data`.
 <a class="fdars-gallery-item" href="canadian-precipitation/">
 <img class="fdars-gallery-thumb" aria-hidden="true" src="../assets/thumb/ex-canadian-precipitation.svg" alt="">
 <div class="fdars-gallery-title">Geographic effects on rainfall</div>
-<div class="fdars-gallery-desc">Precipitation profiles by region, with FPCA scores tracking latitude across the country.</div>
+<div class="fdars-gallery-desc">Precipitation profiles by region, with FOSR tracking latitude/longitude effects across the country.</div>
 </a>
 
 <a class="fdars-gallery-item" href="canadian-depth-centrality/">
 <img class="fdars-gallery-thumb" aria-hidden="true" src="../assets/thumb/canadian-depth-centrality.svg" alt="">
 <div class="fdars-gallery-title">Canadian depth &amp; centrality</div>
 <div class="fdars-gallery-desc">Rank 35 Canadian weather curves from most central to most atypical.</div>
+</a>
+
+<a class="fdars-gallery-item" href="canadian-function-on-scalar/">
+<img class="fdars-gallery-thumb" aria-hidden="true" src="../assets/thumb/function-on-scalar.svg" alt="">
+<div class="fdars-gallery-title">Function-on-scalar regression</div>
+<div class="fdars-gallery-desc">How does a station's whole annual temperature curve depend on latitude? fosr fits a coefficient function β(t).</div>
+</a>
+
+<a class="fdars-gallery-item" href="frechet-density-regression/">
+<img class="fdars-gallery-thumb" aria-hidden="true" src="../assets/thumb/frechet-regression.svg" alt="">
+<div class="fdars-gallery-title">Fréchet regression on densities</div>
+<div class="fdars-gallery-desc">Regress each station's temperature distribution on latitude in Wasserstein space.</div>
+</a>
+
+<a class="fdars-gallery-item" href="fts-forecast/">
+<img class="fdars-gallery-thumb" aria-hidden="true" src="../assets/thumb/functional-time-series.svg" alt="">
+<div class="fdars-gallery-title">Functional time series forecast</div>
+<div class="fdars-gallery-desc">Forecast northern stations' annual cycles from a model trained only on southern ones.</div>
 </a>
 
 </div>
@@ -170,6 +194,12 @@ loaded through the small helper `docs_data`.
 <div class="fdars-gallery-desc">Two band philosophies — FPCA-based vs distribution-free — compared side by side.</div>
 </a>
 
+<a class="fdars-gallery-item" href="tecator-conformal-coverage/">
+<img class="fdars-gallery-thumb" aria-hidden="true" src="../assets/thumb/conformal-prediction.svg" alt="">
+<div class="fdars-gallery-title">The conformal coverage guarantee</div>
+<div class="fdars-gallery-desc">Split conformal prediction intervals for meat fat content, with empirical coverage checked by simulation.</div>
+</a>
+
 </div>
 
 ## What each example shows
@@ -177,26 +207,28 @@ loaded through the small helper `docs_data`.
 | Example | Dataset | fdars techniques |
 |---------|---------|------------------|
 | [Growth curve alignment](growth-alignment.md) | Berkeley Growth | `deriv_1d`, `elastic_align_pair`, `karcher_mean` |
-| [Sonar: mine vs rock](sonar-tsrvf.md) | Sonar | `tsrvf_transform`, `elastic_self_distance_matrix`, `fclassif_knn` |
+| [Sonar: mine vs rock](sonar-tsrvf.md) | Sonar | `tsrvf_transform`, `elastic_self_distance_matrix`, `fclassif_cv` |
 | [Andrews Wine: why curves?](andrews-wine-intro.md) | Wine | Andrews transform, `Fdata` |
 | [Andrews Wine: outliers](andrews-wine.md) | Wine | `depth`, `outliergram`, `magnitude_shape` |
-| [Andrews Wine: clustering](andrews-wine-clustering.md) | Wine | `kmeans_fd`, `gmm_cluster`, `silhouette_score_data` |
+| [Andrews Wine: clustering](andrews-wine-clustering.md) | Wine | `kmeans_fd`, `fuzzy_cmeans_fd`, `silhouette_score_data` |
 | [Andrews Wine: quality control](andrews-wine-qc.md) | Wine | `fpca_tolerance_band` / `spm` |
 | [Predicting fat from NIR spectra](tecator-regression.md) | Tecator | `fregre_pls`, `predict_fregre_pls`, `fregre_np` |
-| [Honest model comparison](cross-validation.md) | Tecator | `fregre_cv`, `model_selection_ncomp` |
+| [Honest model comparison](cross-validation.md) | Tecator | `fregre_cv`, `fregre_lm`, `fregre_np` |
 | [Recovering predictive regions](explainability-regions.md) | Tecator | `significant_regions`, `pointwise_importance`, `functional_pdp` |
-| [Phoneme recognition](phoneme-shape.md) | Phoneme | `fclassif_knn`, `fclassif_lda`, `fclassif_cv` |
-| [Weather curves: FPCA &amp; clustering](canadian-weather.md) | Canadian Weather | `fpca`, `kmeans_fd`, `silhouette_score_data` |
+| [Phoneme spectra: when shape hurts](phoneme-shape.md) | Phoneme | `alignment_quality`, `shape_self_distance_matrix`, `kmedoids_from_distances` |
+| [Weather curves: FANOVA &amp; FOSR](canadian-weather.md) | Canadian Weather | `fanova`, `fosr`, `fclassif_cv` |
 | [Annual cycle detection](canadian-seasonal.md) | Canadian Weather | `estimate_period_fft`, `seasonal_strength`, `stl_decompose` |
-| [Geographic effects on rainfall](canadian-precipitation.md) | Canadian Weather | `fpca`, `fosr` |
-| [Inline spectra monitoring](tecator-monitoring.md) | Tecator | `spm_phase1`, `spm_monitor`, `hotelling_t2` |
-| [Detection power &amp; false alarms](inline-monitoring.md) | Penicillin (synthetic) | `spm_phase1`, `t2_control_limit`, `arl0_t2` |
-| [Penicillin batch monitoring](biopharma-monitoring.md) | Penicillin (synthetic) | `spm_phase1`, `spm_monitor`, `t2_pc_contributions` |
+| [Geographic effects on rainfall](canadian-precipitation.md) | Canadian Weather | `pspline_fit_1d`, `fosr`, `fanova` |
+| [Function-on-scalar regression](canadian-function-on-scalar.md) | Canadian Weather | `fosr`, `predict_fosr` |
+| [Inline spectra monitoring](tecator-monitoring.md) | Tecator | `spm_phase1`, `spm_monitor`, `t2_pc_contributions` |
+| [Detection power &amp; false alarms](inline-monitoring.md) | Penicillin (synthetic) | `spm_phase1`, `spm_monitor`, `ewma_scores` |
+| [Penicillin batch monitoring](biopharma-monitoring.md) | Penicillin (synthetic) | `spm_phase1`, `spm_monitor`, `fregre_cv` |
+| [The conformal coverage guarantee](tecator-conformal-coverage.md) | Tecator | `conformal_fregre_lm` |
 | [Canadian Weather: Fréchet Regression](frechet-density-regression.md) | Canadian Weather | `frechet_global_reg`, `frechet_local_reg`, `wasserstein_barycenter` |
 | [Canadian Weather: FTS Forecast](fts-forecast.md) | Canadian Weather | `ftsm`, `ftsm_forecast_multistep`, `stationarity_test`, `functional_acf` |
 | [Phoneme: Shapelet Classification](phoneme-shapelets.md) | Phoneme | `discover_shapelets`, `shapelet_transform_fit`, `shapelet_transform`, `shapelet_classifier_fit` |
-| [Functional outlier workflow](functional-outlier-workflow.md) | Synthetic | `depth`, `magnitude_shape`, `outliergram` |
-| [Ranking curves by centrality](canadian-depth-centrality.md) | Canadian Weather | `depth` (`fraiman_muniz`, `modified_band`), `deepest` |
+| [Functional outlier workflow](functional-outlier-workflow.md) | Synthetic | `simulate`, `magnitude_shape`, `outliergram` |
+| [Ranking curves by centrality](canadian-depth-centrality.md) | Canadian Weather | `Fdata.depth` (`fraiman_muniz`, `modified_band`) |
 | [Tolerance vs conformal bands](tolerance-vs-conformal.md) | Canadian Weather | `fpca_tolerance_band`, `conformal_prediction_band` |
 
 !!! tip "Reproducing locally"

@@ -63,6 +63,17 @@ for j, ax in enumerate(axes.ravel()):
 f.suptitle("13 chemicals, one boxplot each (standardized) — B=Barolo, G=Grignolino, Ba=Barbera",
            fontsize=10)
 print(render(f))
+
+# numeric check for "flavanoids/proline/colour intensity pull cultivars apart;
+# ash/magnesium barely move" — use the spread of per-cultivar medians
+sep = {}
+for j, n in enumerate(names):
+    meds = [np.median(Xz[cultivar == c, j]) for c in (1, 2, 3)]
+    sep[n] = max(meds) - min(meds)
+assert sep["flavanoids"] > 2.0 * sep["ash"], sep
+assert sep["ash"] == min(sep.values()), sep
+assert sep["magnesium"] < sep["flavanoids"] / 1.5, sep
+print("FDARS_FENCE_OK")
 ```
 
 Flavanoids, proline and colour intensity pull the cultivars apart; ash and
@@ -106,6 +117,7 @@ before transforming.
 
 ```python exec="1" html="1" source="above"
 import numpy as np
+from matplotlib.lines import Line2D
 from docs_fig import fig, render
 from docs_data import load_wine
 
@@ -134,12 +146,14 @@ for c in (1, 2, 3):
     rows = np.where(cultivar == c)[0]
     for i in rows:
         ax.plot(t, curves[i], color=palette[c], lw=0.8, alpha=0.35)
-    # one opaque curve per class for the legend
-    ax.plot(t, curves[rows[0]], color=palette[c], lw=1.6, label=labels[c])
+# legend proxies — a real curve (e.g. Grignolino's extreme dip) would look
+# like a highlighted special case rather than a colour key
+handles = [Line2D([], [], color=palette[c], lw=1.6, label=labels[c]) for c in (1, 2, 3)]
 ax.set(title="Andrews curves of 178 wines, coloured by cultivar",
        xlabel="t", ylabel=r"$f_x(t)$")
-ax.legend()
+ax.legend(handles=handles)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The three cultivars are tinted differently, but at the level of individual curves
@@ -206,6 +220,13 @@ print(render(f))
 
 print(f"\nratio (Andrews / Euclidean): mean {ratio.mean():.4f}, "
       f"sd {ratio.std():.1e}   (sqrt(pi) = {np.sqrt(np.pi):.4f})")
+
+# numeric checks for the prose: C(178,2)=15,753 pairs, ratio == sqrt(pi) to
+# four decimals, spread of order 1e-5
+assert len(d_a) == 178 * 177 // 2 == 15_753
+assert abs(ratio.mean() - np.sqrt(np.pi)) < 1e-3
+assert ratio.std() < 1e-4
+print("FDARS_FENCE_OK")
 ```
 
 Every one of the 15,753 points lands on the red line: the ratio is
@@ -257,6 +278,18 @@ ax.set(title="Per-cultivar mean Andrews curve (shaded = full range)",
        xlabel="t", ylabel=r"$f_x(t)$")
 ax.legend()
 print(render(f))
+
+# numeric checks for "Barolo high / Barbera low near t=0" and "Grignolino
+# has the widest band"
+near0 = np.argmin(np.abs(t))
+mu_near0, width = {}, {}
+for c in (1, 2, 3):
+    band = curves[cultivar == c]
+    mu_near0[c] = np.asarray(mean_1d(band))[near0]
+    width[c] = np.mean(band.max(0) - band.min(0))
+assert mu_near0[1] > mu_near0[2] > mu_near0[3], mu_near0
+assert width[2] == max(width.values()), width
+print("FDARS_FENCE_OK")
 ```
 
 The three mean curves peel apart cleanly; Barolo (cultivar 1) sits high near
@@ -311,6 +344,18 @@ for ax, c in zip(axes, (1, 2, 3)):
 axes[0].set(ylabel=r"$f_x(t)$")
 axes[0].legend(fontsize=8)
 print(render(f))
+
+# numeric check for "Grignolino's central band is widest, Barolo's is tight"
+central_width = {}
+for c in (1, 2, 3):
+    band = curves[cultivar == c]
+    depth = np.asarray(modified_band_1d(band, band))
+    order = np.argsort(depth)[::-1]
+    central = band[order[: max(1, len(band) // 2)]]
+    central_width[c] = np.mean(central.max(0) - central.min(0))
+assert central_width[2] == max(central_width.values()), central_width
+assert central_width[1] == min(central_width.values()), central_width
+print("FDARS_FENCE_OK")
 ```
 
 Each panel is a functional boxplot: the solid line is the depth median, the shade
@@ -332,7 +377,7 @@ from docs_data import load_wine
 
 # ... build `curves` and `t` as above, plus meta ...
 fd = Fdata(curves, argvals=t, metadata=meta)
-print(fd.n_obs(), "wines on", fd.n_points(), "points")
+print(fd.n_obs, "wines on", fd.n_points, "points")
 ```
 
 | Step | Object | Notes |

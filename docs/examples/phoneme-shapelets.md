@@ -62,14 +62,20 @@ for ax, cls in zip(axes, c_sel):
 axes[0].set_ylabel("log-periodogram")
 f.suptitle("Three-class phoneme subset — log-periodogram spectra", y=1.04)
 print(render(f))
+
+# numeric check for "dcl sits at the lowest overall level (mean ~7)"
+means = {c: X_sub[y_sub == c_sel.index(c)].mean() for c in c_sel}
+assert means["dcl"] < means["aa"] < means["sh"], means
+assert abs(means["dcl"] - 7.3) < 1.0, means["dcl"]
 print("FDARS_FENCE_OK")
 ```
 
 The three classes occupy distinct spectral regions. The vowel **aa** concentrates
 energy in the low-frequency bins; the fricative **sh** is dominated by high-frequency
-noise; the stop **dcl** sits in between with a flatter, lower-amplitude profile. These
-amplitude differences — rather than peak-position shifts — are exactly what shapelets
-are designed to capture.
+noise; the stop **dcl** sits at the lowest overall level (mean ≈7, below both aa and
+sh) with a narrow low-frequency peak rather than broad energy. These amplitude
+differences — rather than peak-position shifts — are exactly what shapelets are
+designed to capture.
 
 ## Shapelet discovery and feature extraction
 
@@ -186,7 +192,7 @@ for k, v in enumerate(per_cls_knn):
     axes[0].text(k, v + 0.03, f"{v:.0%}", ha="center", fontsize=9)
 axes[0].set(
     title=f"kNN (k=1) — overall test accuracy {test_acc_knn:.0%}"
-          f"\n(train {clf_knn.train_accuracy:.0%}, {clf_knn.n_shapelets} shapelets)",
+          f"\n({clf_knn.n_shapelets} shapelets; held-out test set only)",
     ylabel="accuracy", ylim=(0, 1.18),
 )
 
@@ -196,21 +202,29 @@ for k, v in enumerate(per_cls_lda):
     axes[1].text(k, v + 0.03, f"{v:.0%}", ha="center", fontsize=9)
 axes[1].set(
     title=f"LDA — overall test accuracy {test_acc_lda:.0%}"
-          f"\n(train {clf_lda.train_accuracy:.0%}, {clf_lda.n_shapelets} shapelets)",
+          f"\n({clf_lda.n_shapelets} shapelets; held-out test set only)",
     ylabel="accuracy", ylim=(0, 1.18),
 )
 
 print(render(f))
+
+# numeric check for "dcl barely/not separated; aa and sh drive the overall accuracy"
+assert per_cls_knn[2] < 0.4, per_cls_knn   # dcl near chance (1/3) for kNN
+assert 0.4 < per_cls_lda[2] < 0.6, per_cls_lda  # dcl ~50% for LDA
+assert per_cls_knn[0] > 0.9 and per_cls_knn[1] > 0.7, per_cls_knn  # aa, sh well separated
 print("FDARS_FENCE_OK")
 ```
 
-Both classifiers achieve useful separation on this small test set. LDA tends to
-generalise better on the shapelet feature space because the decision boundary across
-$K$ shapelet distances is approximately linear — the class centroids in feature space
-are well separated. kNN (k=1) is more sensitive to individual outliers in the 18-curve
-test set. With only 24 training curves per class and `max_candidates=200`, the
-discovery is a fast approximation; full accuracy requires more data or an exhaustive
-search.
+The overall 72–78% accuracy is driven almost entirely by **aa** and **sh**, both well
+separated (≥83% per class for both classifiers). **dcl** (the stop) is barely or not
+separated at all: 33% for kNN — chance level for three classes — and only 50% for LDA.
+The amplitude-based shapelet patterns that distinguish a vowel from a fricative do not
+pin down the closure as cleanly. LDA edges out kNN here because the decision boundary
+across $K$ shapelet distances is approximately linear — the class centroids in feature
+space are well separated for aa/sh — while kNN (k=1) is more sensitive to individual
+outliers in the 18-curve test set. With only 24 training curves per class and
+`max_candidates=200`, the discovery is a fast approximation; full accuracy requires
+more data or an exhaustive search.
 
 ## Concrete numbers
 
@@ -267,11 +281,12 @@ the actual run — exact values may vary slightly with the data ordering and see
 
 !!! tip "Scaling up to 5 classes"
     All five phoneme classes (20 curves/class, 100 total) run through the same pipeline
-    in under two seconds with `max_candidates=200`. The five-class problem is harder —
-    classes **ao** and **iy** share spectral territory with **aa** — so per-class
-    accuracy drops for the harder pairs. Using more training curves per class or a
-    larger `max_candidates` budget raises accuracy; the `max_candidates=0` exhaustive
-    mode searches all possible subsequences but takes considerably longer. For production
+    quickly with `max_candidates=200`. The five-class problem is harder — **aa** and
+    **ao** overlap strongly in spectral shape (confused with each other far more than
+    with any other class) — so per-class accuracy drops for that pair. Using more
+    training curves per class or a larger `max_candidates` budget raises accuracy; the
+    `max_candidates=0` exhaustive mode searches all possible subsequences but takes
+    considerably longer. For production
     classification, tune `max_candidates` and the `classifier` type
     (`"knn"` vs `"lda"`) together on a held-out validation set.
 

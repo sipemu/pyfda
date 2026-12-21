@@ -49,6 +49,7 @@ ax.set(title=f"Edmonton: 8 simulated years "
              f"({long.min():.0f} to {long.max():.0f} °C)",
        xlabel="day", ylabel="temperature (°C)")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Each year repeats a deep winter trough and a short summer peak, with the whole
@@ -86,10 +87,15 @@ fd = np.ascontiguousarray(long[None, :], dtype=np.float64)
 
 methods = [("FFT", estimate_period_fft), ("autoperiod", autoperiod),
            ("CFD-autoperiod", cfd_autoperiod), ("SAZED", sazed)]
-names, periods = [], []
+names, periods, confidences = [], [], []
 for name, fn in methods:
+    r = fn(fd, days)
     names.append(name)
-    periods.append(fn(fd, days)["period"])
+    periods.append(r["period"])
+    confidences.append(r.get("confidence"))
+assert all(abs(p - 365) < 2 for p in periods), periods
+cfd_conf = confidences[names.index("CFD-autoperiod")]
+assert abs(cfd_conf - 0.96) < 0.02, cfd_conf   # highest normalised confidence
 
 f, ax = fig(figsize=(6.4, 3.8))
 bars = ax.bar(names, periods, color=["#3f51b5", "#e8710a", "#198754", "#6f42c1"],
@@ -101,6 +107,7 @@ ax.set(title="All four detectors converge on the annual cycle",
        ylabel="detected period (days)", ylim=(0, 420))
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Every method lands on **365 days**. They differ only in *confidence*: the FFT
@@ -147,25 +154,33 @@ ls = lomb_scargle_fdata(fd, days, oversampling=4)
 periods = np.asarray(ls["periods"])
 power = np.asarray(ls["power"])
 sel = (periods >= 30) & (periods <= 500)
+p, per = power[sel], periods[sel]
+peak_power = p.max()
+side_lobe_310 = p[(per > 300) & (per < 320)].max()
+side_lobe_450 = p[(per > 440) & (per < 460)].max()
+assert 15 < peak_power / side_lobe_310 < 30, peak_power / side_lobe_310
+assert 15 < peak_power / side_lobe_450 < 40, peak_power / side_lobe_450
 
 f, ax = fig()
-ax.plot(periods[sel], power[sel], color="#3f51b5", lw=1.4)
+ax.plot(per, p, color="#3f51b5", lw=1.4)
 ax.axvline(365, color="#dc3545", ls="--", lw=1)
-ax.text(365, ax.get_ylim()[1] * 0.9, "365 d (fundamental)", rotation=90,
-        va="top", ha="right", fontsize=8, color="#dc3545")
+ax.text(372, ax.get_ylim()[1] * 0.95, "365 d (fundamental)",
+        va="top", ha="left", fontsize=8, color="#dc3545")
 ax.set(title="Lomb–Scargle periodogram: the annual fundamental dominates",
        xlabel="candidate period (days)", ylabel="spectral power")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 One overwhelming spike sits at **365 days** — the annual fundamental — dwarfing
-everything else in the band by roughly two orders of magnitude. In principle a
-*non-sinusoidal* cycle also seeds weaker **harmonics** at integer fractions of the
-period (182.5 d, 121.7 d …), because the annual temperature curve is sharper at
-its winter trough than a pure sine. Here, though, any such harmonic power is tiny
-next to the fundamental and does not stand out as a distinct spike; the periodogram
-is emphatically single-peaked, which is itself strong evidence that one clean
-annual cycle governs the series.
+the nearest side lobes (at roughly 310 d and 450 d) by more than an order of
+magnitude. In principle a *non-sinusoidal* cycle also seeds weaker
+**harmonics** at integer fractions of the period (182.5 d, 121.7 d …), because
+the annual temperature curve is sharper at its winter trough than a pure sine.
+Here, though, any such harmonic power is tiny next to the fundamental and does
+not stand out as a distinct spike; the periodogram is emphatically
+single-peaked, which is itself strong evidence that one clean annual cycle
+governs the series.
 
 ## Matrix profile: shape-based motifs
 
@@ -192,6 +207,8 @@ fd = np.ascontiguousarray(long[None, :], dtype=np.float64)
 mp = matrix_profile_fdata(fd, subsequence_length=365)
 prof = np.asarray(mp["profile"])
 detected = np.asarray(mp["detected_periods"])
+assert abs(mp["primary_period"] - 365) < 1, mp["primary_period"]
+assert np.allclose(sorted(detected)[:4], [365, 730, 1095, 1460], atol=1), sorted(detected)
 
 f, ax = fig(figsize=(7.5, 3.4))
 ax.plot(np.arange(len(prof)), prof, color="#198754", lw=0.6)
@@ -199,6 +216,7 @@ ax.set(title=f"Matrix profile (primary period {mp['primary_period']:.0f} d, "
              f"detected {', '.join(f'{d:.0f}' for d in detected[:4])})",
        xlabel="window start (day)", ylabel="distance to nearest neighbour")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The primary period is **365 days**, and the top `detected_periods` come out as
@@ -239,21 +257,40 @@ stl = stl_decompose(fd, 365)
 trend = np.asarray(stl["trend"])[0]
 seasonal = np.asarray(stl["seasonal"])[0]
 remainder = np.asarray(stl["remainder"])[0]
+assert np.allclose(trend + seasonal + remainder, long, atol=1e-6)  # exact decomposition
+
+# STL's loess trend is distorted near both boundaries of a short (8-cycle)
+# series; it only settles onto the injected +0.3 degC/yr slope away from the
+# edges, so we quote the interior fit rather than the raw endpoints.
+interior = trend[365:-365]
+interior_days = np.arange(len(interior))
+slope_per_year = np.polyfit(interior_days, interior, 1)[0] * 365
+assert 0.2 < slope_per_year < 0.5, slope_per_year
 
 f, axes = fig(nrows=4, figsize=(7.5, 6.4), sharex=True)
 axes[0].plot(days, long, color="#212529", lw=0.4); axes[0].set_ylabel("observed")
-axes[1].plot(days, trend, color="#3f51b5", lw=1.4); axes[1].set_ylabel("trend")
+axes[1].plot(days, trend, color="#3f51b5", lw=1.4)
+axes[1].axvspan(0, 365, color="#dc3545", alpha=0.08)
+axes[1].axvspan(days[-365], days[-1], color="#dc3545", alpha=0.08)
+axes[1].set_ylabel("trend")
 axes[2].plot(days, seasonal, color="#198754", lw=0.5); axes[2].set_ylabel("seasonal")
 axes[3].plot(days, remainder, color="#dc3545", lw=0.5); axes[3].set_ylabel("remainder")
 axes[3].set_xlabel("day")
-axes[0].set_title("STL decomposition (period = 365 days)")
+axes[0].set_title(f"STL decomposition (period = 365 days, interior slope "
+                   f"{slope_per_year:+.2f} °C/yr)")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The **trend** panel rises smoothly — STL has recovered the +0.3 °C/year warming
-without being told about it. The **seasonal** panel is the repeating annual cycle,
-and the **remainder** is the leftover weather noise. The three panels add back to
-the observed series exactly.
+The **trend** panel is distorted in the shaded first and last year (a known
+STL boundary effect on a short, 8-cycle series) — it dips before rising and
+overshoots at the far end. Away from those edges it settles onto a slope of
+about **+0.4 °C/year**, in the right ballpark for the injected +0.3 °C/year
+warming. The **seasonal** panel is the repeating annual cycle, and the
+**remainder** is the leftover weather noise (its variance is itself smaller
+near the boundaries, another symptom of the same edge effect). The three
+panels still add back to the observed series exactly, regardless of the
+boundary distortion.
 
 SSA reaches the same split through the algebra of the trajectory matrix, and its
 **scree of singular-value contributions** is diagnostic:
@@ -275,6 +312,8 @@ fd = np.ascontiguousarray(long[None, :], dtype=np.float64)
 ssa = ssa_fdata(fd, window_length=730)
 contrib = np.asarray(ssa["contributions"])
 pair = 100 * contrib[:2].sum()
+assert abs(pair - 89) < 2, pair
+assert abs(contrib[0] - contrib[1]) / contrib[0] < 0.05, (contrib[0], contrib[1])  # near-tied
 
 f, ax = fig(figsize=(6.0, 3.8))
 k = np.arange(1, min(8, len(contrib)) + 1)
@@ -282,6 +321,7 @@ ax.bar(k, contrib[:len(k)] * 100, color="#6f42c1", width=0.6)
 ax.set(title=f"SSA scree — components 1–2 carry {pair:.0f}% of variance",
        xlabel="component", ylabel="variance contribution (%)")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The first **two** components are nearly equal in size and together explain about
@@ -323,6 +363,9 @@ fd = np.ascontiguousarray(long[None, :], dtype=np.float64)
 methods = ["variance", "spectral"]
 strengths = [seasonal_strength(fd, days, 365.0, method=m) for m in methods]
 cls = classify_seasonality(fd, days, 365.0)
+assert all(0.95 < s < 0.99 for s in strengths), strengths
+assert cls["classification"] == "StableSeasonal", cls["classification"]
+assert cls["has_stable_timing"] is True
 
 f, ax = fig(figsize=(5.4, 3.8))
 ax.bar(methods, strengths, color=["#3f51b5", "#e8710a"], width=0.5)
@@ -331,6 +374,7 @@ for j, s in enumerate(strengths):
 ax.set(title=f"Seasonal strength — classified '{cls['classification']}'",
        ylabel="strength (0–1)", ylim=(0, 1.1))
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Both measures score around **0.97** — the annual swing dwarfs everything else.
@@ -372,11 +416,17 @@ for r, c in colors.items():
 coef = np.polyfit(lat, peak_day, 1)
 xs = np.array([lat.min(), lat.max()])
 ax.plot(xs, np.polyval(coef, xs), color="#6c757d", ls="--", lw=1)
+assert 195 < peak_day.min() and peak_day.max() < 230, (peak_day.min(), peak_day.max())
+assert abs(coef[0]) < 0.2, coef[0]   # near-flat slope vs latitude
+pacific_mean = peak_day[region == "Pacific"].mean()
+others_mean = peak_day[region != "Pacific"].mean()
+assert pacific_mean > others_mean, (pacific_mean, others_mean)
 ax.set(title=f"Summer peak timing vs latitude "
              f"(range {peak_day.min():.0f}–{peak_day.max():.0f} d)",
        xlabel="latitude (°N)", ylabel="peak day of year")
 ax.legend(fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Across all of Canada the summer peak falls in a tight window — roughly **day
@@ -406,12 +456,17 @@ long = np.concatenate(segments)
 days = np.arange(1, len(long) + 1, dtype=np.float64)
 fd = np.ascontiguousarray(long[None, :], dtype=np.float64)
 
-# analyze_peak_timing reports one peak per cycle; its std_timing is the honest
-# stability metric. Its peak_times land on integer days, so for a *continuous*
-# view of where summer peaks each year we refine each yearly maximum with a
-# parabolic (sub-day) interpolation around the smoothed argmax.
+# analyze_peak_timing fits a harmonic model per cycle and reports one peak per
+# cycle; its std_timing is the honest stability metric *for that estimator*.
+# For comparison we also build a second, independent estimate: a smoothed
+# argmax with parabolic (sub-day) interpolation. The two disagree by design —
+# they are different estimators of "when does summer peak" — so we show both
+# rather than asserting they must match.
 pt = analyze_peak_timing(fd, days, 365.0)
-std_days = float(np.asarray(pt["std_timing"]) * 365)
+binding_day = np.asarray(pt["peak_times"]) % 365.0   # (8,) days-of-year, mod period
+binding_std = float(np.asarray(pt["std_timing"]) * 365)
+assert binding_std < 1.0, binding_std                 # binding: sub-day stability
+assert 190 < binding_day.mean() < 200, binding_day.mean()
 
 ker = np.ones(15) / 15                              # light smoothing kernel
 peak_day, peak_val = [], []
@@ -425,29 +480,39 @@ for seg in segments:
 peak_day = np.asarray(peak_day)
 peak_val = np.asarray(peak_val)
 years = np.arange(1, len(peak_day) + 1)
+assert peak_day.std() > 2 * binding_std, (peak_day.std(), binding_std)  # noisier
+assert abs(peak_day.mean() - binding_day.mean()) > 10                  # ~18-day gap
 
 f, ax = fig(figsize=(6.4, 4.0))
 sc = ax.scatter(years, peak_day, c=peak_val, cmap="plasma", s=70,
-                edgecolor="#333")
+                edgecolor="#333", label="smoothed argmax (this page)")
+ax.scatter(years, binding_day, color="#212529", marker="x", s=50,
+           label="analyze_peak_timing (binding)")
 coef = np.polyfit(years, peak_day, 1)
 ax.plot(years, np.polyval(coef, years), color="#6c757d", ls="--", lw=1,
-        label=f"trend {coef[0]:+.2f} d/yr")
-ax.set(title=f"Peak timing over 8 years "
-             f"(std {peak_day.std():.1f} d)",
-       xlabel="year", ylabel="peak day of year (continuous)")
-f.colorbar(sc, ax=ax, label="peak temp (°C)")
-ax.legend()
+        label=f"smoothed-argmax trend {coef[0]:+.2f} d/yr")
+ax.set(title=f"Peak timing over 8 years — two estimators, "
+             f"std {peak_day.std():.1f} d vs {binding_std:.1f} d",
+       xlabel="year", ylabel="peak day of year")
+f.colorbar(sc, ax=ax, label="peak temp (°C), smoothed-argmax series")
+ax.legend(fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-On the continuous (sub-day) scale the summer peak scatters within only a few days
-of day ~214 across the eight years, with no systematic drift — the fitted trend is
-a fraction of a day per year, indistinguishable from noise. This matches the
-binding's own `std_timing`, which puts the peak-day standard deviation at well
-under a day. Meanwhile the peak *temperature* (colour) climbs steadily with the
-injected warming trend. That is the honest signal: this series has a rising
-*level* and *amplitude*, but a **stable timing**, exactly matching the
-`StableSeasonal` verdict above.
+The two estimators disagree by about 18 days on *where* summer peaks (day ≈196
+for `analyze_peak_timing`'s harmonic fit vs day ≈214 for the smoothed-argmax
+method used elsewhere on this page), because they measure different things: the
+harmonic fit locates the phase of the fitted annual sinusoid, while the
+smoothed-argmax tracks the actual (noisy) warmest day. What both agree on is
+*stability*: `analyze_peak_timing` reports `std_timing` well under a day, and
+even the noisier smoothed-argmax estimate only scatters a handful of days
+(std ≈ 3.8 d) with no significant drift. Meanwhile the peak *temperature*
+(colour) climbs steadily with the injected warming trend. That is the honest
+signal: this series has a rising *level* and *amplitude*, but a **stable
+timing** by either estimator's own standard, consistent with the
+`StableSeasonal` verdict above — just don't read the two estimators' absolute
+peak-day numbers as interchangeable.
 
 !!! note "Change detection needs a threshold"
     `detect_seasonality_changes(data, argvals, period, threshold, window_size,

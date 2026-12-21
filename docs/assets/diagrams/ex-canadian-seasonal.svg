@@ -64,7 +64,7 @@
   <text class="sm" x="106" y="246" text-anchor="middle">additive · lossless</text>
   <!-- Three component mini-lines -->
   <path d="M32 262 Q 60 255 90 252 Q 120 249 152 248 Q 172 250 188 254" stroke="#3f51b5" stroke-width="1.8" fill="none"/>
-  <text class="sm" x="106" y="277" text-anchor="middle" fill="#3f51b5">trend (recovered +0.3°C/yr)</text>
+  <text class="sm" x="106" y="277" text-anchor="middle" fill="#3f51b5">trend ≈ +0.4°C/yr (edges distorted)</text>
   <path d="M32 291 Q 44 278 56 285 Q 68 292 80 282 Q 92 272 104 282 Q 116 292 128 285 Q 140 278 152 290 Q 164 300 176 293" stroke="#198754" stroke-width="1.6" fill="none"/>
   <text class="sm" x="106" y="306" text-anchor="middle" fill="#198754">seasonal component</text>
   <text class="sm" x="106" y="320" text-anchor="middle" fill="#dc3545">+ remainder (noise)</text>
@@ -107,7 +107,7 @@
 
   <rect x="238" y="354" width="198" height="46" rx="6" fill="#fd7e14" stroke="none"/>
   <text class="lab" x="337" y="372" text-anchor="middle" fill="white">Trend + seasonal isolated</text>
-  <text class="mono" x="337" y="388" text-anchor="middle" fill="white">STL recovers +0.3°C/yr</text>
+  <text class="mono" x="337" y="388" text-anchor="middle" fill="white">interior trend ≈ +0.4°C/yr</text>
 
   <rect x="450" y="354" width="246" height="56" rx="6" fill="#198754" stroke="none"/>
   <text class="lab" x="573" y="372" text-anchor="middle" fill="white">StableSeasonal · timing fixed</text>
@@ -115,6 +115,6 @@
   <text class="mono" x="573" y="401" text-anchor="middle" fill="white">mean level rises</text>
 
   <!-- Bottom note -->
-  <text class="sm" x="360" y="430" text-anchor="middle">analyze_peak_timing: summer peak day stable at ~214 · rising temperature trend ≠ shifting timing</text>
+  <text class="sm" x="360" y="430" text-anchor="middle">analyze_peak_timing: stable timing either way — harmonic fit ≈day 196, smoothed argmax ≈day 214</text>
   <text class="sm" x="360" y="446" text-anchor="middle">matrix_profile_fdata confirms 365-day motif period from shape-based nearest-neighbour distances</text>
 </svg>

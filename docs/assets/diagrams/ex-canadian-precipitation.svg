@@ -32,11 +32,10 @@
   <text class="lab" x="276" y="80" text-anchor="middle" fill="#fd7e14">pspline_fit_1d</text>
   <text class="sm" x="276" y="96" text-anchor="middle">Penalised B-spline smoother</text>
   <text class="mono" x="276" y="113" text-anchor="middle" fill="#495057">n_basis=40  λ_=10.0</text>
-  <text class="sm" x="276" y="130" text-anchor="middle">2nd-deriv penalty controls</text>
-  <text class="sm" x="276" y="144" text-anchor="middle">smoothness continuously</text>
+  <text class="sm" x="276" y="130" text-anchor="middle">2nd-deriv penalty smooths</text>
   <!-- Smooth curve over jagged -->
-  <path d="M196 175 Q210 162 224 154 Q238 146 252 143 Q266 140 280 145 Q294 151 308 162 Q322 174 352 178" stroke="#adb5bd" stroke-width="1.0" fill="none" opacity="0.4"/>
-  <path d="M196 172 Q210 160 224 152 Q238 144 252 141 Q266 138 280 142 Q294 148 308 158 Q322 168 352 174" stroke="#3f51b5" stroke-width="2.2" fill="none"/>
+  <path d="M196 178 Q210 165 224 157 Q238 149 252 146 Q266 143 280 148 Q294 154 308 165 Q322 177 352 181" stroke="#adb5bd" stroke-width="1.0" fill="none" opacity="0.4"/>
+  <path d="M196 175 Q210 163 224 155 Q238 147 252 144 Q266 141 280 145 Q294 151 308 161 Q322 171 352 177" stroke="#3f51b5" stroke-width="2.2" fill="none"/>
   <text class="sm" x="276" y="198" text-anchor="middle">→ smoothed curves Xs</text>
 
   <!-- Arrow 2: splits into two branches below -->
@@ -45,11 +44,10 @@
 
   <!-- FOSR panel -->
   <rect x="390" y="60" width="160" height="100" rx="8" fill="#fff4ea" stroke="#fd7e14" stroke-width="1.5"/>
-  <text class="lab" x="470" y="80" text-anchor="middle" fill="#fd7e14">fosr(Xs, [lat,lon], λ_=1.0)</text>
-  <text class="sm" x="470" y="96" text-anchor="middle">β_lat(t): seasonal sign flip</text>
-  <text class="sm" x="470" y="112" text-anchor="middle">β_lon(t): west–east gradient</text>
-  <text class="mono" x="470" y="130" text-anchor="middle" fill="#495057">R² ≈ 0.12 (at λ=1)</text>
-  <text class="sm" x="470" y="146" text-anchor="middle">small λ → R² ≈ 0.47</text>
+  <text class="lab" x="470" y="80" text-anchor="middle" fill="#fd7e14">fosr(Xs, geo, λ_=0.01)</text>
+  <text class="sm" x="470" y="99" text-anchor="middle">β_lat(t): negative all year</text>
+  <text class="sm" x="470" y="116" text-anchor="middle">β_lon(t): west–east gradient</text>
+  <text class="mono" x="470" y="136" text-anchor="middle" fill="#495057">R² ≈ 0.47</text>
 
   <!-- Arrow down to FANOVA -->
   <line x1="470" y1="160" x2="470" y2="178" stroke="#3f51b5" stroke-width="1.5"/>
@@ -57,10 +55,10 @@
 
   <!-- FANOVA panel -->
   <rect x="390" y="182" width="160" height="80" rx="8" fill="#f0f7ff" stroke="#3f51b5" stroke-width="1.5"/>
-  <text class="lab" x="470" y="200" text-anchor="middle" fill="#3f51b5">fanova(Xs, region_codes)</text>
+  <text class="lab" x="470" y="200" text-anchor="middle" fill="#3f51b5">fanova(Xs, regions)</text>
   <text class="sm" x="470" y="217" text-anchor="middle">Permutation F-test</text>
   <text class="mono" x="470" y="233" text-anchor="middle" fill="#3f51b5">p ≈ 0.001 (floor)</text>
-  <text class="sm" x="470" y="249" text-anchor="middle">Pacific wet-winter most distinct</text>
+  <text class="sm" x="470" y="249" text-anchor="middle">Pacific most distinct</text>
 
   <!-- Result column -->
   <rect x="562" y="60" width="134" height="202" rx="8" fill="#3f51b5" stroke="none"/>

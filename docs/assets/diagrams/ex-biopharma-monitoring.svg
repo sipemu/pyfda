@@ -26,10 +26,10 @@
 
   <!-- FPCA panel -->
   <rect x="254" y="62" width="200" height="72" rx="8" fill="#f0f7ff" stroke="#3f51b5" stroke-width="1.5"/>
-  <text class="lab" x="354" y="82" text-anchor="middle" fill="#3f51b5">fpca (3 PCs)</text>
+  <text class="lab" x="354" y="82" text-anchor="middle" fill="#3f51b5">fpca → 2 PCs (99% var)</text>
   <text class="sm" x="354" y="97" text-anchor="middle">PC1 = yield level</text>
   <text class="sm" x="354" y="111" text-anchor="middle">PC2 = growth timing</text>
-  <text class="sm" x="354" y="125" text-anchor="middle">normal batches form tight cloud</text>
+  <text class="sm" x="354" y="125" text-anchor="middle">scores form a diffuse cloud</text>
 
   <!-- Arrow to Phase I -->
   <line x1="454" y1="98" x2="480" y2="98" stroke="#3f51b5" stroke-width="1.5"/>
@@ -58,7 +58,7 @@
   <text class="lab" x="540" y="198" text-anchor="middle" fill="#198754">ewma_scores (λ=0.2)</text>
   <text class="sm" x="540" y="213" text-anchor="middle">smooth FPC-score vectors; MEWMA statistic</text>
   <text class="sm" x="540" y="227" text-anchor="middle">z²/(λ/(2−λ)·σ²) vs UCL; memory-based</text>
-  <text class="mono" x="540" y="245" text-anchor="middle" fill="#198754">detected: 6/6 (equal, fault is large)</text>
+  <text class="mono" x="540" y="245" text-anchor="middle" fill="#198754">detected: 6/6 (statistic rises: carry-over)</text>
 
   <!-- Divider 2 -->
   <line x1="40" y1="274" x2="680" y2="274" stroke="#ced4da" stroke-width="1" stroke-dasharray="4,3"/>
@@ -78,6 +78,8 @@
   <text class="sm" x="540" y="350" text-anchor="middle">R² ≈ high (synthetic); β(t) shows critical window</text>
 
   <!-- Bottom note -->
-  <text class="sub" x="360" y="414" text-anchor="middle">Time-to-detection: partial trajectories at checkpoints (20, 40, …, 200 h) — faulty batches breach limit early in growth phase.</text>
-  <text class="sub" x="360" y="430" text-anchor="middle">Single-variable penicillin trajectory; R reference uses multivariate IndPenSim (CUSUM/MEWMA sections omitted from this build).</text>
+  <text class="sub" x="360" y="414" text-anchor="middle">Time-to-detection: checkpoints every 20 h — all 6 faulty batches</text>
+  <text class="sub" x="360" y="430" text-anchor="middle">already breach the limit at the first checkpoint (38 h).</text>
+  <text class="sub" x="360" y="448" text-anchor="middle">Single-variable penicillin trajectory; R reference uses multivariate</text>
+  <text class="sub" x="360" y="464" text-anchor="middle">IndPenSim (CUSUM/MEWMA sections omitted from this build).</text>
 </svg>

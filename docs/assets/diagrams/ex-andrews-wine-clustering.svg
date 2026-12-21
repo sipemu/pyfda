@@ -28,8 +28,8 @@
   <rect x="188" y="60" width="210" height="80" rx="8" fill="#fff4ea" stroke="#fd7e14" stroke-width="1.5"/>
   <text class="lab" x="293" y="79" text-anchor="middle" fill="#fd7e14">kmeans_fd(curves, t, k=3)</text>
   <text class="sm" x="293" y="95" text-anchor="middle">Minimise within-cluster L² sum</text>
-  <text class="sm" x="293" y="109" text-anchor="middle">centroid curves = interpretable fingerprints</text>
-  <text class="mono" x="293" y="126" text-anchor="middle" fill="#fd7e14">accuracy ≈ 0.95 vs true cultivars</text>
+  <text class="sm" x="293" y="109" text-anchor="middle">centroid curves = fingerprints</text>
+  <text class="mono" x="293" y="126" text-anchor="middle" fill="#fd7e14">accuracy ≈ 0.95</text>
 
   <!-- Arrow right to validity -->
   <line x1="398" y1="100" x2="422" y2="100" stroke="#666" stroke-width="1.5"/>
@@ -40,7 +40,7 @@
   <text class="lab" x="561" y="79" text-anchor="middle" fill="#3f51b5">silhouette_score + calinski_harabasz</text>
   <text class="sm" x="561" y="95" text-anchor="middle">Tested k = 2, 3, 4, 5 — no labels needed</text>
   <text class="sm" x="561" y="109" text-anchor="middle">Both indices peak near k=3 (true cultivar count)</text>
-  <text class="mono" x="561" y="126" text-anchor="middle" fill="#3f51b5">natural 3-cluster structure confirmed</text>
+  <text class="mono" x="561" y="126" text-anchor="middle" fill="#3f51b5">3-cluster structure confirmed</text>
 
   <!-- Row 2: fuzzy + fanova side by side -->
   <line x1="92" y1="140" x2="92" y2="172" stroke="#666" stroke-width="1.2" stroke-dasharray="4,3"/>
@@ -58,16 +58,16 @@
   <!-- Panel 5: fanova on curves -->
   <rect x="272" y="172" width="200" height="100" rx="8" fill="#f0f7ff" stroke="#3f51b5" stroke-width="1.5"/>
   <text class="lab" x="372" y="191" text-anchor="middle" fill="#3f51b5">fanova(curves, cultivar)</text>
-  <text class="sm" x="372" y="207" text-anchor="middle">Permutation F-test on functional curves</text>
-  <text class="mono" x="372" y="224" text-anchor="middle" fill="#3f51b5">p ≈ 0  (999 permutations)</text>
+  <text class="sm" x="372" y="207" text-anchor="middle">Permutation F-test on curves</text>
+  <text class="mono" x="372" y="224" text-anchor="middle" fill="#3f51b5">p = 0.001 (999 perms)</text>
   <text class="sm" x="372" y="240" text-anchor="middle">F(t) curve shows where along t</text>
   <text class="sm" x="372" y="254" text-anchor="middle">cultivars separate most</text>
-  <text class="sm" x="372" y="268" text-anchor="middle">peaks ↔ low-harmonic key features</text>
+  <text class="sm" x="372" y="268" text-anchor="middle">peaks ↔ mean curves furthest apart</text>
 
   <!-- Panel 6: fpca variable importance -->
   <rect x="486" y="172" width="210" height="100" rx="8" fill="#f0fff4" stroke="#198754" stroke-width="1.5"/>
   <text class="lab" x="591" y="191" text-anchor="middle" fill="#198754">fpca(curves, t, n_comp=5)</text>
-  <text class="sm" x="591" y="207" text-anchor="middle">FPCA loadings projected onto 13 features</text>
+  <text class="sm" x="591" y="207" text-anchor="middle">FPCA loadings onto 13 features</text>
   <text class="sm" x="591" y="221" text-anchor="middle">PC1 ≈ 45%  PC2 ≈ 24%  PC3 ≈ 14%</text>
   <text class="sm" x="591" y="237" text-anchor="middle">ANOVA F per feature → rank chemicals</text>
   <text class="mono" x="591" y="254" text-anchor="middle" fill="#198754">flavanoids · proline · od280</text>

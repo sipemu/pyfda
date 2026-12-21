@@ -34,8 +34,12 @@ norm = (fat - fat.min()) / (fat.max() - fat.min())
 for i in np.argsort(fat):
     ax.plot(t, X[i], color=cm.viridis(norm[i]), lw=0.7, alpha=0.7)
 ax.set(title="Tecator NIR spectra, coloured by fat content",
-       xlabel="wavelength index", ylabel="absorbance")
+       xlabel="wavelength (nm)", ylabel="absorbance")
+sm = cm.ScalarMappable(cmap="viridis")
+sm.set_array(fat)
+f.colorbar(sm, ax=ax, label="fat (%)")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 ## Split conformal intervals
@@ -62,6 +66,9 @@ res = conformal_fregre_lm(X[train], y[train], X[test],
 lo, up, pred = res["lower"], res["upper"], res["predictions"]
 truth = y[test]
 covered = (truth >= lo) & (truth <= up)
+widths = up - lo
+assert np.ptp(widths) < 1e-6, np.ptp(widths)   # split conformal + |residual| score -> constant width
+assert (~covered).sum() == 3 and covered.mean() == 0.95, ((~covered).sum(), covered.mean())
 
 o = np.argsort(pred)                      # sort by prediction for a readable chart
 xs = np.arange(len(o))
@@ -73,11 +80,15 @@ ax.set(title=f"90% conformal intervals — empirical coverage {covered.mean():.0
        xlabel="test sample (sorted by prediction)", ylabel="fat (%)")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-Almost every truth (green) sits inside its band; the handful of red misses is exactly the
-~10% miscoverage the level $\alpha = 0.1$ budgets for. Note the bands are not all the same
-width — that is the model expressing where it is more or less certain.
+Every one of the 60 intervals is exactly the same width ($2\hat q \approx 15.09$): split
+conformal with an absolute-residual nonconformity score gives a constant-width band by
+construction, not an adaptive one (a normalized score, e.g. residual divided by a local
+error estimate, is needed for width to vary with the model's confidence). On this split
+3 of 60 truths (5%) land outside their band — within the guarantee, which bounds average
+miscoverage at $\le 10\%$, not a quota the split has to hit exactly.
 
 ## The guarantee holds across splits
 
@@ -104,15 +115,18 @@ for s in range(n_splits):
                             ncomp=8, cal_fraction=0.3, alpha=0.1, seed=s)
     covs.append(((y[test] >= r["lower"]) & (y[test] <= r["upper"])).mean())
 covs = np.array(covs)
+assert covs.mean() > 0.90, covs.mean()   # conservative: on or above the nominal level
 
 f, ax = fig()
-ax.hist(covs, bins=12, color="#4A90D9", alpha=0.8, edgecolor="white")
+bins = np.arange(0.75, 1.0 + 1 / 60, 1 / 60)   # coverage is always k/60 on this test-set size
+ax.hist(covs, bins=bins, color="#4A90D9", alpha=0.8, edgecolor="white")
 ax.axvline(0.90, color="#D55E00", lw=2, ls="--", label="nominal 1 − α = 0.90")
 ax.axvline(covs.mean(), color="#2E8B57", lw=2, label=f"mean = {covs.mean():.2f}")
 ax.set(title=f"Empirical coverage over {n_splits} random splits",
        xlabel="coverage", ylabel="count")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The distribution sits on or just above the dashed nominal line: conformal prediction is

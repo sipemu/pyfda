@@ -30,6 +30,7 @@ ax.plot(t, temp.T, color="#6c757d", lw=0.8, alpha=0.4)
 ax.set(title="Daily temperature — 35 Canadian weather stations",
        xlabel="day of year", ylabel="temperature (°C)")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The winter spread is what makes a single "average curve" unsatisfying: a pointwise mean
@@ -64,6 +65,7 @@ ax.set(title="Temperature curves shaded by Fraiman–Muniz depth",
        xlabel="day of year", ylabel="temperature (°C)")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The dark curves cluster in the centre of the band; the pale ones are the extreme
@@ -73,8 +75,10 @@ pointwise mean it is an actual observed station.
 
 ## The most and least typical climates
 
-Sorting by depth turns the picture into a ranked list. The central stations are
-mid-continental; the peripheral ones are the maritime and far-north extremes.
+Sorting by depth turns the picture into a ranked list. The most central stations are
+Thunder Bay and southern Quebec; the most peripheral are the Arctic extremes (Resolute,
+Iqaluit) and — more surprisingly — Kamloops, a mild interior-Pacific station whose seasonal
+shape simply does not resemble the rest of the sample.
 
 ```python exec="1" source="above"
 import numpy as np
@@ -85,15 +89,19 @@ t, temp, meta = load_canadian_weather()
 depth = Fdata(temp, argvals=t).depth(method="fraiman_muniz")
 order = np.argsort(depth)[::-1]                  # deepest first
 
+assert meta.iloc[order[0]]["station"] == "Thunder Bay", meta.iloc[order[0]]["station"]
+assert meta.iloc[order[-1]]["station"] == "Resolute", meta.iloc[order[-1]]["station"]
+
 print("Most central (typical climate):")
 for i in order[:3]:
     r = meta.iloc[i]
-    print(f"  {r['station']:<15} {r['province']:<8} {r['region']:<12} depth={depth[i]:.3f}")
+    print(f"  {r['station']:<15} {r['province']:<17} {r['region']:<12} depth={depth[i]:.3f}")
 
 print("\nMost peripheral (atypical climate):")
 for i in order[-3:][::-1]:
     r = meta.iloc[i]
-    print(f"  {r['station']:<15} {r['province']:<8} {r['region']:<12} depth={depth[i]:.3f}")
+    print(f"  {r['station']:<15} {r['province']:<17} {r['region']:<12} depth={depth[i]:.3f}")
+print("FDARS_FENCE_OK")
 ```
 
 The interpretation is geographic: a deep curve belongs to a station whose seasonal cycle
@@ -120,12 +128,14 @@ fd = Fdata(temp, argvals=t)
 fm  = fd.depth(method="fraiman_muniz")
 mbd = fd.depth(method="modified_band")
 rho = np.corrcoef(fm, mbd)[0, 1]
+assert abs(rho - 0.98) < 0.01, rho
 
 f, ax = fig()
 ax.scatter(fm, mbd, color="#3f51b5", s=30)
 ax.set(title=f"Two depth notions agree (correlation = {rho:.2f})",
        xlabel="Fraiman–Muniz depth", ylabel="Modified band depth")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 When two independent depths disagree it is usually a sign of multimodality — several

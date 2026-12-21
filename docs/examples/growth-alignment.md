@@ -43,12 +43,19 @@ ax.set(title="Growth velocity — the spurt peaks at different ages",
        xlabel="age (years)", ylabel="velocity (cm/year)")
 ax.legend()
 print(render(f))
+
+# numeric check for "spurts are smeared across roughly ages 8.5-15.5"
+pub = age >= 8
+peak_ages = age[pub][V[:, pub].argmax(axis=1)]
+assert peak_ages.min() < 9.0 and peak_ages.max() > 15.0, (peak_ages.min(), peak_ages.max())
+print("FDARS_FENCE_OK")
 ```
 
-The spurts are smeared across roughly ages 10–16. A pointwise (cross-sectional)
-mean of these curves under-states the true spurt because the peaks do not line
-up. The infant growth spike near age 1 dominates the early part of the axis; to
-study the pubertal spurt on its own we will later restrict to **ages 8–18**.
+The spurts (restricted to the pubertal region, ages ≥8) are smeared across
+roughly ages 8.5–15.5. A pointwise (cross-sectional) mean of these curves
+under-states the true spurt because the peaks do not line up. The infant growth
+spike near age 1 dominates the early part of the axis; to study the pubertal
+spurt on its own we will later restrict to **ages 8–18**.
 
 ## The elastic-alignment idea
 
@@ -72,18 +79,20 @@ $$
 where $\Gamma$ is the group of increasing bijections of the time axis. The
 optimal $\gamma$ is the **phase** (timing) difference; the residual SRSF
 distance is the **amplitude** difference. Aligning the whole sample to a Karcher
-mean $\mu$ then splits the total variance into an amplitude and a phase part,
-whose ratio is the diagnostic reported by `alignment_quality`:
+mean $\mu$ then splits the total pointwise variance of the sample into an
+amplitude part (variance of the registered curves) and a phase part (the
+remainder), and reports the phase **share** of the total — not a phase/amplitude
+ratio — as the diagnostic in `alignment_quality`:
 
 $$
 r_{\text{phase}} =
-   \frac{\sigma^2_{\text{phase}}}{\sigma^2_{\text{amp}}}, \qquad
-\sigma^2_{\text{amp}} = \tfrac{1}{n}\sum_i d_{\text{amp}}(f_i,\mu)^2 .
+   \frac{\sigma^2_{\text{phase}}}{\sigma^2_{\text{total}}}, \qquad
+\sigma^2_{\text{total}} = \sigma^2_{\text{amp}} + \sigma^2_{\text{phase}} .
 $$
 
 `fdars` exposes this through `elastic_align_pair` (pairwise), `karcher_mean`
-(a template + all warpings) and `alignment_quality` (the phase/amplitude
-variance split).
+(a template + all warpings) and `alignment_quality` (the amplitude/phase
+variance split and the phase share $r_{\text{phase}}$).
 
 ## Aligning a single pair
 
@@ -100,33 +109,45 @@ from fdars.alignment import elastic_align_pair
 
 age, X, meta = load_growth()
 V = np.asarray(deriv_1d(X, age, nderiv=1))
-a, b = V[60], V[70]                              # two girls, offset spurts
-res = elastic_align_pair(a, b, age)
+pub = age >= 8                                    # pubertal region: avoids the
+ap = age[pub]                                     # infant spike dominating the warp
+a, b = V[46, pub], V[51, pub]                     # two girls, clearly offset spurts
+
+res = elastic_align_pair(a, b, ap)
 b_aligned, gamma = np.asarray(res["f_aligned"]), np.asarray(res["gamma"])
 
 f, (ax1, ax2) = fig(1, 2, figsize=(9.5, 3.8))
-ax1.plot(age, a, color="#3f51b5", lw=2, label="target")
-ax1.plot(age, b, color="#e8710a", lw=2, ls="--", label="before")
-ax1.plot(age, b_aligned, color="#198754", lw=2, label="after")
+ax1.plot(ap, a, color="#3f51b5", lw=2, label="target")
+ax1.plot(ap, b, color="#e8710a", lw=2, ls="--", label="before")
+ax1.plot(ap, b_aligned, color="#198754", lw=2, label="after")
 ax1.set(title="Velocity: before vs after warping", xlabel="age", ylabel="cm/year")
 ax1.legend()
-ax2.plot(age, age, color="#6c757d", lw=1, ls=":")     # identity = no warp
-ax2.plot(age, gamma, color="#6f42c1", lw=2)
+ax2.plot(ap, ap, color="#6c757d", lw=1, ls=":")     # identity = no warp
+ax2.plot(ap, gamma, color="#6f42c1", lw=2)
 ax2.set(title="Warping function $\\gamma$", xlabel="age", ylabel="warped age")
 print(render(f))
+
+# numeric check: the two girls' spurts peak ~4 years apart before alignment
+peak_a, peak_b = ap[a.argmax()], ap[b.argmax()]
+assert abs(peak_a - peak_b) > 3.0, (peak_a, peak_b)
+# ...and the aligned curve's spurt now lands at the target's spurt age
+assert abs(ap[b_aligned.argmax()] - peak_a) < 0.6, (ap[b_aligned.argmax()], peak_a)
+print("FDARS_FENCE_OK")
 ```
 
 The warping function bends away from the diagonal exactly where the second
-child's spurt has to be shifted to match the first; the aligned green curve now
-peaks together with the blue target.
+child's spurt (at age 14) has to be shifted earlier to match the first child's
+spurt (at age 10); the aligned green curve now peaks together with the blue
+target.
 
-## How much variation is timing? The phase/amplitude split
+## How much variation is timing? The phase share of variance
 
 Before aligning the whole sample it pays to ask *how much* of the spread across
 curves is phase (fixable by warping) versus amplitude (genuine differences in
 spurt size). `alignment_quality` runs the elastic alignment and reports the
-**total**, **amplitude** and **phase** variance, together with their ratio. We
-compute it on the full age range and again on the pubertal region alone.
+**total**, **amplitude** and **phase** pointwise variance (amplitude + phase =
+total), together with the phase variance's share of the total. We compute it on
+the full age range and again on the pubertal region alone.
 
 ```python exec="1" html="1" source="above"
 import numpy as np
@@ -146,24 +167,30 @@ aq_pub = alignment_quality(Vp, ap, max_iter=20)
 labels = ["full range\n(1-18)", "pubertal\n(8-18)"]
 amp = [aq_full["amplitude_variance"], aq_pub["amplitude_variance"]]
 pha = [aq_full["phase_variance"], aq_pub["phase_variance"]]
-ratio = [aq_full["phase_amplitude_ratio"], aq_pub["phase_amplitude_ratio"]]
+share = [aq_full["phase_amplitude_ratio"], aq_pub["phase_amplitude_ratio"]]
 
 f, ax = fig()
 xpos = np.arange(2)
 ax.bar(xpos, amp, 0.55, color="#3f51b5", label="amplitude variance")
 ax.bar(xpos, pha, 0.55, bottom=amp, color="#e8710a", label="phase variance")
-for x, r in zip(xpos, ratio):
-    ax.text(x, amp[x] + pha[x], f"  phase/amp = {r:.2f}",
+for x, r in zip(xpos, share):
+    ax.text(x, amp[x] + pha[x], f"  phase share = {r:.0%}",
             ha="center", va="bottom", fontsize=9)
 ax.set(title="Variance decomposition: amplitude vs phase",
        ylabel="mean pointwise variance")
 ax.set_xticks(xpos); ax.set_xticklabels(labels)
 ax.legend()
 print(render(f))
+
+# numeric checks for the variance-split and phase-share claims
+assert abs(amp[0] - 20.8) < 0.5 and abs(pha[0] - 24.0) < 0.5, (amp[0], pha[0])
+assert abs(amp[0] + pha[0] - aq_full["total_variance"]) < 1e-6
+assert abs(share[0] - 0.536) < 0.02 and abs(share[1] - 0.814) < 0.02, share
+print("FDARS_FENCE_OK")
 ```
 
-Restricting to the pubertal window raises the phase share substantially (the
-phase/amplitude ratio rises from about 0.54 to 0.81). Away from the confounding
+Restricting to the pubertal window raises the phase share substantially (from
+about 54% to 81% of the total pointwise variance). Away from the confounding
 infant spike,
 the dominant source of spread across children really is *when* the spurt
 happens — precisely the situation elastic alignment is designed for.
@@ -206,6 +233,11 @@ print(f"\ncross-sectional mean peak: {xsec_mean.max():.2f} cm/yr "
       f"at age {ap[xsec_mean.argmax()]:.1f}")
 print(f"aligned template peak:     {aligned_mean.max():.2f} cm/yr "
       f"at age {ap[aligned_mean.argmax()]:.1f}")
+
+# numeric checks for "~8 cm/yr aligned vs ~6.4 cm/yr cross-sectional"
+assert abs(aligned_mean.max() - 8.0) < 0.5, aligned_mean.max()
+assert abs(xsec_mean.max() - 6.4) < 0.5, xsec_mean.max()
+print("FDARS_FENCE_OK")
 ```
 
 After registration the peaks stack up, so the **mean of the aligned curves**
@@ -224,6 +256,7 @@ population spurt that cross-sectional averaging destroys.
     the pointwise mean of the registered curves `km["aligned_data"]` — the
     standard sharpened template, which is the value quoted above. (Tracked
     upstream: [fdars-core](https://github.com/sipemu/fdars/issues).)
+    <!-- UPSTREAM:naming-docs -->
 
 ## FPCA before and after alignment
 
@@ -266,6 +299,11 @@ ax.set(title="FPCA variance explained, before vs after alignment",
 ax.set_xticks(xpos); ax.set_xticklabels(["PC1", "PC2", "PC3"])
 ax.legend()
 print(render(f))
+
+# numeric check for "alignment redistributes variance away from PC1 into PC2/PC3"
+assert pve_after[0] < pve_before[0], (pve_before[0], pve_after[0])
+assert pve_after[1] > pve_before[1] and pve_after[2] > pve_before[2], (pve_before, pve_after)
+print("FDARS_FENCE_OK")
 ```
 
 The story is subtle but real. Alignment does not slash the number of components
@@ -316,6 +354,13 @@ ax2.plot(tg, gammas[~male].mean(0), color="#e8710a", lw=2.4, label="girls mean")
 ax2.set(title="Mean warping function by sex", xlabel="reference age", ylabel="child's age")
 ax2.legend()
 print(render(f))
+
+# numeric check for "boys' mean warp sits above the diagonal, girls' below,
+# in the spurt region (ages 10-14)"
+spurt = (tg >= 10) & (tg <= 14)
+assert (gammas[male].mean(0)[spurt] > tg[spurt]).mean() > 0.8
+assert (gammas[~male].mean(0)[spurt] < tg[spurt]).mean() > 0.8
+print("FDARS_FENCE_OK")
 ```
 
 Boys' warps (blue) sit **above** the diagonal in the spurt region and girls'
@@ -358,10 +403,10 @@ gammas = np.asarray(karcher_mean(Vp, ap, max_iter=25)["gammas"])
 et = equivalence_test(gammas[male], gammas[~male], delta=0.5, nb=500, seed=42)
 
 f, ax = fig(figsize=(6.2, 4.0))
-ax.boxplot([girls, boys], tick_labels=["girls", "boys"],
-           patch_artist=True,
-           boxprops=dict(facecolor="#f2c9a0"),
-           medianprops=dict(color="#333"))
+bplot = ax.boxplot([girls, boys], tick_labels=["girls", "boys"],
+                    patch_artist=True, medianprops=dict(color="#333"))
+bplot["boxes"][0].set_facecolor("#f2c9a0")   # girls — orange, matches elsewhere
+bplot["boxes"][1].set_facecolor("#c5d7f2")   # boys — light blue, matches elsewhere
 ax.scatter(np.full(girls.size, 1) + np.random.default_rng(0).uniform(-.08, .08, girls.size),
            girls, color="#e8710a", s=14, alpha=0.6, zorder=3)
 ax.scatter(np.full(boys.size, 2) + np.random.default_rng(1).uniform(-.08, .08, boys.size),
@@ -374,6 +419,12 @@ print(f"girls: mean peak age = {girls.mean():.1f} yr (sd {girls.std():.1f})")
 print(f"difference:           {boys.mean() - girls.mean():.1f} yr\n")
 print(f"equivalence test (delta=0.5 yr): equivalent = {et['equivalent']}, "
       f"p = {et['p_value']:.3f}, statistic = {et['test_statistic']:.3f}")
+
+# numeric checks for the quoted ages and the equivalence-test outcome
+assert abs(boys.mean() - 13.5) < 0.3 and abs(girls.mean() - 11.4) < 0.3, (boys.mean(), girls.mean())
+assert abs((boys.mean() - girls.mean()) - 2.1) < 0.3
+assert et["equivalent"] is False
+print("FDARS_FENCE_OK")
 ```
 
 The boxplots barely overlap: boys peak at a mean of **13.5 years**, girls at

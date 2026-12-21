@@ -73,6 +73,11 @@ ax.plot(wl, beta, color="#3f51b5", lw=2)
 ax.set(title=f"Coefficient curve $\\beta(\\lambda)$  ($R^2$={fit['r_squared']:.3f})",
        xlabel="wavelength (nm)", ylabel="$\\beta$")
 print(render(f))
+
+# numeric check for "swings hardest in the 920-970 nm window"
+peak_wl = wl[int(np.abs(beta).argmax())]
+assert 920 <= peak_wl <= 970, peak_wl
+print("FDARS_FENCE_OK")
 ```
 
 The curve is not flat — it swings hardest in the 920–970 nm window. But a raw
@@ -110,6 +115,8 @@ regions = significant_regions(lower, upper)
 se = (upper - lower) / (2 * 1.96)
 regions_se = significant_regions_from_se(beta, se, z_alpha=1.96)
 
+dl = (wl[1] - wl[0]) / 2   # half a grid step, so single-channel regions are visible
+
 f, ax = fig()
 ax.axhline(0, color="#6c757d", lw=0.8)
 ax.fill_between(wl, lower, upper, color="#3f51b5", alpha=0.15,
@@ -117,11 +124,18 @@ ax.fill_between(wl, lower, upper, color="#3f51b5", alpha=0.15,
 ax.plot(wl, beta, color="#3f51b5", lw=2, label=r"$\beta(\lambda)$")
 for s, e, direction in regions:
     c = "#198754" if direction == "positive" else "#dc3545"
-    ax.axvspan(wl[s], wl[e], color=c, alpha=0.18)
+    ax.axvspan(wl[s] - dl, wl[e] + dl, color=c, alpha=0.18)
 ax.set(title="Significant regions of $\\beta(\\lambda)$ (green +, red −)",
        xlabel="wavelength (nm)", ylabel="$\\beta$")
 ax.legend(loc="upper left", fontsize=8)
 print(render(f))
+
+# numeric check for "the two routes agree approximately, not exactly"
+se_wl_pairs = {(wl[s], wl[e]) for s, e, _ in regions_se}
+ci_wl_pairs = {(wl[s], wl[e]) for s, e, _ in regions}
+assert se_wl_pairs != ci_wl_pairs    # not identical
+assert len(se_wl_pairs & ci_wl_pairs) >= 1   # but share at least one band
+print("FDARS_FENCE_OK")
 ```
 
 The shaded bands are exactly the wavelengths where the bootstrap CI excludes
@@ -133,12 +147,17 @@ consistent with a further C–H combination feature. Most channels between and
 beyond these bands are left unshaded: the CI there straddles zero, so the model
 (correctly) makes no claim about them.
 
-!!! note "Two routes to the same regions"
+!!! note "Two routes to approximately the same regions"
     `significant_regions(lower, upper)` works straight from CI bounds;
     `significant_regions_from_se(beta_t, beta_se, z_alpha)` works from the curve
-    and a standard error. Here we derive `se` from the bootstrap band width, so
-    both routes flag the same wavelengths. Each returns a list of
-    `(start_idx, end_idx, direction)` tuples with `direction` in
+    and a standard error. Here we derive `se` from the bootstrap band width, and
+    the two routes agree *approximately*, not exactly: the SE route also flags
+    two extra, narrower bands (around 915 and 976 nm) that the CI route misses,
+    and shared boundaries shift by a channel or two (e.g. the main band is
+    927–937 nm from SE vs 929–939 nm from CI). This is expected — the percentile
+    CI is asymmetric, so symmetrising it into an SE and re-deriving a z-test
+    boundary does not reproduce the original CI exactly. Each function returns a
+    list of `(start_idx, end_idx, direction)` tuples with `direction` in
     `{"positive", "negative"}`.
 
 ## Pointwise importance
@@ -165,17 +184,23 @@ D2 = np.asarray(deriv_1d(X, wl, nderiv=2))
 imp = np.asarray(pointwise_importance(D2, fat, ncomp=5)["importance_normalized"])
 ci = bootstrap_ci_fregre_lm(D2, fat, n_comp=5, n_boot=200, alpha=0.05, seed=1)
 regions = significant_regions(np.asarray(ci["lower"]), np.asarray(ci["upper"]))
+dl = (wl[1] - wl[0]) / 2   # half a grid step, so single-channel regions are visible
 
 f, ax = fig()
 ax.plot(wl, imp, color="#e8710a", lw=2)
 ax.fill_between(wl, 0, imp, color="#e8710a", alpha=0.15)
 for s, e, _ in regions:                          # overlay the significant bands
-    ax.axvspan(wl[s], wl[e], color="#3f51b5", alpha=0.10)
+    ax.axvspan(wl[s] - dl, wl[e] + dl, color="#3f51b5", alpha=0.10)
 peak = wl[int(np.argmax(imp))]
 ax.axvline(peak, color="#6c757d", ls="--", lw=1)
 ax.set(title=f"Pointwise importance peaks at {peak:.0f} nm",
        xlabel="wavelength (nm)", ylabel="normalized importance")
 print(render(f))
+
+# numeric check for "importance peak agrees with the significant beta region"
+in_sig_band = any(wl[s] - dl <= peak <= wl[e] + dl for s, e, _ in regions)
+assert in_sig_band, (peak, regions)
+print("FDARS_FENCE_OK")
 ```
 
 Importance concentrates in a sharp peak inside the significant band — the model
@@ -190,11 +215,12 @@ Pointwise importance summarises the model over the whole dataset. **Saliency**
 asks a local question: for each individual spectrum, how sensitive is its
 prediction to a nudge at each wavelength? `functional_saliency` returns a full
 `saliency_map` of shape `(n_samples, m)` plus its `mean_absolute_saliency` across
-samples. For a *linear* functional model the per-sample gradient is just
-$\beta(\lambda)$ at every observation, so the mean absolute saliency reduces to
-$|\beta(\lambda)|$ — a useful sanity check that the binding does what the math
-says, and a template for the nonlinear case where saliency genuinely varies from
-curve to curve.
+samples. The binding's saliency is a **per-sample, input-dependent** quantity
+(gradient × centred input at that sample), not the raw coefficient $\beta(\lambda)$
+— so its scale and shape differ from $|\beta(\lambda)|$, and individual spectra
+can disagree sharply on how sensitive they are at a given wavelength. That
+per-sample variation is itself informative: it is where a nonlinear model's
+saliency would show real curve-to-curve differences.
 
 ```python exec="1" html="1" source="above"
 import numpy as np
@@ -202,7 +228,7 @@ from docs_fig import fig, render
 from docs_data import load_tecator
 from fdars.fdata import deriv_1d
 from fdars.explain import functional_saliency, significant_regions
-from fdars.regression import bootstrap_ci_fregre_lm
+from fdars.regression import bootstrap_ci_fregre_lm, fregre_lm
 
 wl, X, meta = load_tecator()
 fat = meta["fat"].to_numpy()
@@ -214,24 +240,35 @@ mas = np.asarray(sal["mean_absolute_saliency"])  # (m,)
 ci = bootstrap_ci_fregre_lm(D2, fat, n_comp=5, n_boot=200, alpha=0.05, seed=1)
 regions = significant_regions(np.asarray(ci["lower"]), np.asarray(ci["upper"]))
 
+dl = (wl[1] - wl[0]) / 2   # half a grid step, so single-channel regions are visible
+
 f, ax = fig()
 for row in smap[::20]:                            # a few individual saliency curves
     ax.plot(wl, np.abs(row), color="#adb5bd", lw=0.6, alpha=0.6)
 ax.plot(wl, mas, color="#0d6efd", lw=2.2, label="mean |saliency|")
 for s, e, _ in regions:
-    ax.axvspan(wl[s], wl[e], color="#3f51b5", alpha=0.10)
+    ax.axvspan(wl[s] - dl, wl[e] + dl, color="#3f51b5", alpha=0.10)
 ax.set(title="Saliency map: sensitivity per wavelength",
        xlabel="wavelength (nm)", ylabel="|saliency|")
 ax.legend()
 print(render(f))
+
+# numeric check: saliency is NOT simply |beta| (different scale), and
+# per-sample saliency at the peak wavelength varies widely across samples
+beta_check = np.asarray(fregre_lm(D2, fat, n_comp=5)["beta_t"])
+peak = int(np.argmax(mas))
+assert mas.max() < 0.01 * np.abs(beta_check).max()   # vastly different scale
+per_sample_at_peak = np.abs(smap[:, peak])
+assert per_sample_at_peak.max() > 3 * mas[peak]       # wide spread, not "tight"
+print("FDARS_FENCE_OK")
 ```
 
-The bold mean-absolute-saliency curve peaks inside the same significant band, and
-the faint per-sample curves cluster tightly around it — as they must for a linear
-model, where every spectrum shares the coefficient function as its gradient. This
-is a third explanation method landing on 930 nm; when you later fit a nonlinear
-model, the spread of those grey curves is where individual-sample behaviour would
-start to diverge.
+The bold mean-absolute-saliency curve peaks inside the same significant band, but
+the faint per-sample curves spread widely around it — at the peak wavelength
+individual spectra range from near zero to about 5x the mean. This is a third
+explanation method landing on 930 nm *on average*, while also showing, honestly,
+that no two spectra are equally sensitive there: that per-sample spread is where
+individual-sample behaviour already diverges, even for this linear model.
 
 ## Domain importance: a sliding-window scan
 
@@ -267,6 +304,12 @@ for s, e, w in intervals:
 ax.set(title=f"Domain importance (window width {dom['window_width']})",
        xlabel="wavelength (nm)", ylabel="windowed importance")
 print(render(f))
+
+# numeric check for "a single dominant interval straddling ~930nm"
+assert len(intervals) >= 1
+s0, e0, _ = intervals[0]
+assert wl[int(s0)] < 933 < wl[int(e0)], (wl[int(s0)], wl[int(e0)])
+print("FDARS_FENCE_OK")
 ```
 
 The scan flags a single dominant interval straddling the fat absorption band —
@@ -312,6 +355,11 @@ ax.set(title="$\\beta(\\lambda)$ as a sum of FPC contributions",
        xlabel="wavelength (nm)", ylabel="contribution to $\\beta$")
 ax.legend(fontsize=8)
 print(render(f))
+
+# numeric check for "one component (PC1) dominates the variance proportion"
+assert vprop[order[0]] > 0.7, vprop[order[0]]
+assert vprop[order[0]] > 3 * vprop[order[1]], (vprop[order[0]], vprop[order[1]])
+print("FDARS_FENCE_OK")
 ```
 
 The black curve is the full coefficient function; the coloured curves are the
@@ -348,6 +396,11 @@ ax.scatter(grid[::6], curve[::6], color="#6f42c1", s=18, zorder=5)
 ax.set(title=f"Partial dependence on FPC component {pdp['component']}",
        xlabel="FPC score (component 0)", ylabel="predicted fat (%)")
 print(render(f))
+
+# numeric check for "maps almost linearly onto fat content"
+corr = np.corrcoef(grid, curve)[0, 1]
+assert abs(corr) > 0.99, corr
+print("FDARS_FENCE_OK")
 ```
 
 Sweeping the leading component's score walks the predicted fat smoothly across
@@ -384,6 +437,7 @@ dom = np.asarray(domain_selection(D2, fat, ncomp=5,
 ci = bootstrap_ci_fregre_lm(D2, fat, n_comp=5, n_boot=200, alpha=0.05, seed=1)
 regions = significant_regions(np.asarray(ci["lower"]), np.asarray(ci["upper"]))
 
+dl = (wl[1] - wl[0]) / 2   # half a grid step, so single-channel regions are visible
 panels = [(beta, r"$\beta(\lambda)$", "#3f51b5"),
           (imp, "pointwise imp.", "#e8710a"),
           (mas, "mean |saliency|", "#0d6efd"),
@@ -393,11 +447,20 @@ for ax, (y, label, c) in zip(axes, panels):
     ax.plot(wl, y, color=c, lw=1.8)
     ax.set_ylabel(label, fontsize=9)
     for s, e, _ in regions:                       # significant band on every panel
-        ax.axvspan(wl[s], wl[e], color="#6c757d", alpha=0.12)
+        ax.axvspan(wl[s] - dl, wl[e] + dl, color="#6c757d", alpha=0.12)
 axes[0].axhline(0, color="#6c757d", lw=0.8)
 axes[0].set_title("Four explainers over the significant regions (grey bands)")
 axes[-1].set_xlabel("wavelength (nm)")
 print(render(f))
+
+# numeric check for "every panel peaks/swings inside the ~930nm significant band"
+main_band = max(regions, key=lambda r: r[1] - r[0])  # widest band = the 930nm feature
+s, e, _ = main_band
+lo, hi = wl[s] - dl, wl[e] + dl
+assert lo < wl[int(np.argmax(imp))] < hi
+assert lo < wl[int(np.argmax(mas))] < hi
+assert lo < wl[int(np.argmax(dom))] < hi
+print("FDARS_FENCE_OK")
 ```
 
 Every panel lights up over the same grey significant bands around **930 nm**. The

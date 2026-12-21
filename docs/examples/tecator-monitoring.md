@@ -35,6 +35,8 @@ from docs_data import load_tecator
 wl, X, meta = load_tecator()
 fat = meta["fat"].to_numpy()
 in_spec = fat < 25
+assert int(in_spec.sum()) == 166 and int((~in_spec).sum()) == 74, (
+    int(in_spec.sum()), int((~in_spec).sum()))
 
 f, ax = fig()
 ax.plot(wl, X[in_spec].T, color="#3f51b5", lw=0.4, alpha=0.35)
@@ -46,6 +48,7 @@ ax.set(title="Tecator NIR absorbance spectra",
        xlabel="wavelength (nm)", ylabel="absorbance")
 ax.legend(loc="upper left")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The out-of-spec spectra (orange) sit slightly higher, especially in the shaded
@@ -88,7 +91,9 @@ a2.axvline(ncomp + 0.5, color="#e8710a", ls="--", alpha=0.5)
 a2.set(title="Cumulative variance", xlabel="component",
        ylabel="variance explained", ylim=(0, 1.02))
 f.suptitle(f"Component selection: variance-90 % rule picks {ncomp} PC", y=1.02)
+assert ncomp == 1, ncomp
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 PC1 alone explains almost all the variance in the raw spectra, so the rule
@@ -114,23 +119,31 @@ ncomp = int(select_ncomp(np.ascontiguousarray(eig),
 chart = spm_phase1(Xtr, wl, ncomp=ncomp, alpha=0.01)
 p1t2 = np.asarray(chart["t2"])
 
+assert len(p1t2) == 83 and len(Xtr) == 166, (len(p1t2), len(Xtr))
+
 obs = np.arange(1, len(p1t2) + 1)
 f, ax = fig()
 ax.vlines(obs, 0, p1t2, color="#c7cbe0", lw=0.8)
 ax.scatter(obs, p1t2, s=14, color="#3f51b5", zorder=3)
 ax.axhline(chart["t2_limit"], color="#e8710a", ls="--", lw=1.3, label="T² UCL")
-ax.set(title=f"Phase I control chart ({len(p1t2)} in-spec samples, "
-             f"ncomp = {ncomp})",
-       xlabel="training sample", ylabel="Hotelling $T^2$")
+ax.set(title=f"Phase I control chart ({len(p1t2)} calibration samples of "
+             f"{len(Xtr)} in-spec, ncomp = {ncomp})",
+       xlabel="calibration sample", ylabel="Hotelling $T^2$")
 ax.legend(loc="upper right")
 print(f"T2 limit : {chart['t2_limit']:.3f}")
 print(f"SPE limit: {chart['spe_limit']:.3f}")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-Almost every in-spec training point sits below its UCL, confirming a clean
-calibration set. The Phase I chart returns the mean function, FPCA `loadings`,
-integration `weights`, `eigenvalues`, and the two limits `t2_limit`/`spe_limit`.
+Almost every calibration point sits below its UCL, confirming a clean
+calibration split. Note the asymmetry in the title: `spm_phase1` holds out
+half of the 166 in-spec spectra to independently estimate the control limits,
+then returns `t2` only for the 83-curve calibration half it actually used —
+its docstring says `t2 (n,)`, so the shorter length is a documented-vs-actual
+mismatch worth keeping in mind rather than a different sample. The Phase I
+chart returns the mean function, FPCA `loadings`, integration `weights`,
+`eigenvalues`, and the two limits `t2_limit`/`spe_limit`.
 
 ## Phase II — monitoring the out-of-spec stream
 
@@ -189,16 +202,25 @@ for ax, stat, al, lim, name in [
 ax2.set_xlabel("out-of-spec observation")
 f.suptitle("Phase II monitoring of the out-of-spec stream", y=0.99)
 n_either = int((t2a | spea).sum())
+assert int(t2a.sum()) == 6 and int(spea.sum()) == 0 and n_either == 6, (
+    int(t2a.sum()), int(spea.sum()), n_either)
+near_miss = int(np.argmin(chart["spe_limit"] - spe))
+assert near_miss == 6 and spe[near_miss] < chart["spe_limit"], (
+    near_miss, spe[near_miss], chart["spe_limit"])
 print(f"T2 alarms : {int(t2a.sum())} of {len(t2)}")
 print(f"SPE alarms: {int(spea.sum())} of {len(t2)}")
 print(f"either    : {n_either} of {len(t2)}")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-A share of the out-of-spec spectra breach a control limit purely on their shape —
-the chart never sees the fat value. Which statistic fires depends on how the
-fault manifests: a departure *along* the dominant mode inflates $T^2$, while
-structure *orthogonal* to it inflates SPE.
+Only 6 of the 74 out-of-spec spectra (8 %) breach a control limit, and every
+alarm is on $T^2$ — none trips SPE, though observation 7 sits just under its
+SPE limit. The low detection rate is expected: the 25 % fat cutoff is a
+threshold on a continuum, so the in-spec and out-of-spec curve clouds overlap
+heavily in shape space, and the chart never sees the fat value. Which
+statistic fires depends on how the fault manifests: a departure *along* the
+dominant mode inflates $T^2$, while structure *orthogonal* to it inflates SPE.
 
 !!! note "In-spec threshold is illustrative"
     The 25 % fat cutoff is a stand-in for a real quality band. Tecator ships fat
@@ -258,6 +280,14 @@ print(f"Nelson         : {len(nel)} violations, {len(nel_obs)}/{len(t2)} obs fla
 from collections import Counter
 we_counts = Counter(d["rule"] for d in we)
 nel_counts = Counter(d["rule"] for d in nel)
+assert we_counts["WE1"] == 5, we_counts
+assert len(we_obs) == 14 and len(nel_obs) == 20, (len(we_obs), len(nel_obs))
+assert nel_counts["Nelson5"] == 1, nel_counts
+nelson5_idx = sorted(
+    {i for d in nel if d["rule"] == "Nelson5" for i in d["indices"]})
+assert nelson5_idx == [38, 39, 40, 41, 42, 43], nelson5_idx
+assert np.all(np.diff(t2[nelson5_idx]) > 0), t2[nelson5_idx]  # monotone, not oscillating
+
 rules = sorted(set(we_counts) | set(nel_counts))
 x = np.arange(len(rules)); w = 0.4
 f, ax = fig()
@@ -270,13 +300,27 @@ ax.set(title="Run-rule violations on the Phase II $T^2$ sequence",
        xlabel="rule", ylabel="number of violations")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The run rules fire far more often than plain UCL crossings, dominated by
-single points beyond 3σ (WE1) — the signature of **large individual excursions**
-rather than a slow drift. The sustained-run (WE4) and 2-of-3-beyond-2σ (WE2)
-rules add a handful more, and Nelson's larger rule set contributes an
-oscillation pattern (Nelson5), so it flags strictly more of the sequence.
+Counting distinct observations, Western Electric flags 14 of 74 (9
+violations) and Nelson flags 20 of 74 (10 violations) — more than the 6 plain
+UCL crossings, but not because its dominant rule, single points beyond 3σ
+(WE1), outpaces them: WE1 fires on only 5 of the 6 UCL-alarm observations, one
+*fewer* than a plain UCL crossing, and is exactly the **signature of large
+individual excursions** rather than a slow drift. The extra flagged
+observations come from WE4 (8 points running on one side of the centre),
+which marks observations 19–27 where $T^2 \approx 0$–0.4 — an artefact of the
+right-skewed, χ²-like $T^2$ statistic spending long stretches below its mean,
+not an out-of-control signal. WE2 (2-of-3 beyond 2σ) reports the same pair of
+points, [14, 15], twice and adds no new observations. Nelson's larger rule
+set contributes one more violation, Nelson5, over observations 38–43 — a
+monotone 6-point *increasing trend* in $T^2$ (0.09 → 2.98), not the
+oscillation its name might suggest.
+<!-- UPSTREAM:naming-docs -->
+Standard Western Electric/Nelson numbering calls the 6-point-trend rule
+"Nelson rule 3"; this binding's "Nelson5" label for the same pattern is worth
+flagging upstream as a naming mismatch.
 
 ## An EWMA chart for sustained small shifts
 
@@ -321,6 +365,9 @@ ucl = t2_control_limit(ncomp, 0.01)["ucl"]
 
 obs = np.arange(1, len(mewma) + 1)
 alarm = mewma > ucl
+assert int(alarm.sum()) == 37 and len(mewma) == 74, (int(alarm.sum()), len(mewma))
+assert abs(alarm.mean() - 0.5) < 1e-9, alarm.mean()
+assert int(np.argmax(mewma)) + 1 == 16, int(np.argmax(mewma)) + 1
 f, ax = fig()
 ax.plot(obs, mewma, color="#3f51b5", lw=1.0)
 ax.scatter(obs[alarm], mewma[alarm], s=20, color="#dc3545", zorder=3)
@@ -330,22 +377,32 @@ ax.set(title=f"EWMA control chart on FPC scores (λ = {lam})",
 ax.legend(loc="upper left")
 print(f"EWMA alarms: {int(alarm.sum())} of {len(mewma)}")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The out-of-spec stream is not a single clean shift but a mixture of severities,
-so the smoothed statistic is spiky rather than monotone: it surges well above the
-UCL where consecutive high-fat spectra reinforce each other (the peak near
-observation 16), then relaxes back toward zero over the calmer stretches
-(observations ~22–28 and ~62–68). Even so, the EWMA spends most of the run above
-the limit and flags roughly half the stream — catching clustered departures that
-individual $T^2$ points may not flag on their own.
+The out-of-spec stream is not a single clean shift but a mixture of
+severities, so the smoothed statistic is spiky rather than monotone: it
+surges well above the UCL near observation 16 — where the dataset happens to
+place several adjacent high-fat spectra, though the stream order is just the
+file's row order, not a real time sequence, so "consecutive" carries no
+physical meaning here — then relaxes back toward zero over calmer stretches
+(observations ~22–28 and ~62–68). Over the whole run it spends exactly half
+the observations above the limit (37 of 74), catching clustered departures
+that individual $T^2$ points may not flag on their own. The UCL used is the
+Shewhart $\chi^2$ limit for a single-shot $T^2$ ($\alpha = 0.01$), not a limit
+calibrated for the EWMA statistic's own (much smaller) in-control variance,
+so read the 50 % alarm rate as illustrative of the method rather than a
+calibrated false-alarm rate.
 
-!!! note "Binding gap vs. the R reference"
-    R's `spm.cusum`, `spm.mewma`, and bootstrap-robust limits (`spm.limit.robust`)
-    have **no direct Python binding** in this build. The EWMA chart above is
-    assembled transparently from `ewma_scores` rather than called as a packaged
-    routine, and this page omits the CUSUM and bootstrap-limit sections of the R
-    vignette rather than fake them.
+!!! note "fdars.spm now covers CUSUM, MEWMA, and robust limits"
+    `fdars.spm` ships `spm_cusum`, `spm_ewma`, `t2_limit_robust`,
+    `spe_limit_robust`, and `arl0_ewma_t2` — the R `spm.cusum` / `spm.mewma` /
+    `spm.limit.robust` gap this note used to describe is closed. The MEWMA
+    statistic is still built step by step from `ewma_scores` above so the
+    mechanics stay visible; `spm_ewma(Xtr, Xte, wl, ncomp=ncomp, alpha=0.01,
+    lam=0.2)` reproduces the identical `t2` values and alarm count in one
+    call, and `arl0_ewma_t2` reports the chart's actual in-control average
+    run length for a chosen UCL and λ.
 
 ## Fault diagnosis: per-PC contributions
 
@@ -387,44 +444,68 @@ scores = np.ascontiguousarray(
     ((Xte - np.asarray(chart["mean"])) * np.asarray(chart["weights"]))
     @ np.asarray(chart["loadings"]))
 contrib = np.asarray(t2_pc_contributions(scores, ev))     # (n, ncomp)
+assert ncomp == 3, ncomp     # a different, wider model than the ncomp=1 monitor above
 
 worst = int(np.argmax(contrib.sum(axis=1)))
+worst_fat = float(fat[~in_spec][worst])
+assert worst == 5 and abs(worst_fat - 25.1) < 0.05, (worst, worst_fat)
+assert abs(contrib[worst, 2] - 40.1) < 0.5, contrib[worst]   # PC3
+assert abs(contrib[worst, 1] - 26.3) < 0.5, contrib[worst]   # PC2
+assert abs(contrib[worst, 0] - 1.9) < 0.3, contrib[worst]    # PC1
+
 pcs = np.arange(1, ncomp + 1)
 f, (a1, a2) = plt.subplots(1, 2, figsize=(9.2, 3.8),
                            gridspec_kw={"width_ratios": [1, 1.5]})
 a1.bar(pcs, contrib[worst], color="#3f51b5", width=0.6)
-a1.set(title=f"worst sample (fat = {fat[~in_spec][worst]:.0f} %)",
+a1.set(title=f"worst sample (fat = {worst_fat:.1f} %)",
        xlabel="principal component", ylabel=r"contribution $\xi_k^2/\lambda_k$")
 a1.set_xticks(pcs)
 im = a2.imshow(contrib.T, aspect="auto", origin="lower", cmap="Oranges",
-               extent=[1, len(contrib), 0.5, ncomp + 0.5])
+               extent=[0.5, len(contrib) + 0.5, 0.5, ncomp + 0.5])
 a2.set(title="contribution heatmap (all out-of-spec obs)",
        xlabel="observation", ylabel="principal component")
 a2.set_yticks(pcs)
 f.colorbar(im, ax=a2, label=r"$T^2$ contribution")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-For the worst sample the $T^2$ mass is carried by the **higher-order shape modes,
-not PC1**: PC3 dominates (≈ 40), PC2 is next (≈ 26), and the leading absorbance-
-level mode PC1 contributes barely 2. That makes sense — PC1 captures the overall
-absorbance level that in-spec and out-of-spec spectra largely share, whereas the
-fault lives in the subtler PC2/PC3 shape modes. The heatmap confirms the pattern
-across the stream (PC3 is the darkest row overall), and since each eigenfunction
-is a weighted combination of wavelengths, a high PC2/PC3 contribution points the
-engineer back toward the 930–1000 nm fat-absorption region for root-cause work.
+This decomposition needs more shape resolution than the Phase II monitor
+above, so it refits Phase I with `ncomp = max(3, select_ncomp(...)) = 3` — a
+different, wider model from the `ncomp = 1` chart the monitor used, not a
+re-use of its statistics. Under this 3-PC model the $T^2$ mass for the worst
+sample is carried by the **higher-order shape modes, not PC1**: PC3 dominates
+(≈ 40), PC2 is next (≈ 26), and the leading absorbance-level mode PC1
+contributes barely 2. That makes sense — PC1 captures the overall absorbance
+level that in-spec and out-of-spec spectra largely share, whereas the fault
+lives in the subtler PC2/PC3 shape modes. The worst sample has fat = 25.1 %,
+right at the 25 % in/out-of-spec boundary rather than a dramatically
+high-fat spectrum, so its large PC2/PC3 contribution is a shape anomaly, not
+simply "very high fat." The heatmap confirms the pattern across the stream
+(PC3 is the darkest row overall). Each eigenfunction is a weighted
+combination of wavelengths, so a high PC2/PC3 contribution does tell the
+engineer the fault is a shape (not absorbance-level) effect — but the
+loadings themselves are not simple band-pass filters on one region: PC2 is
+mostly a contrast between the low- and high-wavelength ends of the spectrum,
+and PC3's sharpest swing sits near the domain edge (~1050 nm) as well as
+inside the 930–1000 nm fat band. Pinning the fault to a specific wavelength
+range for root-cause work would need the loading curves themselves, not just
+the PC index.
 
 ## Conclusion
 
 - **Phase I** learned the in-spec spectral variation and set control limits, with
   `select_ncomp` reducing NIR spectra to a single dominant component.
 - **Shewhart $T^2$/SPE** flagged out-of-spec spectra from shape alone.
-- **Run rules** caught extra excursions (mostly single points beyond 3σ) beyond
-  the isolated UCL crossings.
+- **Run rules** mostly echoed the plain UCL crossings (WE1); the extra
+  flagged observations came from a one-sided run artefact (WE4) and one
+  genuine 6-point increasing trend (Nelson5, mislabeled as oscillation).
 - An **EWMA chart** on the FPC scores accumulated evidence over clustered
-  departures, spiking above the UCL and relaxing over calmer stretches.
-- **Per-PC contributions** translated alarms back toward the fat-absorption
-  wavelengths for diagnosis.
+  departures, spiking above the UCL and relaxing over calmer stretches,
+  though with an uncalibrated UCL.
+- **Per-PC contributions** separated the alarm from a simple absorbance-level
+  shift, isolating it to the PC2/PC3 shape modes rather than one wavelength
+  band.
 
 ## Parameters
 

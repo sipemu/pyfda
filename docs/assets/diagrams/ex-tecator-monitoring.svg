@@ -11,8 +11,7 @@
 
   <!-- Title -->
   <text class="ttl" x="360" y="28" text-anchor="middle">Tecator Spectra: Inline Quality Monitoring</text>
-  <text class="sub" x="360" y="38" text-anchor="middle">spm_phase1 + select_ncomp builds FPCA baseline · spm_monitor flags out-of-spec</text>
-  <text class="sub" x="360" y="52" text-anchor="middle">ewma_scores + run rules + t2_pc_contributions diagnose alarm cause</text>
+  <text class="sub" x="360" y="46" text-anchor="middle">spm_phase1 + select_ncomp build FPCA baseline · spm_monitor flags faults · t2_pc_contributions finds the cause</text>
 
   <!-- Dataset panel -->
   <rect x="24" y="62" width="200" height="70" rx="8" fill="#f8f9fa" stroke="#ced4da" stroke-width="1.5"/>
@@ -28,7 +27,7 @@
   <rect x="254" y="62" width="286" height="70" rx="8" fill="#f0f7ff" stroke="#3f51b5" stroke-width="1.5"/>
   <text class="lab" x="397" y="82" text-anchor="middle" fill="#3f51b5">Phase I — FPCA calibration</text>
   <text class="sm" x="397" y="97" text-anchor="middle">spm_phase1(in-spec, wl, ncomp=10, α=0.01)</text>
-  <text class="sm" x="397" y="112" text-anchor="middle">select_ncomp(eig, "cumulative_variance", 0.90) → 1 PC</text>
+  <text class="sm" x="397" y="112" text-anchor="middle">select_ncomp(eig, "cum_var", 0.90) → 1 PC</text>
 
   <!-- Arrow to limits -->
   <line x1="540" y1="97" x2="566" y2="97" stroke="#3f51b5" stroke-width="1.5"/>
@@ -78,9 +77,9 @@
   <text class="lab" x="360" y="320" text-anchor="middle" fill="#495057">Fault diagnosis — t2_pc_contributions</text>
   <text class="sm" x="360" y="336" text-anchor="middle">T² = Σ cₖ · cₖ = ξₖ²/λₖ  per-PC contribution identifies the dominant mode</text>
   <text class="sm" x="360" y="351" text-anchor="middle">worst sample: PC3 dominates (~40), PC2 next (~26) — fat fault lives in shape modes, not PC1 (level)</text>
-  <text class="sm" x="360" y="366" text-anchor="middle">heatmap of contrib (nobs × ncomp) points engineer toward 930–1000 nm fat-absorption region</text>
+  <text class="sm" x="360" y="366" text-anchor="middle">heatmap of contrib (nobs × ncomp) confirms PC3/PC2 dominate — a shape effect, not one wavelength band</text>
 
   <!-- Bottom note -->
   <text class="sub" x="360" y="416" text-anchor="middle">Pipeline: in-spec baselines → FPCA limits → Shewhart + run rules + EWMA monitoring</text>
-  <text class="sub" x="360" y="432" text-anchor="middle">→ per-PC contributions trace the alarm back to the spectral absorption region</text>
+  <text class="sub" x="360" y="432" text-anchor="middle">→ per-PC contributions trace the alarm back to the dominant shape mode</text>
 </svg>

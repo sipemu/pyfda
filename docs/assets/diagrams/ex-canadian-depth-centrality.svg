@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" fill="none" role="img" aria-label="Ranking Curves by Centrality: Functional Depth" aria-labelledby="ex-canadian-depth-centrality-title ex-canadian-depth-centrality-desc">
   <title id="ex-canadian-depth-centrality-title">Ranking Curves by Centrality: Functional Depth</title>
-  <desc id="ex-canadian-depth-centrality-desc">Fraiman–Muniz and modified band depth scores rank 35 Canadian station temperature curves by centrality; the deepest curve is the functional median, with mid-continental stations most typical and Arctic/Pacific stations peripheral.</desc>
+  <desc id="ex-canadian-depth-centrality-desc">Fraiman–Muniz and modified band depth scores rank 35 Canadian station temperature curves by centrality; the deepest curve is the functional median, with Thunder Bay and southern Quebec most typical and the Arctic (plus interior-Pacific Kamloops) most peripheral.</desc>
   <style>
     .ttl{font:700 17px system-ui,-apple-system,sans-serif;fill:#1a1a2e}
     .sub{font:400 12px system-ui,sans-serif;fill:#6c757d}
@@ -37,7 +37,7 @@
   <text class="sm" x="294" y="130" text-anchor="middle">modified_band: fraction of</text>
   <text class="sm" x="294" y="144" text-anchor="middle">domain inside curve pairs</text>
   <text class="mono" x="294" y="162" text-anchor="middle" fill="#495057">depth ∈ [0, 1] per station</text>
-  <text class="sm" x="294" y="178" text-anchor="middle">correlation FM vs MBD ≈ 0.99</text>
+  <text class="sm" x="294" y="178" text-anchor="middle">correlation FM vs MBD ≈ 0.98</text>
 
   <!-- Arrow 2 -->
   <line x1="388" y1="130" x2="412" y2="130" stroke="#666" stroke-width="1.5"/>
@@ -65,12 +65,12 @@
   <text class="lab" x="636" y="97" text-anchor="middle" fill="white">centrality</text>
   <text x="636" y="116" text-anchor="middle" fill="#e8ecff" style="font:400 10px system-ui,sans-serif">deepest =</text>
   <text x="636" y="130" text-anchor="middle" fill="#e8ecff" style="font:400 10px system-ui,sans-serif">functional median</text>
-  <text x="636" y="150" text-anchor="middle" fill="#FFD700" style="font:400 10px system-ui,sans-serif">mid-continental</text>
+  <text x="636" y="150" text-anchor="middle" fill="#FFD700" style="font:400 10px system-ui,sans-serif">Thunder Bay, Que.</text>
   <text x="636" y="164" text-anchor="middle" fill="#FFD700" style="font:400 10px system-ui,sans-serif">most typical</text>
-  <text x="636" y="182" text-anchor="middle" fill="#e8ecff" style="font:400 10px system-ui,sans-serif">Arctic/Pacific</text>
+  <text x="636" y="182" text-anchor="middle" fill="#e8ecff" style="font:400 10px system-ui,sans-serif">Arctic + Kamloops</text>
   <text x="636" y="196" text-anchor="middle" fill="#e8ecff" style="font:400 10px system-ui,sans-serif">peripheral</text>
 
   <!-- Bottom caption -->
   <text class="sm" x="360" y="236" text-anchor="middle">FM depth = integral proximity to pointwise median · MBD = fraction of domain inside curve pairs</text>
-  <text class="sm" x="360" y="252" text-anchor="middle">FM vs MBD correlation ≈ 0.99 → centrality order is a data property, not an artefact of the depth formula</text>
+  <text class="sm" x="360" y="252" text-anchor="middle">FM vs MBD correlation ≈ 0.98 → centrality order is a data property, not an artefact of the depth formula</text>
 </svg>

@@ -46,6 +46,11 @@ ax.set(title="Penicillin fermentation trajectories (synthetic)",
        xlabel="time (h)", ylabel="concentration (g/L)")
 ax.legend(loc="lower right")
 print(render(f))
+
+# numeric check: normal batches plateau near 1.4 g/L, well above faulty batches
+assert abs(X[normal][:, -20:].mean() - 1.4) < 0.1
+assert X[faulty][:, -20:].mean() < X[normal][:, -20:].mean() - 0.3
+print("FDARS_FENCE_OK")
 ```
 
 The normal batches (indigo) rise to a plateau near 1.4 g/L; the faulty batches
@@ -92,6 +97,11 @@ a2.scatter(scores[:, 0], scores[:, 1], s=40, color="#3f51b5",
 a2.set(title="FPC score plot (normal batches)",
        xlabel="FPC 1 (yield level)", ylabel="FPC 2 (growth timing)")
 print(render(f))
+
+# numeric check: the variance-90% rule picks 2 PCs here (~99% cumulative)
+assert ncomp == 2, ncomp
+assert cum[ncomp - 1] > 0.95, cum[ncomp - 1]
+print("FDARS_FENCE_OK")
 ```
 
 A couple of components capture almost all the between-batch variation: **PC1**
@@ -153,6 +163,13 @@ ax.legend(loc="lower right")
 print(f"T2 limit : {p1['t2_limit']:.3f}")
 print(f"SPE limit: {p1['spe_limit']:.4f}")
 print(render(f))
+
+# numeric check: every faulty batch leaves the ±2σ envelope and stays outside
+# it for the back half of the run
+lo, hi = mean - 2 * sd, mean + 2 * sd
+outside = (X[faulty] < lo) | (X[faulty] > hi)
+assert outside[:, -20:].all(), outside[:, -20:].mean()
+print("FDARS_FENCE_OK")
 ```
 
 The faulty batches leave the ±2σ envelope in the growth phase and never rejoin
@@ -225,7 +242,23 @@ f.suptitle("Monitoring the faulty batches", y=1.02)
 print(f"Shewhart detected: {int(shew.sum())}/{len(t2)}  |  "
       f"EWMA detected: {int(ew.sum())}/{len(t2)}")
 print(render(f))
+
+# numeric check: both charts catch all 6 faulty batches
+assert int(shew.sum()) == 6 and int(ew.sum()) == 6, (shew.sum(), ew.sum())
+# the EWMA statistic rises monotonically across the 6 faulty batches: this is
+# carry-over, not escalating severity — the EWMA runs as a single stream over
+# only the faulty batches (z0=0), so batch k inherits batches 1..k-1
+assert np.all(np.diff(ew_stat) > 0), ew_stat
+print("FDARS_FENCE_OK")
 ```
+
+The EWMA statistic climbs steadily from batch 1 to 6 (38.8 → 430.4) in the bar
+chart above. This is **carry-over**, not escalating fault severity: the EWMA
+runs over a stream made only of the six faulty batches with $z_0 = 0$, so each
+batch's smoothed statistic inherits the memory of every faulty batch before
+it. A real deployment would run the EWMA over the full batch sequence
+(interleaved with normal batches, as the next section does), not over a
+faults-only subset.
 
 On these synthetic batches the deviation is strong enough that **both charts
 catch all six faulty batches** on the full trajectory. (The R reference, on its
@@ -294,18 +327,29 @@ for j, (name, (det, fa)) in enumerate(methods.items()):
            color=["#3f51b5", "#198754"][j], label=name)
 ax.set_xticks(x); ax.set_xticklabels(labels)
 ax.set(title="Fault detection: precision, recall, F1",
-       ylabel="score", ylim=(0, 1.05))
-ax.legend()
+       ylabel="score", ylim=(0, 1.3))
+ax.legend(loc="upper center", bbox_to_anchor=(0.5, 1.18), ncol=2, fontsize=9)
 print(f"held-out normal false alarms — Shewhart: {int(sh_h.sum())}/{len(held)}, "
       f"EWMA: {int(ew_h.sum())}/{len(held)}")
 print(render(f))
+
+# numeric check: both methods hit perfect precision/recall/F1 on this
+# synthetic data (all bars are 1.0 — a real, harder fault would not be)
+for name, (det, fa) in methods.items():
+    tp = int(det.sum()); fp = int(fa.sum()); n = len(det)
+    prec = tp / (tp + fp) if tp + fp else 0.0
+    rec = tp / n
+    assert prec == 1.0 and rec == 1.0, (name, prec, rec)
+print("FDARS_FENCE_OK")
 ```
 
-Both charts reach high recall (all faults caught) with few false alarms on the
-held-out normal batches, so precision and F1 stay high. On harder faults the
-picture would be more nuanced — precision and recall would diverge and F1 would
-locate the smallest reliably-detectable fault, as in the
-[inline-monitoring study](inline-monitoring.md).
+Both charts hit a perfect 1.0 on precision, recall and F1 here — all six
+faulty batches are caught with zero false alarms on the held-out normal
+batches, so every bar in the chart is the same height. That is a property of
+how strongly this synthetic fault manifests, not of the methods in general;
+on harder faults the picture would be more nuanced — precision and recall
+would diverge and F1 would locate the smallest reliably-detectable fault, as
+in the [inline-monitoring study](inline-monitoring.md).
 
 ## When does a batch breach the limit?
 
@@ -372,13 +416,22 @@ n_ho = int((first_alarm[heldout] >= 0).sum())
 print(f"faulty first-alarm times (h): {sorted(int(x) for x in fa_times)}")
 print(f"held-out normal batches ever flagged: {n_ho}/{len(heldout)}")
 print(render(f))
+
+# numeric check: all faults alarm at the first checkpoint (38h), and 2/10
+# held-out normal batches eventually false-alarm
+assert np.allclose(fa_times, t[checkpoints[0] - 1], atol=1.0), fa_times
+assert n_ho == 2, n_ho
+print("FDARS_FENCE_OK")
 ```
 
-The faulty batches breach the limit early in the growth phase — roughly a tenth
-of the way through a 400-hour run, long before the trajectories visibly separate
-at the plateau. A couple of held-out normal batches trip a transient early flag
-when the window is very short and the model is estimated from few points; in
-practice one would require a run of consecutive alarms (see the
+All six faulty batches already alarm at the **first** checkpoint (38 h), long
+before the trajectories visibly separate at the plateau. That is a property of
+the 20-hour checkpoint grid, not a measured detection latency — the true
+alarm time could be earlier still; finer early checkpoints would be needed to
+pin it down. Two of the ten held-out normal batches (about 20%, well above the
+nominal $\alpha = 0.01$) eventually trip a false alarm later in the run, when
+the window is short and the model is estimated from few points; in practice
+one would require a run of consecutive alarms (see the
 [run rules](../monitoring/advanced-spm.md#run-rules)) before stopping a batch.
 
 ## Yield prediction from early process data
@@ -405,8 +458,10 @@ Xe = np.ascontiguousarray(X[normal][:, early])
 te = np.ascontiguousarray(t[early])
 y = np.ascontiguousarray(X[:, -1][normal])          # final concentration
 
-# R2 vs number of components
-ncomps = [1, 2, 3, 4, 5]
+# R2 vs number of components — match the fregre_cv search range (k_max=6)
+# so a CV-optimal k at the edge of the search is still visibly interior to
+# the plotted range
+ncomps = [1, 2, 3, 4, 5, 6]
 r2 = [float(fregre_lm(Xe, y, n_comp=nc)["r_squared"]) for nc in ncomps]
 
 cv = fregre_cv(Xe, y, k_min=1, k_max=6, n_folds=5)
@@ -418,7 +473,7 @@ f, (a1, a2) = plt.subplots(1, 2, figsize=(9.2, 3.8))
 a1.plot(ncomps, r2, "o-", color="#3f51b5")
 a1.axvline(kopt, color="#e8710a", ls="--", label=f"CV-optimal k = {kopt}")
 a1.set(title="R² vs. number of components", xlabel="FPC components",
-       ylabel="R²", ylim=(0, 1.02)); a1.legend(loc="lower right")
+       ylabel="R²", ylim=(0, 1.02)); a1.legend(loc="lower center")
 lim = [y.min() - 0.03, y.max() + 0.03]
 a2.plot(lim, lim, ls="--", color="#6c757d")
 a2.scatter(y, yhat, s=40, color="#198754", alpha=0.8, edgecolor="white")
@@ -426,6 +481,12 @@ a2.set(title=f"Observed vs. fitted (k = {kopt}, R² = {fit['r_squared']:.3f})",
        xlabel="observed final conc. (g/L)", ylabel="predicted (g/L)",
        xlim=lim, ylim=lim)
 print(render(f))
+
+# numeric check: the CV search picks k=5, strictly inside the 1..6 plotted
+# and searched range
+assert kopt == 5, kopt
+assert ncomps[0] < kopt < ncomps[-1], (ncomps, kopt)
+print("FDARS_FENCE_OK")
 ```
 
 R² climbs as components are added — more of the yield-relevant variation in the

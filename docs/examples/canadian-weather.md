@@ -24,6 +24,15 @@ region = meta["region"].to_numpy()
 colors = {"Atlantic": "#3f51b5", "Continental": "#e8710a",
           "Pacific": "#198754", "Arctic": "#dc3545"}
 
+winter = list(range(0, 30)) + list(range(335, 365))
+summer = list(range(150, 210))
+means = {r: X[region == r].mean(0) for r in colors}
+winter_spread = (max(means[r][winter].mean() for r in colors)
+                 - min(means[r][winter].mean() for r in colors))
+summer_spread = (max(means[r][summer].mean() for r in colors)
+                 - min(means[r][summer].mean() for r in colors))
+assert winter_spread > 2 * summer_spread, (winter_spread, summer_spread)
+
 f, ax = fig()
 for r, c in colors.items():
     ax.plot(day, X[region == r].T, color=c, lw=1, alpha=0.55)
@@ -33,6 +42,7 @@ ax.set(title="Daily mean temperature, 35 Canadian stations",
        xlabel="day of year", ylabel="temperature (°C)")
 ax.legend(ncol=2)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Every station shows the same summer-peaked annual cycle, but they differ in
@@ -73,6 +83,11 @@ grp = np.array([classes.index(r) for r in region], dtype=np.int64)
 res = fanova(X, grp, n_perm=500)
 means = np.asarray(res["group_means"])          # (4, 365)
 fstat = np.asarray(res["f_statistic_t"])        # pointwise F(t)
+assert abs(res["global_statistic"] - 22.5) < 0.5, res["global_statistic"]
+assert res["p_value"] < 0.01, res["p_value"]
+winter_f = np.r_[fstat[:90], fstat[274:]].mean()
+summer_f = fstat[150:210].mean()
+assert winter_f > 2 * summer_f, (winter_f, summer_f)
 
 colors = {"Atlantic": "#3f51b5", "Continental": "#e8710a",
           "Pacific": "#198754", "Arctic": "#dc3545"}
@@ -88,6 +103,7 @@ a2.plot(day, fstat, color="#6f42c1", lw=1.6)
 a2.fill_between(day, 0, fstat, color="#6f42c1", alpha=0.15)
 a2.set(xlabel="day of year", ylabel="pointwise F(t)")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The global F-statistic is about **22.5** with a permutation p-value of **0.002**:
@@ -122,12 +138,16 @@ for a, b in itertools.combinations(range(4), 2):
     fstats.append(r["global_statistic"])
 
 order = np.argsort(fstats)
+assert labels[np.argmin(fstats)] == "Atla–Paci"
+assert min(fstats[labels.index("Arct–Atla")], fstats[labels.index("Arct–Paci")]) > 50
+
 f, ax = fig(figsize=(6.4, 4.0))
 ax.barh(range(len(labels)), np.array(fstats)[order], color="#3f51b5")
 ax.set_yticks(range(len(labels)))
 ax.set_yticklabels([labels[i] for i in order])
 ax.set(title="Pairwise FANOVA F-statistics", xlabel="global F")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The largest contrasts are **Arctic vs Pacific** and **Arctic vs Atlantic** — the
@@ -150,6 +170,14 @@ so $\beta_{\text{lat}}(t)$ reads as "°C of temperature change per degree of
 latitude, on day $t$." The `lambda_` argument penalises roughness in the
 coefficient curves.
 
+!!! warning "Use a small `lambda_` here"
+    `fdars-core`'s `fosr` penalises *across* the list of coefficient
+    functions, not *along* time. At `lambda_=1.0` this over-shrinks a
+    2-predictor fit badly — R² collapses from 0.81 (at `lambda_=0`, matching
+    pointwise OLS at 0.80) to 0.47, and the winter $\beta_{\rm lat}$ value
+    shrinks from about −1.1 to about −0.7.
+    <!-- UPSTREAM:fosr-penalty --> We use `lambda_=0.01` throughout this page.
+
 ```python exec="1" html="1" source="above"
 import numpy as np
 from docs_fig import fig, render
@@ -162,8 +190,11 @@ lat = meta["lat"].to_numpy()
 lon = meta["lon"].to_numpy()
 predictors = np.column_stack([lat, lon])
 
-fo = fosr(X, predictors, lambda_=1.0)
+fo = fosr(X, predictors, lambda_=0.01)
 beta = np.asarray(fo["beta"])                    # (2, 365): lat, lon
+assert (beta[0] < 0).all(), beta[0].max()                 # negative all year
+assert abs(fo["r_squared"] - 0.81) < 0.01, fo["r_squared"]
+assert beta[0][0] < beta[0][179]                          # more negative in winter than summer
 
 f, ax = fig()
 ax.axhline(0, color="#6c757d", lw=0.8)
@@ -173,9 +204,10 @@ ax.set(title=f"FOSR coefficient functions ($R^2$={fo['r_squared']:.3f})",
        xlabel="day of year", ylabel="°C per unit predictor")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The model explains about **47%** of the curve-to-curve variation. The **latitude
+The model explains about **81%** of the curve-to-curve variation. The **latitude
 coefficient is negative all year** — higher latitude means colder — and it is
 *most* negative in winter, exactly where the regional means fan out. The
 **longitude coefficient is subtler**: western stations run slightly warmer in
@@ -186,8 +218,10 @@ Latitude is by far the stronger driver of seasonal temperature.
 
 Penalised FOSR works pointwise; `fosr_fpc` first projects the response curves
 onto their leading functional principal components, regresses in that
-low-dimensional space, and maps back. Because it borrows strength across the
-whole domain, it fits considerably better.
+low-dimensional space, and maps back. With a well-chosen `lambda_`, the two
+approaches agree closely overall — `fosr_fpc`'s main advantage is that it
+returns the pointwise `r_squared_t` directly, without having to compute
+residual sums of squares by hand.
 
 ```python exec="1" html="1" source="above"
 import numpy as np
@@ -199,9 +233,11 @@ day, X, meta = load_canadian_weather("temperature")
 X = np.ascontiguousarray(X, dtype=np.float64)
 predictors = np.column_stack([meta["lat"].to_numpy(), meta["lon"].to_numpy()])
 
-r2_pw = fosr(X, predictors, lambda_=1.0)["r_squared"]
+r2_pw = fosr(X, predictors, lambda_=0.01)["r_squared"]
 fpc = fosr_fpc(X, predictors, n_comp=5)
 r2_fpc_t = np.asarray(fpc["r_squared_t"])        # pointwise R^2(t)
+assert abs(r2_pw - fpc["r_squared"]) < 0.02, (r2_pw, fpc["r_squared"])
+assert 0.9 < r2_fpc_t.max() and r2_fpc_t.min() < 0.65, (r2_fpc_t.max(), r2_fpc_t.min())
 
 f, ax = fig()
 ax.plot(day, r2_fpc_t, color="#198754", lw=2,
@@ -212,12 +248,17 @@ ax.set(title="Variance explained by geography, across the year",
        xlabel="day of year", ylabel=r"$R^2(t)$", ylim=(0, 1))
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The FPC model lifts the overall $R^2$ from 0.47 to about **0.81**. The pointwise
-$R^2(t)$ curve shows geography explains almost all the variation in **winter**
-(latitude nearly determines how cold January is) and less in summer, when even
-Arctic stations warm up and the stations converge.
+With a sensible penalty, the penalised and FPC-based fits land on essentially
+the same overall $R^2$ (**≈0.81** either way). The pointwise $R^2(t)$ curve is
+*not* simply "high in winter, low in summer": it peaks in the shoulder
+seasons (spring and autumn, roughly days 90–110 and 250–300, $R^2(t)$ up to
+~0.95) and dips at both the depth of winter (around day 9, down to ~0.60) and
+at midsummer (around day 180, ~0.64). Geography — mainly latitude — pins down
+the shoulder-season temperature very precisely, but both the coldest and the
+warmest points of the year are noisier to predict from lat/lon alone.
 
 ### Predicting an unobserved station
 
@@ -239,7 +280,11 @@ new_locs = np.array([[45., -75.],    # Montreal-like (Continental)
                      [65., -135.]])  # Yukon (Arctic)
 names = ["45°N, 75°W (Montreal-like)", "55°N, 120°W (Northern BC)",
          "65°N, 135°W (Yukon)"]
-pred = np.asarray(predict_fosr(X, predictors, new_locs, lambda_=1.0))  # (3, 365)
+pred = np.asarray(predict_fosr(X, predictors, new_locs, lambda_=0.01))  # (3, 365)
+winter_gap = pred[0, 0] - pred[2, 0]
+summer_gap = pred[0, 179] - pred[2, 179]
+assert (pred[0] >= pred[1]).all() and (pred[0] >= pred[2]).all()   # Montreal-like always warmest
+assert summer_gap < 0.5 * winter_gap, (summer_gap, winter_gap)      # gap narrows a lot, doesn't invert
 
 f, ax = fig()
 for row, name, c in zip(pred, names, ["#3f51b5", "#e8710a", "#dc3545"]):
@@ -248,19 +293,19 @@ ax.set(title="Predicted temperature curves at hypothetical locations",
        xlabel="day of year", ylabel="temperature (°C)")
 ax.legend(fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The three predicted curves order by latitude **in winter** exactly as physical
-intuition demands: the Montreal-like station stays mildest through the cold months
-while the Yukon coordinate plunges to the deepest winter trough. The **summer**
-ranking, though, is not a simple warmest→coldest-by-latitude ordering — at the
-July peak the curves nearly converge, and the higher-latitude coordinates actually
-edge *above* the Montreal-like one (the shorter, more continental northern summer
-warms hard and briefly). What latitude really controls is the **amplitude**: the
-further north, the deeper the winter trough and the larger the annual swing, while
-the summer peak barely moves. All three share the summer-peaked shape the
-coefficient functions encode, so FOSR has effectively learned a *map* from
-geography to seasonal climate — one dominated by winter, not summer, contrasts.
+The three predicted curves order by latitude at **every** point in the year:
+the Montreal-like station is warmest, the Yukon coordinate coldest, winter
+*and* summer. The gap just narrows a great deal by summer (from about
+**16 °C** apart in deep winter to about **6 °C** apart in midsummer) rather
+than disappearing or reversing. What latitude really controls is the
+**amplitude**: the further north, the deeper the winter trough and the larger
+the annual swing, while the summer peak moves much less. All three share the
+summer-peaked shape the coefficient functions encode, so FOSR has effectively
+learned a *map* from geography to seasonal climate — one dominated by winter,
+not summer, contrasts.
 
 ## Precipitation: same tools, weaker geography
 
@@ -283,7 +328,10 @@ predictors = np.column_stack([meta["lat"].to_numpy(), meta["lon"].to_numpy()])
 
 fa = fanova(Xp, grp, n_perm=500)
 means = np.asarray(fa["group_means"])
-fo = fosr(Xp, predictors, lambda_=1.0)
+fo = fosr(Xp, predictors, lambda_=0.01)
+arctic_i = classes.index("Arctic"); atlantic_i = classes.index("Atlantic")
+log_gap = (means[atlantic_i] - means[arctic_i]).mean()
+assert log_gap > 0.5, log_gap   # Atlantic-Arctic gap: several-fold in mm, not "modest"
 
 colors = {"Atlantic": "#3f51b5", "Continental": "#e8710a",
           "Pacific": "#198754", "Arctic": "#dc3545"}
@@ -296,16 +344,19 @@ ax.set(title=f"Regional mean precipitation "
        xlabel="day of year", ylabel="log₁₀ precipitation (mm)")
 ax.legend(ncol=2)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Precipitation regions differ significantly too (FANOVA F ≈ **14**, p ≈ 0.002).
-The **Atlantic** curve sits highest — wettest year-round — while the **Pacific**
-curve is the one with a distinct *seasonal shape*: it is the only region that is
-clearly wetter in winter than in summer, the maritime wet-winter/dry-summer
-signature. The regional gaps here are modest, though, and geography explains far
-less of precipitation than of temperature: the FOSR
-$R^2$ is only about **0.25** versus 0.47. Rainfall is governed by local terrain
-and storm tracks that latitude and longitude capture poorly — a genuine
+The **Atlantic** curve sits highest for most of the year, but **Pacific**
+matches or exceeds it from October through February — Pacific has the
+distinct *seasonal shape* instead, the only region clearly wetter in winter
+than in summer (the maritime wet-winter/dry-summer signature). The regional
+gaps are not modest: Atlantic and Arctic differ by roughly **0.7 log₁₀ units**
+on average, a five- to six-fold difference in millimetres. Geography still
+explains less of precipitation than of temperature, though: the FOSR $R^2$ is
+only about **0.41** versus 0.81. Rainfall is governed by local terrain and
+storm tracks that latitude and longitude capture poorly — a genuine
 scientific finding, not a modelling artefact.
 
 ## Classifying region from the temperature curve
@@ -329,13 +380,18 @@ grp = np.array([classes.index(r) for r in region], dtype=np.int64)
 
 cv = fclassif_cv(X, day, grp, method="lda", nfold=5)
 acc_cv = 1.0 - float(cv["error_rate"])
+assert abs(acc_cv - 0.857) < 0.01, acc_cv
 
-# full-data confusion matrix
+# full-data (resubstitution) confusion matrix — NOT the same thing as the
+# cross-validated accuracy above; it will look more optimistic because it
+# re-tests on the rows the model was fit on.
 pred = np.asarray(fclassif_lda(X, grp, ncomp=int(cv["best_ncomp"]))["predicted"])
 K = len(classes)
 cm = np.zeros((K, K), int)
 for t_, p_ in zip(grp, pred):
     cm[t_, p_] += 1
+acc_resub = cm.trace() / cm.sum()
+assert abs(acc_resub - 31 / 35) < 1e-6, acc_resub
 
 f, ax = fig(figsize=(5.2, 4.4))
 ax.imshow(cm, cmap="Blues", aspect="auto")
@@ -346,25 +402,30 @@ for i in range(K):
         ax.text(j, i, cm[i, j], ha="center", va="center",
                 color="#222" if cm[i, j] < cm.max() * 0.6 else "white")
 ax.set(title=f"Region from temperature (CV acc {acc_cv:.0%}, "
-             f"ncomp={int(cv['best_ncomp'])})",
+             f"resubstitution {acc_resub:.0%}, ncomp={int(cv['best_ncomp'])})",
        xlabel="predicted", ylabel="true region")
 ax.grid(False)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Cross-validated accuracy is about **86%** (error rate 0.14) with just a few FPCA
-components. The confusion matrix shows **Arctic** and **Pacific** stations
-recognised almost perfectly — their profiles are distinctive — while the handful
-of errors land between **Atlantic** and **Continental**, whose summer
-temperatures overlap. The classifier's mistakes echo the pairwise FANOVA: the
-regions hardest to tell apart statistically are the ones it confuses.
+components. The confusion matrix shown is the **resubstitution** fit (86%
+rises to 89%, 31/35, when re-tested on its own training rows) — it shows
+**Arctic** and **Pacific** stations recognised perfectly, while **Continental**
+is the most confused region: one Continental station each is misread as
+Arctic, Atlantic, and Pacific. That lines up with the pairwise FANOVA, where
+every contrast involving Continental (vs. Atlantic, Pacific, or Arctic) has a
+smaller F-statistic than either Arctic–Atlantic or Arctic–Pacific — Arctic and
+Pacific are the two climatic extremes and are never confused with each other
+or with anything else here.
 
 ## Parameters
 
 | Function | Key parameters | Description |
 |----------|----------------|-------------|
 | `fanova(data, groups, n_perm)` | `n_perm` | Permutation F-test across groups; `global_statistic`, `p_value`, `f_statistic_t`, `group_means` |
-| `fosr(response, predictors, lambda_)` | `lambda_` | Function-on-scalar regression; `beta` (one row per predictor), `fitted`, `r_squared` |
+| `fosr(response, predictors, lambda_)` | `lambda_` | Function-on-scalar regression; `beta` (one row per predictor), `fitted`, `r_squared` — penalises across the predictor list, not along time; use a small `lambda_` (e.g. `0.01`) |
 | `fosr_fpc(data, predictors, n_comp)` | `n_comp` | FPC-based FOSR; `beta`, `r_squared`, `r_squared_t`, `intercept` |
 | `predict_fosr(response, predictors, new_predictors, lambda_)` | `new_predictors` | Predicted response curves at new predictor values |
 | `fclassif_cv(data, argvals, labels, method, nfold)` | `method`, `nfold` | Cross-validated `error_rate`, `best_ncomp` |

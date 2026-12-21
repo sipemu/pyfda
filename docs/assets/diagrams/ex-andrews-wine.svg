@@ -34,7 +34,7 @@
   <text class="lab" x="321" y="79" text-anchor="middle" fill="#3f51b5">depth.modified_band_1d</text>
   <text class="sm" x="321" y="95" text-anchor="middle">MBD: fraction of domain inside band pairs</text>
   <text class="sm" x="321" y="109" text-anchor="middle">Returns centrality score ∈ [0,1] per curve</text>
-  <text class="mono" x="321" y="126" text-anchor="middle" fill="#3f51b5">shallow tail → candidate outliers</text>
+  <text class="mono" x="321" y="126" text-anchor="middle" fill="#3f51b5">shallow tail → outliers</text>
   <text class="sm" x="321" y="141" text-anchor="middle">ranking; no yes/no verdict</text>
 
   <!-- Detector 2: magnitude_shape -->
@@ -42,8 +42,8 @@
   <text class="lab" x="574" y="79" text-anchor="middle" fill="#6f42c1">outliers.magnitude_shape</text>
   <text class="sm" x="574" y="95" text-anchor="middle">Two axes: magnitude vs shape outlyingness</text>
   <text class="sm" x="574" y="109" text-anchor="middle">robust z-score combined → top 6 flagged</text>
-  <text class="mono" x="574" y="126" text-anchor="middle" fill="#6f42c1">wine 81: shape · others: magnitude</text>
-  <text class="sm" x="574" y="141" text-anchor="middle">mostly magnitude axis (shifted up/down)</text>
+  <text class="mono" x="574" y="126" text-anchor="middle" fill="#6f42c1">158: shape · rest: magnitude</text>
+  <text class="sm" x="574" y="141" text-anchor="middle">mostly magnitude (+158 shape-extreme)</text>
 
   <!-- Detector 3: outliergram -->
   <rect x="204" y="162" width="234" height="88" rx="8" fill="#fff4ea" stroke="#fd7e14" stroke-width="1.5"/>
@@ -84,7 +84,7 @@
   <rect x="204" y="270" width="492" height="90" rx="8" fill="#f0f7ff" stroke="#3f51b5" stroke-width="1.5"/>
   <text class="lab" x="450" y="290" text-anchor="middle" fill="#3f51b5">Consensus: three detectors flag the same atypical bottles</text>
   <text class="sm" x="450" y="307" text-anchor="middle">Wines 69+95: magnesium → shape anomaly; outliergram + depth + MS agree</text>
-  <text class="sm" x="450" y="323" text-anchor="middle">Wine 121: magnitude shift · LRT declines (mild shape ≠ distributional outlier)</text>
+  <text class="sm" x="450" y="323" text-anchor="middle">Wine 121: magnitude outlier, localized peak · LRT declines</text>
   <text class="sm" x="450" y="340" text-anchor="middle">Functional shape axis catches what Mahalanobis misses · magnitude flags agree</text>
   <text class="sm" x="450" y="356" text-anchor="middle">Multiple detectors recommended — each mode has its own best detector</text>
 
@@ -101,7 +101,7 @@
 
   <rect x="388" y="388" width="148" height="46" rx="6" fill="#fd7e14" stroke="none"/>
   <text class="lab" x="462" y="406" text-anchor="middle" fill="white">Outliergram</text>
-  <text class="mono" x="462" y="422" text-anchor="middle" fill="white">wines 69 + 95 flagged</text>
+  <text class="mono" x="462" y="422" text-anchor="middle" fill="white">69 + 95 flagged</text>
 
   <rect x="550" y="388" width="146" height="46" rx="6" fill="#6c757d" stroke="none"/>
   <text class="lab" x="623" y="406" text-anchor="middle" fill="white">LRT</text>

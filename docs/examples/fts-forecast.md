@@ -72,11 +72,13 @@ print(render(f))
 print("FDARS_FENCE_OK")
 ```
 
-The training curves (grey) cover the 30 southernmost stations; even at weekly
-resolution the annual temperature cycle is clear, with January/February nadirs
-around −20 °C for the most inland stations. The five held-out northern stations
-(coloured) sit markedly colder — their winter troughs drop well below −30 °C —
-so the forecast must extrapolate substantially beyond the training range.
+The training curves (grey) cover the 30 southernmost stations, running from
+Charlottvl at 42.5°N up to station 30; even at weekly resolution the annual
+temperature cycle is clear, with January/February nadirs around −20 °C for
+the most inland stations. The five held-out northern stations (coloured) sit
+markedly colder — their winter troughs bottom out at roughly −28 to −33 °C —
+so the forecast must extrapolate substantially beyond the training range, up
+to Resolute at 74.4°N.
 
 ## Stationarity and autocorrelation structure
 
@@ -108,29 +110,34 @@ avals  = np.asarray(acf["acf"])
 # upper_band is the white-noise significance threshold (constant across lags here);
 # take the max as the conservative envelope so a single CI line is correct either way
 upper  = float(np.asarray(acf["upper_band"]).max())
+assert avals[0] > upper, (avals[0], upper)                 # lag 1: just significant
+assert np.all(avals[1:] < upper), avals                    # every later lag: inside the band
+assert avals[4] > avals[3] + 0.1, avals                     # lag 5 rebounds, doesn't decay smoothly
 
 f, ax = fig(figsize=(7.0, 3.8))
 ax.bar(lags, avals, color="#3f51b5", width=0.65, alpha=0.85)
-ax.axhline(upper,  color="#dc3545", ls="--", lw=1.4,
+ax.axhline(upper, color="#dc3545", ls="--", lw=1.4,
            label=f"95% band ({upper:.2f})")
-ax.axhline(-upper, color="#dc3545", ls="--", lw=1.4)
-ax.axhline(0,      color="#212529", lw=0.6)
 ax.set(title=f"Functional ACF  (stationarity p = {p_val:.3f} — non-stationary gradient)",
-       xlabel="lag (stations)", ylabel="ACF statistic")
+       xlabel="lag (stations)", ylabel="ACF statistic", ylim=(0, None))
 ax.legend(fontsize=9)
 print(render(f))
 print("FDARS_FENCE_OK")
 ```
 
-The stationarity test returns p ≈ 0.010 — the south-to-north temperature gradient
-is **not** stationary: the distributional character of the curves changes
-systematically along the latitude axis, as expected for a gradient that spans
-from near-temperate Windsor to subarctic Inuvik. The functional ACF shows a
-lag-1 value of roughly 0.33, above the 95% band, confirming that adjacent
-stations in the gradient genuinely autocorrelate. Lags beyond 3–4 stations
-drop inside the confidence band. This autocorrelation structure is exactly what
-the FTSM exploits: the AR component at each FPC captures the statistical
-dependence between successive stations.
+The full-build stationarity test (`n_perm=999`) returns p ≈ 0.004 — the
+DOCS_FAST value (`n_perm=99`) prints p ≈ 0.010 instead, since fewer
+permutations give a coarser p-value floor; either way the south-to-north
+temperature gradient is **not** stationary: the distributional character of
+the curves changes systematically along the latitude axis, as expected for a
+gradient that spans from near-temperate Charlottvl (42.5°N) to subarctic
+Resolute (74.4°N). The functional ACF shows a lag-1 value of about 0.33, just
+above the 95% band (≈ 0.32) — borderline, not dramatically significant. Every
+later lag (2 through 8) already sits *inside* the band, though lag 5 rebounds
+to about 0.30, close to the threshold again, rather than decaying smoothly.
+This autocorrelation structure is exactly what the FTSM exploits: the AR
+component at each FPC captures the statistical dependence between successive
+stations.
 
 !!! note "Fast-gating stochastic procedures"
     Both `stationarity_test` and `functional_acf` accept `n_perm` / `n_sim`
@@ -172,10 +179,14 @@ X_train, X_test = X_wk[:30], X_wk[30:]
 # Fit FTSM with 3 functional principal components
 fit = ftsm(X_train, t_wk, ncomp=3)
 
-# Variance explained: from score variance — NOT from fit["weights"]
-# fit["weights"] has shape (m,) and is a quadrature weight vector, not PVE
-scores = np.asarray(fit["scores"])                              # (30, 3)
-pve    = 100 * scores.var(axis=0) / scores.var(axis=0).sum()   # (3,)
+# Variance explained: from score variance against the TOTAL centred variance of
+# the training curves — NOT normalised over just the 3 retained components
+# (that would sum to 100% by construction) and NOT from fit["weights"], which
+# has shape (m,) and is a quadrature weight vector, not PVE.
+scores    = np.asarray(fit["scores"])                           # (30, 3)
+mean_curve = np.asarray(fit["mean"])
+total_var = np.sum((X_train - mean_curve).var(axis=0, ddof=1))  # total centred variance
+pve       = 100 * scores.var(axis=0, ddof=1) / total_var        # (3,) — vs total, not vs retained
 
 # AR orders — one per component, extracted from ar_models list of dicts
 ar_orders = [m["order"] for m in fit["ar_models"]]
@@ -184,26 +195,30 @@ ar_orders = [m["order"] for m in fit["ar_models"]]
 fc    = ftsm_forecast_multistep(X_train, t_wk, h=5, ncomp=3)
 fcast = np.asarray(fc["forecast"])    # (5, 52) — 5 predicted station curves
 rmse  = np.sqrt(np.mean((fcast - X_test) ** 2))
+assert pve.sum() < 99.0, pve.sum()    # NOT ~100% once measured against total variance
 
 print(f"FTSM fit  —  ncomp = {fit['ncomp']}")
 print(f"  FPC 1 variance explained: {pve[0]:.1f}%  (AR order {ar_orders[0]})")
 print(f"  FPC 2 variance explained: {pve[1]:.1f}%  (AR order {ar_orders[1]})")
 print(f"  FPC 3 variance explained: {pve[2]:.1f}%  (AR order {ar_orders[2]})")
-print(f"  Cumulative (3 comps):     {pve.sum():.1f}%")
+print(f"  Cumulative (3 comps), vs total variance: {pve.sum():.1f}%")
 print()
 print(f"5-step forecast shape: {fcast.shape}")
 print(f"RMSE vs 5 held-out northern stations: {rmse:.2f} °C")
 print("FDARS_FENCE_OK")
 ```
 
-The first component captures roughly 86% of the score variance, the second 10%,
-and the third 4% — three components together explain about 100% of the structured
-variation across the 30 training stations. The dominant component is governed by
-an AR(1) process (lag-1 dependence only), consistent with the ACF plot that showed
-significant correlation at lag 1 and rapid decay. The 5-step RMSE against the
-5 held-out northern stations comes out around 14°C, which is the expected order of
-magnitude for a spatial extrapolation that must bridge roughly 15° of latitude
-beyond the training range.
+The first component captures roughly 82% of the *total* centred variance, the
+second 10%, and the third 3% — three components together explain about 95% of
+the variation across the 30 training stations (not 100%: that number only
+holds if you normalise over the 3 retained components rather than the total,
+which is true by construction and says nothing about the components
+themselves). The dominant component is governed by an AR(1) process (lag-1
+dependence only), consistent with the ACF plot that showed borderline
+correlation at lag 1 and no clean monotone decay after it. The 5-step RMSE
+against the 5 held-out northern stations comes out around 14°C — but this
+single number hides a forecast that fails qualitatively, as the next section
+shows.
 
 ## Forecast vs truth: 5 northern held-out stations
 
@@ -229,10 +244,19 @@ fc    = ftsm_forecast_multistep(X_train, t_wk, h=5, ncomp=3)
 fcast = np.asarray(fc["forecast"])   # (5, 52)
 rmse  = np.sqrt(np.mean((fcast - X_test) ** 2))
 
-scores = np.asarray(fit["scores"])
-pve    = 100 * scores.var(axis=0) / scores.var(axis=0).sum()
+scores     = np.asarray(fit["scores"])
+mean_curve = np.asarray(fit["mean"])
+total_var  = np.sum((X_train - mean_curve).var(axis=0, ddof=1))
+pve        = 100 * scores.var(axis=0, ddof=1) / total_var   # vs total variance, not just the 3 retained
+
+# The 5 forecasts are nearly identical mean-reverted curves (spread <4 °C at
+# any week) sitting well above every truth curve in winter -- confirm rather
+# than let a misleading "follows the shape" narrative stand.
+assert np.max(np.ptp(fcast, axis=0)) < 5.0, np.max(np.ptp(fcast, axis=0))
+assert np.all((fcast - X_test)[:, :8].mean(axis=1) > 5), (fcast - X_test)[:, :8].mean(axis=1)
 
 palette = ["#3f51b5", "#e8710a", "#198754", "#dc3545", "#6f42c1"]
+markers = ["o", "s", "^", "D", "v"]
 
 f, axes = fig(nrows=2, figsize=(7.5, 5.2))
 weeks = np.arange(52)
@@ -242,17 +266,19 @@ for xi in X_train[::6]:
     axes[0].plot(weeks, xi, color="#6c757d", lw=0.7, alpha=0.4)
 axes[0].set(
     title=f"Training: 30 southern stations (weekly temperature)  "
-          f"|  PVE: {pve[0]:.0f}% / {pve[1]:.0f}% / {pve[2]:.0f}%",
+          f"|  PVE vs total: {pve[0]:.0f}% / {pve[1]:.0f}% / {pve[2]:.0f}%",
     ylabel="temperature (°C)",
 )
 
-# Panel 2: 5-step forecast (solid) vs held-out truth (dashed)
+# Panel 2: 5-step forecast (solid, marked) vs held-out truth (dashed grey)
 for k in range(5):
     slat = lat_ord[30 + k]
-    axes[1].plot(weeks, fcast[k], color=palette[k], lw=2.0,
+    axes[1].plot(weeks, fcast[k], color=palette[k], lw=1.8,
+                 marker=markers[k], markevery=6, markersize=5,
                  label=f"forecast s{k+1} ({slat:.1f}°N)")
     axes[1].plot(weeks, X_test[k], color=palette[k], lw=0.9,
                  ls="--", alpha=0.55)
+axes[1].plot([], [], color="#6c757d", lw=0.9, ls="--", alpha=0.7, label="truth (dashed)")
 axes[1].set(
     title=f"5-station FTSM forecast vs truth  (RMSE {rmse:.1f} °C)",
     xlabel="week of year",
@@ -263,14 +289,18 @@ print(render(f))
 print("FDARS_FENCE_OK")
 ```
 
-The forecast curves (solid) follow the general shape of the truth (dashed) well
-for the first two or three northern stations, where the extrapolation step is
-modest. For the most remote northern stations the forecast underestimates the
-depth of the winter trough — the FTSM's AR model, trained on the gradient up
-to the 30th station, cannot fully anticipate the abrupt temperature drop of the
-subarctic interior. An RMSE of ~14°C is therefore expected: the model correctly
-predicts the *shape* of the annual cycle (summer peak around week 28, deep winter
-trough) but falls short on the absolute magnitude at the northernmost stations.
+The forecast curves (solid, one marker shape per station) are nearly
+identical mean-reverted copies of each other — at any given week they differ
+from one another by less than 5 °C, far less than the spread among the five
+*truth* curves (dashed). Every forecast sits 10-20 °C above its corresponding
+truth curve through the winter months: the AR model, trained on the gradient
+up to the 30th station, reverts almost immediately to something close to the
+training mean rather than continuing the gradient's trend, so it misses all
+five held-out stations' winter troughs, not just the most remote ones. An
+RMSE of ~14°C reflects this miss, not a close-but-imperfect shape match — the
+model does track the *summer* side of the cycle reasonably (peaks still land
+around week 28), but the winter extrapolation is a real failure, worse the
+further north the station.
 
 ## Parameters
 

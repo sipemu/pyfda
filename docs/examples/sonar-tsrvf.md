@@ -45,14 +45,24 @@ ax.set(title="Standardized sonar spectra: Mine vs Rock",
        xlabel="frequency band (1–60)", ylabel="standardized energy")
 ax.legend()
 print(render(f))
+
+# numeric check for "separation concentrated in low and upper-mid bands,
+# converging around bands 20-35"
+diff = np.abs(Xz[is_mine].mean(0) - Xz[~is_mine].mean(0))
+low, mid, high = diff[:15].mean(), diff[15:39].mean(), diff[39:50].mean()
+assert mid < low and mid < high, (low, mid, high)
+print("FDARS_FENCE_OK")
 ```
 
-The two class-mean spectra (bold) differ mostly in **level and curvature** in
-the mid-frequency bands, not in the *position* of a feature. The individual
-curves are noisy and heavily overlapping — this is a genuinely hard problem
-(published accuracies hover around 80–87% for nearest-neighbour methods).
-Crucially, band $k$ means the same physical frequency for every return: the
-spectra are already registered on a common axis.
+The two class-mean spectra (bold) differ mostly in **level**, and that
+separation is concentrated in the low (bands ~1–15) and upper-mid (bands
+~40–50) frequencies — the two means nearly converge in between (bands
+~20–35). This is a difference in level at fixed bands, not in the *position*
+of a feature. The individual curves are noisy and heavily overlapping — this
+is a genuinely hard problem (published accuracies hover around 80–87% for
+nearest-neighbour methods). Crucially, band $k$ means the same physical
+frequency for every return: the spectra are already registered on a common
+axis.
 
 ## Phase-elasticity check: is there any phase to remove?
 
@@ -67,16 +77,18 @@ with derivative $\dot f$ is mapped to $q(t) = \operatorname{sign}(\dot f)\,
 \sqrt{|\dot f|}$, in which warping acts by isometry. Aligning the $\{q_i\}$ to a
 Karcher mean $\mu$ via warps $\gamma_i$ splits the total variance into an
 amplitude part (shape residuals in the aligned frame) and a phase part (the
-warps themselves), whose ratio is the elasticity diagnostic:
+warps themselves), and `alignment_quality`'s elasticity diagnostic is the phase
+variance's **share** of the total (not a phase/amplitude ratio):
 
 $$
-\underbrace{\tfrac{1}{n}\sum_i \lVert q_i - \mu\rVert^2}_{\text{total}}
-\;\longrightarrow\;
+\underbrace{\tfrac{1}{n}\sum_i \lVert q_i - \mu\rVert^2}_{\sigma^2_{\text{total}}}
+= \sigma^2_{\text{amp}} + \sigma^2_{\text{phase}},
+\qquad
 \sigma^2_{\text{amp}}
    = \tfrac{1}{n}\sum_i \lVert (q_i \!\circ\! \gamma_i)\sqrt{\dot\gamma_i}
      - \mu\rVert^2,
 \qquad
-r_{\text{phase}} = \frac{\sigma^2_{\text{phase}}}{\sigma^2_{\text{amp}}} .
+r_{\text{phase}} = \frac{\sigma^2_{\text{phase}}}{\sigma^2_{\text{total}}} .
 $$
 
 ```python exec="1" html="1" source="above"
@@ -91,7 +103,7 @@ Xz = (X - X.mean(0)) / X.std(0)
 t = np.linspace(0.0, 1.0, X.shape[1])
 
 aq = alignment_quality(Xz, t, max_iter=20)
-ratio = aq["phase_amplitude_ratio"]
+phase_share = aq["phase_amplitude_ratio"]      # phase variance / TOTAL variance
 km = karcher_mean(Xz, t, max_iter=20)
 gammas = np.asarray(km["gammas"])             # warping functions on [0, 1] axis
 
@@ -99,26 +111,31 @@ f, (ax1, ax2) = fig(1, 2, figsize=(9.2, 4.0))
 ax1.bar(["amplitude", "phase"],
         [aq["amplitude_variance"], aq["phase_variance"]],
         color=["#3f51b5", "#e8710a"])
-ax1.set(title=f"Variance split (phase/amp = {ratio:.2f})", ylabel="variance")
+ax1.set(title=f"Variance split (phase share = {phase_share:.2f})", ylabel="variance")
 ax2.plot(t, gammas[is_mine].T, color="#e8710a", lw=0.5, alpha=0.2)
 ax2.plot(t, gammas[~is_mine].T, color="#3f51b5", lw=0.5, alpha=0.2)
 ax2.plot([0, 1], [0, 1], color="#6c757d", ls=":", lw=1)
 ax2.set(title="Warping functions vs identity", xlabel="t", ylabel="$\\gamma(t)$")
 print(render(f))
+
+# numeric check for "phase share ~0.36 (phase/total), phase/amp ~0.56"
+assert abs(phase_share - 0.358) < 0.02, phase_share
+assert abs(aq["phase_variance"] / aq["amplitude_variance"] - 0.556) < 0.02
+print("FDARS_FENCE_OK")
 ```
 
-The phase share (~0.36) looks *moderate* — enough that a naive reading might
-green-light alignment. But the warping functions tell a subtler story: they
-depart from the diagonal, yet because the bands are a **fixed physical grid**,
-that "phase" has no physical meaning to remove. Any warp is fitting noise. This
-is the trap the validation-first framework is built to catch: a middling
-variance ratio is *not* sufficient evidence that the $x$-axis is stretchable.
+The phase share (~0.36 of total variance) looks *moderate* — enough that a
+naive reading might green-light alignment. But the warping functions tell a
+subtler story: they depart from the diagonal, yet because the bands are a
+**fixed physical grid**, that "phase" has no physical meaning to remove. Any
+warp is fitting noise. This is the trap the validation-first framework is
+built to catch: a middling variance share is *not* sufficient evidence that
+the $x$-axis is stretchable.
 
 ## Two distance geometries
 
-We compare curves two ways, both as **distance matrices** that we feed to the
-same $k$-nearest-neighbour classifier so the *only* thing that changes is the
-geometry:
+We compare curves two ways, both as **distance matrices**, so the *only* thing
+that changes is the geometry:
 
 - **$L^2$ distance** — `fdars.metric.lp_self_1d(X, band, 2.0)` — the ordinary
   functional distance $\lVert x_i - x_j\rVert_2$, comparing curves band by band.
@@ -164,6 +181,22 @@ for ax, D, name in zip(axes, [DL2, DEL], ["$L^2$ distance", "elastic distance"])
     ax.grid(False)
     f.colorbar(im, ax=ax, fraction=0.046)
 print(render(f))
+
+# numeric check for the between/within distance ratios
+def between_within_ratio(D, y):
+    n = D.shape[0]
+    same = y[:, None] == y[None, :]
+    iu = np.triu_indices(n, 1)
+    d, same_mask = D[iu], same[iu]
+    return d[~same_mask].mean() / d[same_mask].mean()
+
+y_sorted = np.sort(meta["label"].to_numpy()) == "Mine"
+rho_l2 = between_within_ratio(DL2, y_sorted)
+rho_el = between_within_ratio(DEL, y_sorted)
+assert abs(rho_l2 - 1.036) < 0.01, rho_l2
+assert abs(rho_el - 1.012) < 0.01, rho_el
+assert rho_l2 > rho_el, (rho_l2, rho_el)
+print("FDARS_FENCE_OK")
 ```
 
 Both matrices are sorted so the first block is one class and the second the
@@ -202,6 +235,7 @@ for ax, D, name in zip(axes, [Xz, d1, d2], ["$f$", "$f'$", "$f''$"]):
     ax.set(title=f"class mean of {name}", xlabel="band")
 axes[0].legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Each derivative progressively amplifies noise and strips away the baseline
@@ -238,6 +272,14 @@ axes[0].set(title="TSRVF tangent vectors by class",
 axes[1].plot(band, mean_shape, color="#198754", lw=2.4)
 axes[1].set(title="Karcher-mean shape", xlabel="band", ylabel="aligned energy")
 print(render(f))
+
+# numeric check for "tangent vectors show weaker class separation than raw"
+def class_sep(D):
+    diff = np.abs(D[is_mine].mean(0) - D[~is_mine].mean(0))
+    return diff.mean() / D.std(0).mean()
+
+assert class_sep(tv) < class_sep(Xz), (class_sep(tv), class_sep(Xz))
+print("FDARS_FENCE_OK")
 ```
 
 The tangent vectors — the "shape residuals" the elastic pipeline hands to a
@@ -276,6 +318,19 @@ for ax, S, name in zip(axes, [amp, pha], ["amplitude PCA", "phase PCA"]):
     ax.set(title=name, xlabel="PC1", ylabel="PC2")
 axes[0].legend()
 print(render(f))
+
+# numeric check for "neither scatter shows clean class clusters": a
+# between/within variance ratio close to 1 in both PC spaces
+def separation(S):
+    overall = S.mean(axis=0)
+    b = ((S[is_mine].mean(0) - overall) ** 2).sum() * is_mine.sum()
+    b += ((S[~is_mine].mean(0) - overall) ** 2).sum() * (~is_mine).sum()
+    w = ((S[is_mine] - S[is_mine].mean(0)) ** 2).sum()
+    w += ((S[~is_mine] - S[~is_mine].mean(0)) ** 2).sum()
+    return b / w
+
+assert separation(amp) < 0.3 and separation(pha) < 0.3, (separation(amp), separation(pha))
+print("FDARS_FENCE_OK")
 ```
 
 Neither scatter shows clean class clusters — Mines and Rocks are thoroughly
@@ -339,6 +394,14 @@ ax.set(title="10-fold CV accuracy by representation",
        ylabel="best CV accuracy", ylim=(0.5, 0.95))
 ax.legend()
 print(render(f))
+
+# numeric checks for the accuracy claims in the prose
+by_name = dict(zip(names, accs))
+assert abs(by_name["Raw (scaled)"] - 0.85) < 0.02, by_name["Raw (scaled)"]
+assert by_name["Raw (scaled)"] - by_name["Aligned"] > 0.12, by_name
+assert by_name["Raw (scaled)"] - by_name["TSRVF (amp)"] > 0.18, by_name
+assert 0.65 < by_name["1st deriv"] < 0.72 and 0.65 < by_name["2nd deriv"] < 0.72, by_name
+print("FDARS_FENCE_OK")
 ```
 
 The verdict is unambiguous. Plain standardized spectra reach about **85%** —
@@ -390,6 +453,7 @@ assert raw > baseline and raw > 0.80, raw      # raw is competitive (~85%)
 print(f"raw (L2) accuracy   = {raw:.3f}")
 print(f"TSRVF (elastic) acc = {elastic:.3f}   (<= raw: {elastic <= raw})")
 print(f"majority baseline   = {baseline:.3f}")
+print("FDARS_FENCE_OK")
 ```
 
 The assertion passes: elastic alignment is strictly no better — here markedly
@@ -403,7 +467,7 @@ reproducible negative result the page set out to establish, not a hedge.
     already a fixed physical frequency grid, so there is no phase to remove. The
     discriminative signal lives in **amplitude at fixed bands**, which is exactly
     what $L^2$ preserves and what elastic alignment throws away. The moderate
-    phase/amplitude ratio (~0.36) was a red herring: a variance number alone
+    phase share (~0.36 of total variance) was a red herring: a variance number alone
     cannot tell you whether the axis is *physically* stretchable. This is the
     honest, negative result — a more sophisticated representation is not a free
     lunch; it must match the structure of the data.
@@ -412,7 +476,7 @@ reproducible negative result the page set out to establish, not a hedge.
 
 | Function | Key parameters | Description |
 |----------|----------------|-------------|
-| `alignment_quality(data, argvals, max_iter)` | `max_iter` | Phase/amplitude variance split; `phase_amplitude_ratio` |
+| `alignment_quality(data, argvals, max_iter)` | `max_iter` | Amplitude/phase variance split; `phase_amplitude_ratio` is the phase share of total variance |
 | `lp_self_1d(data, argvals, p)` | `p` | Order of the $L^p$ functional distance ($p=2$ is $L^2$) |
 | `elastic_self_distance_matrix(data, argvals, lambda_)` | `lambda_` | Roughness penalty on the warping (0 = unpenalised) |
 | `tsrvf_transform(data, argvals, max_iter, tol, lambda_)` | `max_iter` | Returns `gammas`, `mean`, `tangent_vectors` |

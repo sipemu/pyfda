@@ -80,12 +80,17 @@ ax.set(title=f"Functional boxplot of all wines ({out.sum()} outside fences)",
        xlabel="t", ylabel=r"$f_x(t)$")
 ax.legend(fontsize=8)
 print(render(f))
+
+# numeric check: the pooled fences are so wide that nothing escapes them
+assert out.sum() == 0, out.sum()
+print("FDARS_FENCE_OK")
 ```
 
-The median traces the most typical wine, the shaded envelope shows where half of
-all wines live at every $t$, and any red curve that pierces the fence is an
-automatic candidate for investigation — one chart covering all 13 chemicals at
-once.
+The median traces the most typical wine and the shaded envelope shows where
+half of all wines live at every $t$, but the pooled fences (computed across
+all three cultivars at once) are so wide — roughly $\pm 30$ — that **no** wine
+escapes them. A pooled specification this loose cannot flag anything; the
+next section builds a tighter, per-cultivar gate instead.
 
 ## Per-cultivar specifications
 
@@ -122,7 +127,7 @@ curves = andrews_curves(Xz, t)
 palette = ["#8B0000", "#DAA520", "#2E8B57"]
 labels = ["Barolo", "Grignolino", "Barbera"]
 
-f, axes = fig(ncols=3, figsize=(10.5, 3.4))
+f, axes = fig(ncols=3, figsize=(10.5, 3.4), sharey=True)
 for ax, cv, col, lab in zip(axes, (1, 2, 3), palette, labels):
     grp = curves[cultivar == cv]
     med, elo, ehi = fbox(grp)
@@ -131,6 +136,7 @@ for ax, cv, col, lab in zip(axes, (1, 2, 3), palette, labels):
     ax.set(title=f"{lab} (n = {grp.shape[0]})", xlabel="t")
 axes[0].set_ylabel(r"$f_x(t)$")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Each cultivar's envelope has a distinct shape and location — the boxplot itself is
@@ -183,6 +189,7 @@ for i in shallow:
     aR.plot(t, grp[i], color="#dc3545", lw=1.6)
 aR.set(title="3 least typical Grignolino (lowest depth)", xlabel="t")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The deepest curves sit squarely in the middle of the bundle; the shallowest hug
@@ -239,17 +246,23 @@ ax.plot(t, mean_full, color="#3f51b5", lw=1.6, label="mean (all wines)")
 ax.plot(t, mean_clean, color="#3f51b5", lw=1.6, ls="--",
         label="mean (outliers removed)")
 ax.plot(t, trim_full, color="#e8710a", lw=1.8, label="25% trimmed mean")
+ax.plot(t, trim_clean, color="#e8710a", lw=1.8, ls="--",
+        label="trimmed mean (outliers removed)")
 ax.set(title=f"Trimmed mean shifts {trim_shift:.2f} vs mean {mean_shift:.2f} "
              f"when 3 wines are dropped",
        xlabel="t", ylabel=r"$\bar f(t)$")
 ax.legend(fontsize=8)
 print(render(f))
+
+# numeric check: the trimmed mean moves about half as much as the plain mean
+assert 0.4 < trim_shift / mean_shift < 0.65, trim_shift / mean_shift
+print("FDARS_FENCE_OK")
 ```
 
-Removing three atypical wines moves the ordinary mean noticeably (dashed vs solid
-blue), but the trimmed mean — which never let those wines into the average in the
-first place — is far more stable. Robustness comes for free, without a separate
-outlier-removal step.
+Removing three atypical wines moves the ordinary mean noticeably (dashed vs
+solid blue), while the trimmed mean (dashed vs solid orange) — which never let
+those wines into the average in the first place — moves about half as much.
+Robustness comes for free, without a separate outlier-removal step.
 
 ## A tolerance band from functional PCA
 
@@ -292,6 +305,9 @@ lo, hi = np.asarray(band["lower"]), np.asarray(band["upper"])
 def breaches(C):
     return np.mean([(C[i] > hi).any() or (C[i] < lo).any() for i in range(len(C))])
 
+ref_breach = breaches(ref)       # fraction of the Barolo reference itself outside
+test_breach = breaches(test)
+
 f, ax = fig()
 ax.fill_between(t, lo, hi, color="#3f51b5", alpha=0.18,
                 label="95% tolerance band (Barolo)")
@@ -299,16 +315,27 @@ ax.plot(t, np.asarray(band["center"]), color="#0d1b52", lw=1.6)
 for i in range(test.shape[0]):
     ax.plot(t, test[i], color="#dc3545", lw=0.7, alpha=0.5)
 ax.set(title=f"Barbera wines vs Barolo band "
-             f"({breaches(test)*100:.0f}% breach)",
+             f"({test_breach*100:.0f}% breach)",
        xlabel="t", ylabel=r"$f_x(t)$")
 ax.legend()
 print(render(f))
+print(f"Barolo reference breach rate: {ref_breach*100:.1f}% "
+      f"({(1 - ref_breach)*100:.0f}% covered)")
+print(f"Barbera breach rate: {test_breach*100:.0f}%")
+
+# numeric checks: the reference coverage is close to the 95% target, and
+# essentially every off-cultivar wine leaves the band somewhere
+assert ref_breach < 0.05, ref_breach
+assert test_breach > 0.95, test_breach
+print("FDARS_FENCE_OK")
 ```
 
-The band covers most of the reference wines (close to its 95% target), but nearly
-**every** off-cultivar wine leaves it — their curves sit visibly outside the
-reference band. As a go/no-go gate, the tolerance band cleanly rejects the wrong
-grape.
+The band covers the reference wines close to its 95% target (only about 1.7%
+of Barolo itself breaches it, i.e. 98% covered), while nearly **every**
+off-cultivar wine leaves the band somewhere — a Barbera curve typically sits
+outside it on only a modest stretch of the domain (around 15% on average), but
+that is enough for every single Barbera wine to breach the band at least once.
+As a go/no-go gate, the tolerance band cleanly rejects the wrong grape.
 
 ## Statistical process control: $T^2$ and SPE charts
 
@@ -384,13 +411,21 @@ for ax, ref_s, new_s, lim, name in [
     ax.set(title=name, xlabel="wine index", ylabel="statistic")
 axT.legend(fontsize=7)
 print(render(f))
+
+# numeric check: spm_phase1 calibrates on a held-out half of the 59 Barolo
+# reference wines, not on all 59
+assert len(ref) == 59, len(ref)
+assert n_ref == 29, n_ref
+print("FDARS_FENCE_OK")
 ```
 
-To the left of the dotted divider are the reference wines, mostly under both
-limits (a few cross, consistent with the nominal 5% false-alarm rate). To the
-right, the off-cultivar wines: **every** one exceeds the SPE limit and most exceed
-$T^2$. SPE is the more decisive alarm here — the wrong grape varies in directions
-the reference model has no component for, which is exactly what SPE catches.
+To the left of the dotted divider are the **29 calibration wines** that
+`spm_phase1` holds out from the 59 Barolo reference wines (it splits the
+reference batch internally), mostly under both limits (a few cross, consistent
+with the nominal 5% false-alarm rate). To the right, the off-cultivar wines:
+**every** one exceeds the SPE limit and most exceed $T^2$. SPE is the more
+decisive alarm here — the wrong grape varies in directions the reference
+model has no component for, which is exactly what SPE catches.
 
 ## How many wines are caught?
 
@@ -443,13 +478,20 @@ ax.set(title="Out-of-spec alarm rate vs the Barolo monitor",
        ylabel="% wines alarmed", ylim=(0, 108))
 ax.legend()
 print(render(f))
+
+# numeric check: the self-alarm rate is roughly twice the nominal 5%, and
+# both off-cultivar rates are near-universal
+assert 0.08 < self_rate < 0.13, self_rate
+assert rates["Grignolino"] > 0.9 and rates["Barbera"] > 0.9, rates
+print("FDARS_FENCE_OK")
 ```
 
 The monitor built on Barolo alarms on only a handful of its own reference wines
-(about 10%, roughly twice the nominal 5% — unsurprising with only 59 reference
-curves and combined $T^2$/SPE limits) but on **essentially all** Grignolino and
-Barbera wines. As a QC gate for "is this the wine we meant to make?", the
-Andrews-curve control chart is decisive.
+(about 10%, roughly twice the nominal 5% — unsurprising with only 29 calibration
+wines, since `spm_phase1` holds out half of the 59 Barolo reference curves, and
+combined $T^2$/SPE limits) but on **essentially all** Grignolino and Barbera
+wines. As a QC gate for "is this the wine we meant to make?", the Andrews-curve
+control chart is decisive.
 
 ## Chemical-level diagnostics: *why* did a wine fail?
 
@@ -488,6 +530,13 @@ for x in (-1, 1):
 ax.set(title=f"Wine {suspect} (Barbera) vs Barolo spec",
        xlabel="z-score (SDs from Barolo mean)")
 print(render(f))
+
+# numeric check: the most atypical Barbera wine vs the Barolo reference is
+# wine 146, driven by low flavanoids and high malic acid
+assert suspect == 146, suspect
+assert z[names.index("flavanoids")] < -5, z[names.index("flavanoids")]
+assert z[names.index("malic_acid")] > 3, z[names.index("malic_acid")]
+print("FDARS_FENCE_OK")
 ```
 
 The bar chart names the culprits directly: the chemicals whose bars cross the ±2

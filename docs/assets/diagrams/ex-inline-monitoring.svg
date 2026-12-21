@@ -51,7 +51,7 @@
   <text class="lab" x="183" y="206" text-anchor="middle" fill="#fd7e14">Shewhart T²/SPE — spm_monitor</text>
   <text class="sm" x="183" y="221" text-anchor="middle">T² alarm OR SPE alarm per curve</text>
   <text class="sm" x="183" y="235" text-anchor="middle">reacts to each observation independently</text>
-  <text class="mono" x="183" y="253" text-anchor="middle" fill="#fd7e14">FPR ≈ 5.5%  (nominal α = 1%)</text>
+  <text class="mono" x="183" y="253" text-anchor="middle" fill="#fd7e14">FPR ≈ 5.5% (nominal ≈2%, OR test)</text>
 
   <!-- EWMA chart panel -->
   <rect x="378" y="186" width="318" height="80" rx="8" fill="#f0fff4" stroke="#198754" stroke-width="1.5"/>
@@ -65,7 +65,7 @@
   <text class="lab" x="183" y="302" text-anchor="middle" fill="#495057">Detection power curve</text>
   <text class="sm" x="183" y="317" text-anchor="middle">detection rate vs shift σ (0 → 3)</text>
   <text class="sm" x="183" y="331" text-anchor="middle">EWMA curve rises faster (sustained shift)</text>
-  <text class="mono" x="183" y="350" text-anchor="middle" fill="#495057">Shewhart lags; EWMA dominates at 0.5–1 σ</text>
+  <text class="mono" x="183" y="350" text-anchor="middle" fill="#495057">Shewhart lags; EWMA dominates at ~1σ</text>
 
   <!-- F1 panel -->
   <rect x="378" y="282" width="318" height="80" rx="8" fill="#f8f9fa" stroke="#ced4da" stroke-width="1.5"/>
@@ -75,6 +75,6 @@
   <text class="mono" x="537" y="350" text-anchor="middle" fill="#495057">= minimum detectable fault size</text>
 
   <!-- Bottom note -->
-  <text class="sub" x="360" y="394" text-anchor="middle">Below ~1σ neither chart is reliable · FPR exceeds nominal α · Shewhart for sudden faults; EWMA for drift</text>
-  <text class="sub" x="360" y="410" text-anchor="middle">arl1_t2(eigenvalues, ucl, shift): model-based ARL estimates detection delay without faulty data</text>
+  <text class="sub" x="360" y="420" text-anchor="middle">Below ~1σ neither chart is reliable · FPR exceeds nominal α · Shewhart for sudden faults; EWMA for drift</text>
+  <text class="sub" x="360" y="442" text-anchor="middle">arl1_t2(eigenvalues, ucl, shift): model-based ARL estimates detection delay without faulty data</text>
 </svg>

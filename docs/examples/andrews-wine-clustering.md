@@ -74,24 +74,37 @@ from itertools import permutations
 best = max(sum(tab[cl, p[cl]] for cl in range(3)) for p in permutations(range(3)))
 acc = best / cluster.size
 
-palette = ["#8B0000", "#DAA520", "#2E8B57"]
+# map each cluster to its majority cultivar so cluster colour == cultivar
+# colour on every other figure (a raw-index palette would e.g. draw a
+# Barolo-majority cluster in Barbera's colour)
+palette = {1: "#8B0000", 2: "#DAA520", 3: "#2E8B57"}  # keyed by cultivar id
+maj = tab.argmax(1)            # cluster -> majority cultivar column (0,1,2)
+cultivar_of = {0: 1, 1: 2, 2: 3}
+cluster_color = {cl: palette[cultivar_of[maj[cl]]] for cl in range(3)}
+
 f, (axL, axR) = fig(ncols=2, figsize=(9.2, 3.7))
 for i in range(curves.shape[0]):
-    axL.plot(t, curves[i], color=palette[cluster[i]], lw=0.7, alpha=0.35)
+    axL.plot(t, curves[i], color=cluster_color[cluster[i]], lw=0.7, alpha=0.35)
 for c in range(3):
-    axL.plot(t, centers[c], color=palette[c], lw=2.6)
+    axL.plot(t, centers[c], color=cluster_color[c], lw=2.6)
 axL.set(title="kmeans_fd clusters (bold = centroid curve)",
         xlabel="t", ylabel=r"$f_x(t)$")
 
 axR.imshow(tab, cmap="Blues")
 axR.set_xticks([0, 1, 2], ["Barolo", "Grign.", "Barbera"])
-axR.set_yticks([0, 1, 2], ["clus 0", "clus 1", "clus 2"])
+axR.set_yticks([0, 1, 2], [f"clus {cl} (≈{['Barolo','Grign.','Barbera'][maj[cl]]})"
+                           for cl in range(3)])
 for cl in range(3):
     for ci in range(3):
         axR.text(ci, cl, tab[cl, ci], ha="center", va="center",
                  color="white" if tab[cl, ci] > tab.max() / 2 else "black")
 axR.set(title=f"cluster vs cultivar — accuracy {acc:.2f}")
 print(render(f))
+print(f"accuracy = {acc:.3f}")
+
+# numeric check for "best-matching accuracy is about 0.95"
+assert abs(acc - 0.95) < 0.02, acc
+print("FDARS_FENCE_OK")
 ```
 
 Each cluster is dominated by a single cultivar: the crosstab is almost diagonal
@@ -147,6 +160,11 @@ axR.set(ylabel="Calinski–Harabasz")
 axL.set_title("Cluster validity peaks near the true k = 3")
 axL.set_xticks(ks)
 print(render(f))
+
+# numeric check: both indices peak at k=3
+assert ks[int(np.argmax(sil))] == 3, sil
+assert ks[int(np.argmax(ch))] == 3, ch
+print("FDARS_FENCE_OK")
 ```
 
 Both indices point toward a small number of clusters; the dotted line marks the
@@ -192,12 +210,13 @@ palette = {1: "#8B0000", 2: "#DAA520", 3: "#2E8B57"}
 f, ax = fig()
 for i in range(curves.shape[0]):
     if not boundary[i]:
-        ax.plot(t, curves[i], color=palette[cultivar[i]], lw=0.3, alpha=0.2)
+        ax.plot(t, curves[i], color=palette[cultivar[i]], lw=0.6, alpha=0.45)
 for i in np.where(boundary)[0]:
     ax.plot(t, curves[i], color="black", lw=0.8, alpha=0.7)
 ax.set(title=f"Boundary wines (max membership < 0.6): {boundary.sum()} of {len(curves)}",
        xlabel="t", ylabel=r"$f_x(t)$")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The black curves are the wines fuzzy c-means is unsure about; they sit in the
@@ -263,13 +282,19 @@ aR.fill_between(t, 0, Ft, color="#3f51b5", alpha=0.15)
 aR.set(title=f"Pointwise $F(t)$  (permutation $p$ = {fa['p_value']:.3f})",
        xlabel="t", ylabel="F-statistic")
 print(render(f))
+print(f"p_value = {fa['p_value']:.3f}")
+
+# numeric check: p is the floor of a 999-permutation test (1/(999+1))
+assert abs(fa["p_value"] - 1.0 / 1000.0) < 1e-9, fa["p_value"]
+print("FDARS_FENCE_OK")
 ```
 
-The permutation $p$-value is essentially zero (well below 0.01 with 999
-permutations): the three cultivars' mean curves differ far more than random
-relabelling would ever produce. The $F(t)$ curve shows *where* along $t$ the
-groups separate most — its peaks correspond, through the Andrews basis, to the
-low-harmonic Fourier terms carrying the most discriminative chemistry.
+The permutation $p$-value is $p = 0.001$, the smallest value attainable with
+999 permutations ($1/(999+1)$): the three cultivars' mean curves differ far
+more than random relabelling would ever produce. The $F(t)$ curve shows
+*where* along $t$ the groups separate most — its peaks are where the mean
+curves (left panel) are furthest apart, e.g. near $t \approx 0$ and
+$t \approx 2.3$.
 
 ## Bootstrap confidence bands on the cultivar means
 
@@ -315,6 +340,7 @@ ax.set(title="Mean Andrews curves with 95% bootstrap CIs",
        xlabel="t", ylabel=r"$\bar f(t)$")
 ax.legend(fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The confidence ribbons are narrow and, over wide stretches of $t$, non-
@@ -380,6 +406,15 @@ aR.barh([names[j] for j in o1], load[0][o1],
 aR.axvline(0, color="#6c757d", lw=0.8)
 aR.set(title="PC1 loading on each chemical", xlabel="loading")
 print(render(f))
+
+# numeric check: the named top chemicals score above the ANOVA-F median,
+# and ash/magnesium are the two lowest
+name_idx = {n: j for j, n in enumerate(names)}
+top_named = ["flavanoids", "proline", "od280_od315", "total_phenols"]
+assert all(F[name_idx[n]] >= np.median(F) for n in top_named), F
+bottom2 = set(names[j] for j in order[:2])   # order is ascending by F
+assert bottom2 == {"ash", "magnesium"}, bottom2
+print("FDARS_FENCE_OK")
 ```
 
 Both views agree. `flavanoids`, `proline`, `od280_od315` and `total_phenols`
@@ -439,6 +474,10 @@ aR.set(title="FPCA score plot",
        xlabel=f"PC1 ({ve[0]:.0f}%)", ylabel=f"PC2 ({ve[1]:.0f}%)")
 aR.legend(fontsize=8)
 print(render(f))
+
+# numeric check: "first two components carry about 70% of the variance"
+assert abs(ve[:2].sum() - 70) < 3, ve[:2].sum()
+print("FDARS_FENCE_OK")
 ```
 
 The first two components carry about 70% of the functional variance, and in that
@@ -496,6 +535,7 @@ chance = np.bincount(cultivar).max() / cultivar.size   # majority baseline
 assert acc > 0.90 and acc > chance + 0.3, (acc, chance)
 print(f"FPCA variance %: {np.round(ve[:3], 1)}  (ref 45.2/24.0/13.9)")
 print(f"k-means accuracy {acc:.3f}  vs chance {chance:.3f}")
+print("FDARS_FENCE_OK")
 ```
 
 Both pass: the variance percentages land within a few tenths of a point of

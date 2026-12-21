@@ -35,20 +35,25 @@ ax.set(title="Tecator spectra, colored by fat content (dark = lean)",
 sm = cm.ScalarMappable(cmap="viridis")
 sm.set_array(fat)
 f.colorbar(sm, ax=ax, label="fat (%)")
+assert abs(fat.min() - 0.9) < 1e-6 and abs(fat.max() - 58.5) < 1e-6, (fat.min(), fat.max())
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The spectra look almost parallel — the dominant variation is a vertical
 *baseline shift* plus multiplicative scatter, not shape. The fat signal lives in
 subtle curvature around the 930–970 nm fat-absorption band, largely hidden under
-that baseline.
+that baseline. Fat content itself ranges from 0.9 % to 58.5 % across the 240
+samples.
 
 ## Pre-processing: smoothing and derivatives
 
 A standard NIR preprocessing trick removes the baseline by differentiating: a
 constant or linear offset vanishes under `d²/dλ²`, exposing the absorption peaks
-and sharpening spectral features. We compute the first and second derivatives
-with `fdars.fdata.deriv_1d` and show all three views stacked.
+and sharpening spectral features. We work directly on the raw spectra below —
+no separate smoothing step is applied, differentiation alone does the work —
+and compute the first and second derivatives with `fdars.fdata.deriv_1d`,
+showing all three views stacked.
 
 ```python exec="1" html="1" source="above"
 import numpy as np
@@ -65,7 +70,7 @@ norm = (fat - fat.min()) / np.ptp(fat)
 import matplotlib.cm as cm
 f, (a0, a1, a2) = fig(nrows=3, figsize=(7.2, 7.4))
 for ax, data, ttl, yl in [
-        (a0, X, "Smoothed absorbance", "$A$"),
+        (a0, X, "Absorbance (raw)", "$A$"),
         (a1, D1, "First derivative", "$dA/d\\lambda$"),
         (a2, D2, "Second derivative", "$d^2A/d\\lambda^2$")]:
     for i in np.argsort(fat):
@@ -73,6 +78,7 @@ for ax, data, ttl, yl in [
     ax.set(title=ttl, ylabel=yl)
 a2.set_xlabel("wavelength (nm)")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The raw spectra barely separate by fat; the first derivative already fans out,
@@ -133,7 +139,11 @@ for ax, (name, pred) in zip(axes, methods.items()):
     ax.set(title=f"{name}: $R^2$={r2(fat[te], pred):.3f}, RMSE={rmse(fat[te], pred):.2f}",
            xlabel="measured fat (%)", ylabel="predicted fat (%)",
            xlim=lim, ylim=lim)
+assert abs(r2(fat[te], pred_lm) - 0.945) < 0.01, r2(fat[te], pred_lm)
+assert abs(r2(fat[te], pred_pls) - 0.949) < 0.01, r2(fat[te], pred_pls)
+assert abs(r2(fat[te], pred_np) - 0.98) < 0.01, r2(fat[te], pred_np)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 All three clear an honest $R^2$ of about 0.94–0.98 on the held-out samples — NIR
@@ -155,9 +165,11 @@ $$
 
 Because neighbouring channels are highly collinear, we cannot fit $\beta$ freely.
 Functional **partial least squares** (`fregre_pls`) projects the curves onto a
-few components chosen to covary with the response, then reconstructs a smooth
-$\beta(\lambda)$ returned as `beta_t`. Reading it tells us *where in the
-spectrum* the model looks.
+few components chosen to covary with the response, then reconstructs
+$\beta(\lambda)$ returned as `beta_t`. On this second-derivative
+representation $\beta$ comes out rough rather than smooth (no smoothing is
+applied to `D2` itself), so read it for *where* the model looks, not as a
+polished curve.
 
 ```python exec="1" html="1" source="above"
 import numpy as np
@@ -181,7 +193,9 @@ ax.axvline(peak, color="#3f51b5", ls="--", lw=1, label=f"peak ≈ {peak:.0f} nm"
 ax.set(title="PLS coefficient curve $\\beta(\\lambda)$ — where fat shows up",
        xlabel="wavelength (nm)", ylabel="$\\beta$")
 ax.legend()
+assert abs(peak - 933) < 5, peak
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The strongest weights cluster around the 920–970 nm region, consistent with the
@@ -234,6 +248,7 @@ cov = sigma2 * np.linalg.inv(Z.T @ Z)
 beta = V @ coef[1:]
 se = np.sqrt(np.clip(np.diag(V @ cov[1:, 1:] @ V.T), 0, None))
 regions = significant_regions_from_se(beta, se, z_alpha=1.96)
+assert len(regions) == 6, len(regions)
 
 f, ax = fig()
 ax.axhline(0, color="#6c757d", ls="--", lw=0.8)
@@ -245,15 +260,16 @@ for lo, hi, _sign in regions:                 # (start_idx, end_idx, sign)
 ax.set(title="FPC-LM $\\hat\\beta(\\lambda)$ with 95% band (orange = significant)",
        xlabel="wavelength (nm)", ylabel="$\\hat\\beta(\\lambda)$")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The significant regions are **diffuse rather than concentrated**: the 95% band
 excludes zero in six separate stretches spread across the whole range — roughly
-850–886, 901–913, 927–947, and 971–1036 nm — not just at the 925–950 nm C–H
-overtone band. That band does carry the sharpest, deepest feature (the strong
-negative lobe near 935 nm), but on the second-derivative representation the
-model draws reliable signal from several wavelength windows, and only the
-narrow gaps between the shaded bands straddle zero.
+850–887, 900–913, 927–941, 945–947, 971–1020, and 1026–1036 nm — not just at
+the 925–950 nm C–H overtone band. That band does carry the sharpest, deepest
+feature (the strong negative lobe near 935 nm), but on the second-derivative
+representation the model draws reliable signal from several wavelength
+windows, and only the narrow gaps between the shaded bands straddle zero.
 
 ## Model diagnostics: are the residuals well behaved?
 
@@ -312,13 +328,22 @@ aR.plot([theo.min(), theo.max()], [theo.min(), theo.max()],
 aR.scatter(theo, rs, color="#0072B2", s=18, alpha=0.6)
 aR.set(title="Normal QQ-plot of residuals",
        xlabel="theoretical quantile", ylabel="sample residual")
+lo_mean = float(resid[fitted < 10].mean())
+mid_mean = float(resid[(fitted >= 15) & (fitted < 35)].mean())
+hi_mean = float(resid[fitted >= 55].mean())
+assert lo_mean < 0 < mid_mean, (lo_mean, mid_mean)
+assert hi_mean < -5, hi_mean
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The residuals scatter around zero with no obvious trend against the fitted
-values, and the QQ-plot hugs the diagonal apart from a couple of tails — the
-linear functional model is an adequate description of how fat maps onto the NIR
-spectrum.
+The residuals show clear **curvature against the fitted values**, not random
+scatter: negative on average for low-fat samples (fitted < 10 %), positive in
+the mid-range (15–35 %), and strongly negative again for the highest-fat
+samples (fitted ≥ 55 %, residuals down to −13). The QQ-plot has a heavy lower
+tail (several residuals beyond −10) with no matching upper tail. The linear
+functional model under-fits the high-fat extremes — consistent with the
+nonparametric model (Fig 3 above) winning on exactly this dataset.
 
 ## Classification extension: high vs low fat
 
@@ -364,7 +389,9 @@ for i in range(2):
         aR.text(j, i, cm[i, j], ha="center", va="center",
                 color="white" if cm[i, j] > cm.max() / 2 else "black")
 aR.set(title=f"Confusion matrix — accuracy {acc*100:.1f}%")
+assert acc == 1.0, acc
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Functional logistic regression separates high- from low-fat meat with **100%
@@ -373,21 +400,25 @@ in-sample accuracy** here, and its coefficient curve again emphasises the
 the same chemistry that drives the *continuous* fat prediction now drives the
 *classification*.
 
-!!! warning "In-sample only"
+!!! warning "In-sample only, and a complete separation"
     This confusion matrix is fit **and** evaluated on all 240 samples — it
     reports resubstitution accuracy, not generalisation. With 5 FPC components on
     240 curves the model easily achieves a perfect in-sample fit; a held-out or
     cross-validated split (as in the regression comparison above) would give a
     lower, more honest number. Treat the 100% as a sanity check that the classes
     are separable in this feature space, not as an out-of-sample error rate.
+    The classes are perfectly separable here, so the logistic MLE diverges —
+    `beta_t`'s magnitude (~1e7) is an artefact of that separation, not a
+    calibrated effect size; interpret only its sign pattern, loosely.
 
 !!! tip "A nonparametric alternative for regression"
     `fregre_np` regresses on a **distance matrix** rather than a coefficient
     curve — build one with `fdars.metric.lp_self_1d(D2, wl, 2.0)` and pass it to
-    `fregre_np(dist_matrix, fat)`. It fits the training data very tightly
-    (in-sample $R^2 \approx 0.98$) but, being a kernel smoother in curve space,
-    needs its own held-out evaluation to compare fairly with PLS (as in the
-    method comparison above).
+    `fregre_np(dist_matrix, fat)`. Its `fitted_values` are already
+    **leave-one-out** Nadaraya–Watson predictions, so the reported $R^2
+    \approx 0.98$ is a LOO number, not an in-sample fit — it is already
+    directly comparable to PLS's held-out $R^2$ in the method comparison
+    above.
 
 ## Parameters
 

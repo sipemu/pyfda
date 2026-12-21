@@ -47,6 +47,7 @@ ax.set(title="Phase I: in-control spectra (200 curves)",
        xlabel="wavelength (rescaled)", ylabel="absorbance")
 ax.legend(loc="upper right")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The 200 curves scatter smoothly around the mean, oscillating in the way NIR
@@ -88,6 +89,7 @@ a2.set(title="Cumulative variance", xlabel="component",
        ylabel="variance explained", ylim=(0, 1.02))
 f.suptitle(f"Component selection: variance-90 % rule picks {ncomp} PCs", y=1.02)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The exponentially decaying eigenvalues concentrate the variation in the first few
@@ -162,38 +164,59 @@ def ewma_stat(data):
 fresh = np.ascontiguousarray(
     np.asarray(simulate(200, t, n_basis=M, efun_type="fourier",
                         eval_type="exponential", seed=200)) + mean_fn)
-shew = shewhart_flags(fresh)
 estat = ewma_stat(fresh); ea = estat > ucl_e
 obs = np.arange(1, len(fresh) + 1)
 
-f, (a1, a2) = plt.subplots(2, 1, figsize=(7.8, 5.0), sharex=True)
+f, (a1, a2, a3) = plt.subplots(3, 1, figsize=(7.8, 6.8), sharex=True)
 r = spm_monitor(mean=chart["mean"], loadings=chart["loadings"], weights=chart["weights"],
                 eigenvalues=chart["eigenvalues"], t2_limit=chart["t2_limit"],
                 spe_limit=chart["spe_limit"], new_data=fresh, argvals=t)
-t2 = np.asarray(r["t2"])
+t2 = np.asarray(r["t2"]); spe = np.asarray(r["spe"])
+t2_alarm = np.asarray(r["t2_alarm"]); spe_alarm = np.asarray(r["spe_alarm"])
+shew = t2_alarm | spe_alarm
+
+# T2 and SPE each get their own panel with their own alarms and limit, so a
+# red dot always sits on the statistic (and above the limit) that actually
+# triggered it — a shared "shew" overlay on the T2 trace alone would also
+# mark SPE-only alarms, which can fall below the T2 limit.
 a1.plot(obs, t2, color="#3f51b5", lw=0.6)
-a1.scatter(obs[shew], t2[shew], s=16, color="#dc3545", zorder=3)
+a1.scatter(obs[t2_alarm], t2[t2_alarm], s=16, color="#dc3545", zorder=3)
 a1.axhline(chart["t2_limit"], color="#e8710a", ls="--", lw=1.1)
 a1.set_ylabel("Shewhart $T^2$")
-a2.plot(obs, estat, color="#3f51b5", lw=0.6)
-a2.scatter(obs[ea], estat[ea], s=16, color="#dc3545", zorder=3)
-a2.axhline(ucl_e, color="#e8710a", ls="--", lw=1.1)
-a2.set(ylabel="EWMA statistic", xlabel="observation")
+a2.plot(obs, spe, color="#3f51b5", lw=0.6)
+a2.scatter(obs[spe_alarm], spe[spe_alarm], s=16, color="#dc3545", zorder=3)
+a2.axhline(chart["spe_limit"], color="#e8710a", ls="--", lw=1.1)
+a2.set_ylabel("SPE")
+a3.plot(obs, estat, color="#3f51b5", lw=0.6)
+a3.scatter(obs[ea], estat[ea], s=16, color="#dc3545", zorder=3)
+a3.axhline(ucl_e, color="#e8710a", ls="--", lw=1.1)
+a3.set(ylabel="EWMA statistic", xlabel="observation")
 f.suptitle("Monitoring in-control data (false-positive check)", y=0.99)
-print(f"Shewhart FPR: {shew.mean()*100:.1f}%  |  EWMA FPR: {ea.mean()*100:.1f}%  "
-      f"(nominal α = 1.0%)")
+print(f"T2-only alarms: {int((t2_alarm & ~spe_alarm).sum())}  |  "
+      f"SPE-only alarms: {int((~t2_alarm & spe_alarm).sum())}  |  "
+      f"both: {int((t2_alarm & spe_alarm).sum())}")
+print(f"Shewhart FPR (T2 OR SPE): {shew.mean()*100:.1f}%  |  EWMA FPR: {ea.mean()*100:.1f}%  "
+      f"(nominal ≈ 2% for the OR of two α=1% tests)")
 print(render(f))
+
+# numeric check: the Shewhart "OR" rate and its T2/SPE decomposition
+assert abs(shew.mean() - 0.055) < 0.02, shew.mean()
+assert (t2_alarm & spe_alarm).sum() == 0
+assert (~t2_alarm & spe_alarm).sum() > 0   # SPE-only alarms exist
+print("FDARS_FENCE_OK")
 ```
 
 Both charts false-alarm at a low rate — here about **4–6%** (Shewhart ≈ 5.5%,
-EWMA ≈ 4.5%), several times the nominal $\alpha = 1\%$. That gap is expected: the
-limits are estimated from only 200 Phase I curves, so the empirical FPR sits
-*above* the nominal target in finite samples (the chart is under-, not
-over-calibrated), and the FPCA limits are approximate rather than exact. The rate
-is still low enough to be operationally usable; tightening it toward 1% would take
+EWMA ≈ 4.5%). The Shewhart rate is the union of two separate $\alpha = 1\%$
+tests (T² and SPE), so its nominal rate is itself closer to 2%, not 1% — and
+the observed rate is still a few points above even that, which is expected:
+the limits are estimated from only 200 Phase I curves, so the empirical FPR
+sits *above* the nominal target in finite samples (the chart is under-, not
+over-calibrated), and the FPCA limits are approximate rather than exact. The
+rate is still low enough to be operationally usable; tightening it would take
 a larger calibration set or bootstrap-corrected limits. The EWMA statistic is
-smoother (it averages the scores over time), so its handful of false alarms tend
-to cluster.
+smoother (it averages the scores over time), so its handful of false alarms
+tend to cluster.
 
 ## Fault injection along the first eigenfunction
 
@@ -230,6 +253,7 @@ axes[-1].axis("off")
 f.suptitle("Faulty spectra at increasing shift magnitude "
            "(along $\\phi_1$)", y=1.01)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 At 0 σ the curves are indistinguishable from in-control data; as the shift grows,
@@ -287,11 +311,15 @@ f, ax = fig()
 ax.plot(levels, shew_dr, "o-", color="#3f51b5", lw=1.6, label="Shewhart $T^2$/SPE")
 ax.plot(levels, ewma_dr, "s-", color="#198754", lw=1.6, label="EWMA (λ = 0.2)")
 ax.axhline(0.01, color="#6c757d", ls="--", lw=1)
-ax.text(0.05, 0.05, "nominal α = 1 %", color="#6c757d", fontsize=9)
+ax.text(2.2, 0.03, "nominal α = 1 %", color="#6c757d", fontsize=9)
 ax.set(title="Detection power vs. fault magnitude",
        xlabel="shift magnitude (σ)", ylabel="detection rate", ylim=(0, 1.02))
 ax.legend(loc="upper left")
 print(render(f))
+
+# numeric check: EWMA detects earlier than Shewhart at moderate shifts (0.5-1σ)
+assert ewma_dr[1] > shew_dr[1] and ewma_dr[2] > shew_dr[2], (shew_dr, ewma_dr)
+print("FDARS_FENCE_OK")
 ```
 
 Both charts start near the noise floor and climb with the shift, but the **EWMA
@@ -366,6 +394,7 @@ ax.set(title="F1 score by fault magnitude and method",
        xlabel="fault magnitude", ylabel="F1 score", ylim=(0, 1.02))
 ax.legend(loc="upper left")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 At small shifts precision is high (few false alarms) but recall is low, dragging

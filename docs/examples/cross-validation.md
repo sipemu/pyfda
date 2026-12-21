@@ -84,14 +84,17 @@ ax.fill_between(ncomps, r2_oof, r2_in, color="#dc3545", alpha=0.10)
 ax.set(title="In-sample $R^2$ keeps rising; honest $R^2$ does not",
        xlabel="number of FPC components", ylabel="$R^2$")
 ax.legend(loc="lower right")
+assert r2_oof[ncomps.index(25)] > r2_oof[ncomps.index(20)], r2_oof
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The red curve climbs monotonically — more components always fit the training
-data better. The blue OOF curve peaks and then *declines*: beyond roughly 20
-components the model is memorising noise, and its honest accuracy gets worse even
-as the in-sample number keeps improving. The shaded gap between the two is the
-optimism you pay for by trusting the in-sample fit.
+data better. The blue OOF curve keeps rising too, out to 25 components, and only
+*declines* past that: beyond roughly 25 components the model starts memorising
+noise, and its honest accuracy gets worse even as the in-sample number keeps
+improving. The shaded gap between the two is the optimism you pay for by
+trusting the in-sample fit.
 
 ### Validation — optimism is non-negative, and CV picks a sane $k$
 
@@ -100,8 +103,9 @@ model's **out-of-fold error can never be smaller than its in-sample error**
 for the same complexity — the gap *is* the optimism, $\text{opt} =
 \text{MSE}_{\text{OOF}} - \text{MSE}_{\text{in}} \ge 0$. We assert
 $\text{MSE}_{\text{OOF}} \ge \text{MSE}_{\text{in}}$ at a fixed component
-count. We also assert `fregre_cv` returns an `optimal_k` inside the searched
-range $[1, 12]$ (not a degenerate 0 or an out-of-range index).
+count. We also assert `fregre_cv` returns an `optimal_k` strictly *inside* the
+searched range $[1, 25]$ — not pinned to either boundary, which would mean
+the search range was too narrow to see the true optimum.
 
 ```python exec="1" source="above"
 import numpy as np
@@ -127,17 +131,19 @@ for k in range(5):
 e_in, e_oof = mse(fat, ins), mse(fat, oof)
 assert e_oof >= e_in, (e_oof, e_in)
 
-# (2) fregre_cv selects a component count inside the searched range
-kbest = int(fregre_cv(D2, fat, k_min=1, k_max=12, n_folds=5)["optimal_k"])
-assert 1 <= kbest <= 12, kbest
+# (2) fregre_cv selects a component count strictly inside the searched range
+kbest = int(fregre_cv(D2, fat, k_min=1, k_max=25, n_folds=5)["optimal_k"])
+assert 1 < kbest < 25, kbest
 print(f"in-sample MSE {e_in:.3f}  <=  OOF MSE {e_oof:.3f}  "
       f"(optimism {e_oof - e_in:.3f})")
-print(f"fregre_cv optimal_k = {kbest}  (in [1, 12])")
+print(f"fregre_cv optimal_k = {kbest}  (strictly inside [1, 25])")
+print("FDARS_FENCE_OK")
 ```
 
 Both hold: the honest error exceeds the in-sample error by the optimism gap,
-and the cross-validated component count is a sane value inside the search
-grid — the machinery is measuring generalisation, not memorisation.
+and the cross-validated component count is an interior optimum of the search
+grid, not pinned to either edge — the machinery is measuring generalisation,
+not memorisation.
 
 ## Choosing the number of components
 
@@ -170,17 +176,21 @@ ax.scatter([kbest], [cv["min_cv_error"]], color="#e8710a", s=70, zorder=5)
 ax.set(title="Cross-validated error vs number of components",
        xlabel="number of FPC components", ylabel="CV mean squared error")
 ax.legend()
+assert 1 < kbest < 25, kbest
+err_at = dict(zip(kk.tolist(), err.tolist()))
+assert err_at[12] - err_at[24] > 0.3 * err_at[12], (err_at[12], err_at[24])
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The CV error drops steeply through the first dozen or so components, then bends
-into a long, shallow decline before bottoming out and ticking back up — so the
-minimum is a genuine interior optimum, not an artefact of stopping the search too
-early. `fregre_cv` marks the component count that minimises the curve. The visual
-*elbow* — where each extra component stops buying much — sits around a dozen
-components; past it the curve keeps inching down to its flat minimum, so anything
-from the elbow onward is a defensible choice, trading a little honest accuracy for
-a simpler model.
+The CV error drops steeply through the first dozen or so components, then keeps
+falling by a further third before bottoming out at its interior minimum ($k$ =
+24) and ticking back up — so stopping at the visual "elbow" around a dozen
+components is not a free lunch: CV error there (≈ 9.1) is still about 35%
+higher than at the true minimum (≈ 5.8). `fregre_cv` marks the component count
+that actually minimises the curve, which is the defensible default; stopping
+earlier trades real accuracy for a simpler model, not "a little" accuracy for
+one.
 
 !!! note "`fregre_cv` returns the OOF predictions for free"
     Besides `optimal_k`, `min_cv_error`, `k_values` and `cv_errors`, the returned
@@ -206,7 +216,7 @@ wl, X, meta = load_tecator()
 fat = meta["fat"].to_numpy()
 D2 = np.asarray(deriv_1d(X, wl, nderiv=2))
 
-cv = fregre_cv(D2, fat, k_min=1, k_max=12, n_folds=5)
+cv = fregre_cv(D2, fat, k_min=1, k_max=25, n_folds=5)
 oof = np.asarray(cv["oof_predictions"])
 fold = np.asarray(cv["fold_assignments"])
 r2_oof = 1 - np.sum((fat - oof) ** 2) / np.sum((fat - fat.mean()) ** 2)
@@ -223,6 +233,7 @@ ax.set(title=f"Out-of-fold predictions (honest $R^2$ = {r2_oof:.3f})",
        xlim=lim, ylim=lim)
 ax.legend(title="held-out fold", fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The folds intermix along the diagonal — no single fold is an outlier, so the
@@ -247,7 +258,7 @@ wl, X, meta = load_tecator()
 fat = meta["fat"].to_numpy()
 D2 = np.asarray(deriv_1d(X, wl, nderiv=2))
 
-cv = fregre_cv(D2, fat, k_min=1, k_max=12, n_folds=5)
+cv = fregre_cv(D2, fat, k_min=1, k_max=25, n_folds=5)
 oof = np.asarray(cv["oof_predictions"])
 fold = np.asarray(cv["fold_assignments"])
 resid = fat - oof
@@ -262,6 +273,7 @@ for box in bp["boxes"]:
 ax.set(title="Out-of-fold residuals by fold",
        xlabel="held-out fold", ylabel="residual (measured − OOF)")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The boxes straddle zero with comparable spreads — no fold is systematically
@@ -286,7 +298,7 @@ wl, X, meta = load_tecator()
 fat = meta["fat"].to_numpy()
 n = len(fat)
 
-def stratified_folds(y, k, seed=1):
+def stratified_folds(y, k):
     folds = np.empty(len(y), dtype=int)
     for i, idx in enumerate(np.argsort(y)):   # round-robin along sorted y
         folds[idx] = i % k
@@ -304,6 +316,7 @@ for ax, folds, ttl in [(aL, fs, "Stratified"), (aR, fr, "Random")]:
     ax.set(title=f"{ttl}  (fold-mean spread {spread:.1f}%)",
            xlabel="fold", ylabel="fat (%)")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The random folds' means scatter over several percent of fat; the stratified
@@ -317,15 +330,14 @@ FPC-LM is only one option. Functional **PLS** (`fregre_pls`) chooses components
 that covary with the response instead of maximising spectral variance;
 **nonparametric** regression (`fregre_np`) abandons a coefficient curve entirely
 and predicts each sample from a kernel-weighted average of its neighbours in
-curve space. The only fair comparison is OOF against OOF. We rotate the same five
-folds through all three.
-
-`fregre_cv` already gives us the FPC-LM OOF predictions. PLS has a matching
-`predict_fregre_pls`, so we run its folds directly. `fregre_np` has no separate
-predict binding, so we form its prediction transparently: fit on the training
-distance matrix to get its bandwidth `h_func`, then apply the Nadaraya–Watson
-kernel average using the **cross** distances between held-out and training
-spectra (`fdars.metric.lp_cross_1d`).
+curve space. The only fair comparison is OOF against OOF, **on the same folds**
+for every model — `fregre_cv`'s own internal fold assignment turns out to agree
+with a manually seeded 5-fold split on only about 21% of samples, so pulling
+FPC-LM's OOF predictions straight from `fregre_cv` and PLS/NP from manual folds
+would be comparing each model on a different, arbitrary partition. We fix the
+component count for FPC-LM via `fregre_cv` (searched up to `k_max=25`, matching
+the search above) and then re-predict with `predict_fregre_lm` on the same
+manual folds used for PLS and NP.
 
 ```python exec="1" html="1" source="above"
 import numpy as np
@@ -333,7 +345,7 @@ from docs_fig import fig, render
 from docs_data import load_tecator
 from fdars.fdata import deriv_1d
 from fdars.metric import lp_self_1d, lp_cross_1d
-from fdars.regression import fregre_cv, predict_fregre_pls, fregre_np
+from fdars.regression import fregre_cv, predict_fregre_lm, predict_fregre_pls, fregre_np
 
 wl, X, meta = load_tecator()
 fat = meta["fat"].to_numpy()
@@ -343,8 +355,12 @@ rng = np.random.default_rng(0)
 folds = rng.integers(0, 5, n)
 def r2(y, p): return 1 - np.sum((y - p) ** 2) / np.sum((y - y.mean()) ** 2)
 
-# FPC-LM: built-in OOF
-oof_lm = np.asarray(fregre_cv(D2, fat, k_min=1, k_max=12, n_folds=5)["oof_predictions"])
+# FPC-LM: pick k via fregre_cv, then rotate the SAME manual folds as PLS/NP below
+kbest = int(fregre_cv(D2, fat, k_min=1, k_max=25, n_folds=5)["optimal_k"])
+oof_lm = np.empty(n)
+for k in range(5):
+    te = folds == k
+    oof_lm[te] = np.asarray(predict_fregre_lm(D2[~te], fat[~te], D2[te], n_comp=kbest))
 
 # PLS: manual folds (n_comp kept modest — see warning)
 oof_pls = np.empty(n)
@@ -364,6 +380,8 @@ for k in range(5):
 
 names = ["FPC-LM", "PLS", "NP"]
 scores = [r2(fat, oof_lm), r2(fat, oof_pls), r2(fat, oof_np)]
+assert scores[0] > scores[1], scores   # FPC-LM now clearly ahead of PLS, not tied
+assert scores[2] > scores[0], scores   # NP remains the strongest on this split
 
 f, ax = fig()
 bars = ax.bar(names, scores, color=["#3f51b5", "#198754", "#e8710a"], width=0.6)
@@ -373,14 +391,19 @@ for b, s in zip(bars, scores):
 ax.set(title="Honest (out-of-fold) $R^2$ by model",
        ylabel="OOF $R^2$", ylim=(0.90, 1.0))
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 On these second-derivative spectra all three models clear an OOF $R^2$ of 0.95.
-The nonparametric neighbour model edges clearly ahead (~0.978), while **PLS and
-the FPC linear model are effectively tied** (~0.956 apiece) — the linear methods
-extract the same predictive signal here, and neither has an edge over the other.
-Because every number is out-of-fold, this ranking reflects predictive ability,
-not fitting capacity.
+The nonparametric neighbour model edges ahead (~0.978), but **FPC-LM is now
+clearly second** (~0.974, at `n_comp = 24`) with PLS trailing behind (~0.956) —
+not "effectively tied" with PLS, as capping FPC-LM's search at `k_max=12`
+previously made it look. That earlier cap bound FPC-LM's `optimal_k` to the
+edge of its search range, silently understating it; searching further (as the
+component-selection curve above already does) recovers its true, higher
+accuracy. Because every number is out-of-fold on one shared partition, this
+ranking reflects predictive ability, not fitting capacity or search-range
+artefacts.
 
 !!! warning "PLS component count on collinear spectra"
     `fregre_pls` factorises a covariance matrix with a Cholesky decomposition.

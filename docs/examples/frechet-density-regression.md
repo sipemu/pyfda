@@ -7,11 +7,14 @@ density-valued responses are then regressed on station latitude using Fréchet
 regression in Wasserstein space.
 
 The central question is: *how does the shape of a Canadian weather station's
-temperature distribution change with latitude?* Warmer southern stations (43–50°N)
-produce right-shifted, narrower distributions whose mass concentrates in the mild
-range; colder northern stations (58–68°N) produce left-shifted, broader distributions
-that spread down to −40 °C. Fréchet regression estimates this shift as a smooth
-function of latitude — and the predicted output at any latitude is itself a valid
+temperature distribution change with latitude?* Warmer southern stations (42–51°N)
+produce right-shifted distributions whose mass concentrates in the mild range;
+colder northern stations (58–74°N) produce left-shifted distributions that spread
+down to −35 °C. The shift with latitude is not a uniform widening, though — the
+narrowest distribution in the dataset is mid-latitude coastal Victoria (48°N), and
+some southern-interior stations (Winnipeg, The Pas) are nearly as spread out as the
+northern ones. Fréchet regression estimates the latitude shift as a smooth function
+of the predictor — and the predicted output at any latitude is itself a valid
 probability density.
 
 Standard regression cannot answer this question directly because density curves
@@ -61,10 +64,19 @@ for k, si in enumerate(sample_idx):
             alpha=0.9, label=f"{meta['station'].iloc[si]} ({slat:.0f}°N)")
 ax.fill_between(t_grid, bary, alpha=0.18, color="#6c757d")
 ax.plot(t_grid, bary, color="#6c757d", lw=2.0, ls="--", label="barycenter (all 35)")
-ax.set(title="Temperature distributions shift left and widen toward the north",
+ax.set(title="Temperature distributions shift left (not uniformly wider) toward the north",
        xlabel="temperature (°C)", ylabel="density")
 ax.legend(fontsize=8, ncol=2)
 print(render(f))
+
+# numeric checks for the latitude-range / spread claims in the prose
+assert abs(lat.min() - 42.48) < 0.1 and abs(lat.max() - 74.41) < 0.1, (lat.min(), lat.max())
+assert abs(X.min() - (-34.8)) < 0.5, X.min()
+sds = X.std(axis=1)
+# among the 6 plotted sample stations, Victoria (48N) is the narrowest, not the
+# southernmost or northernmost — spread is not monotone in latitude
+victoria = int(np.where(meta["station"].to_numpy() == "Victoria")[0][0])
+assert sds[victoria] == sds[sample_idx].min(), (sds[victoria], sds[sample_idx].min())
 print("FDARS_FENCE_OK")
 ```
 
@@ -78,13 +90,13 @@ the mild coastal stations.
     **Clip before normalizing.** `gaussian_kde` can produce tiny negative
     values far into the tails. Pass the KDE output through `np.clip(..., 0, None)`
     before calling `normalize_density` — the binding raises `ValueError` on
-    negative inputs (RESEARCH pitfall 7).
+    negative inputs.
 
     **Use `wasserstein_barycenter`, not `frechet_mean`.** The `frechet_mean`
     function supports `space="spd"`, `space="spherical"`, and
     `space="correlation"` — it does **not** accept `space="density"`. For a
     density-valued unconditional mean, use `wasserstein_barycenter` from
-    `fdars.density_fda` (RESEARCH pitfall 3).
+    `fdars.density_fda`.
 
 ## Why Fréchet regression?
 
@@ -122,7 +134,8 @@ from fdars.frechet import frechet_global_reg, frechet_local_reg
 
 day, X, meta = load_canadian_weather("temperature")
 lat = meta["lat"].to_numpy()
-t_grid = np.linspace(X.min() - 2, X.max() + 2, 60)
+t_grid = np.linspace(X.min() - 2, X.max() + 2, 200)   # finer grid avoids
+                                                        # quantile-inversion tail artifacts
 
 density_matrix = np.vstack([
     normalize_density(np.clip(gaussian_kde(X[i], bw_method="silverman")(t_grid), 0, None), t_grid)
@@ -139,16 +152,16 @@ tr, te = idx[:28], idx[28:]
 
 pred_tr = lat[tr].reshape(-1, 1)   # (28, 1) — xout MUST be 2D even for p=1
 pred_te = lat[te].reshape(-1, 1)   # (7, 1)
-resp_tr = density_matrix[tr]       # (28, 60)
-resp_te = density_matrix[te]       # (7, 60)
+resp_tr = density_matrix[tr]       # (28, 200)
+resp_te = density_matrix[te]       # (7, 200)
 
 # Global Fréchet regression
 result_g = frechet_global_reg(pred_tr, resp_tr, t_grid, pred_te)
-pred_g = np.asarray(result_g["predicted"])   # (7, 60) — naked-array access required
+pred_g = np.asarray(result_g["predicted"])   # (7, 200)
 
 # Local Fréchet regression (bandwidth in degrees of latitude)
 result_l = frechet_local_reg(pred_tr, resp_tr, t_grid, pred_te, bandwidth=5.0)
-pred_l = np.asarray(result_l["predicted"])   # (7, 60)
+pred_l = np.asarray(result_l["predicted"])   # (7, 200)
 
 # ISE = Integrated Squared Error on held-out densities
 ise_g = np.trapezoid((pred_g - resp_te) ** 2, t_grid, axis=1).mean()
@@ -158,16 +171,16 @@ ise_l = np.trapezoid((pred_l - resp_te) ** 2, t_grid, axis=1).mean()
 xout_ref = np.array([[45.0], [55.0], [65.0]])
 pred_ref = np.asarray(
     frechet_global_reg(pred_tr, resp_tr, t_grid, xout_ref)["predicted"]
-)  # (3, 60)
+)  # (3, 200)
 
-f, axes = fig(ncols=2, figsize=(9.5, 4.2))
+f, axes = fig(ncols=2, figsize=(9.8, 4.2))
 
 # Panel 1: global predicted densities at 45/55/65°N vs barycenter
 axes[0].fill_between(t_grid, bary, alpha=0.18, color="#6c757d", label="barycenter")
 for k, (xlat, col) in enumerate(zip([45, 55, 65],
                                      ["#e8710a", "#3f51b5", "#198754"])):
     axes[0].plot(t_grid, pred_ref[k], color=col, lw=2.2, label=f"{xlat}°N")
-axes[0].set(title="Global Fréchet: predicted densities by latitude",
+axes[0].set(title="Global Fréchet: predicted density by latitude",
             xlabel="temperature (°C)", ylabel="density")
 axes[0].legend(fontsize=8)
 
@@ -178,9 +191,14 @@ bars = axes[1].bar(labels, vals, color=["#3f51b5", "#e8710a"], width=0.45)
 for b, v in zip(bars, vals):
     axes[1].text(b.get_x() + b.get_width() / 2, v * 1.02, f"{v:.5f}",
                  ha="center", fontsize=9)
-axes[1].set(title="Test ISE: local regression wins on spatially heterogeneous data",
-            ylabel="mean integrated squared error")
+axes[1].set(title="Test ISE: local wins", ylabel="mean integrated squared error")
+f.tight_layout()
 print(render(f))
+
+# numeric check for "local regression wins" and the near-1 integral property
+assert ise_l < ise_g, (ise_g, ise_l)
+for row in pred_g:
+    assert abs(np.trapezoid(row, t_grid) - 1.0) < 0.02
 print("FDARS_FENCE_OK")
 ```
 
@@ -190,15 +208,10 @@ latitude) achieves lower ISE than global because the latitude–distribution
 relationship is not perfectly linear: subarctic stations deviate more sharply
 from the trend than a linear model expects.
 
-!!! note "Accessing predicted outputs"
-    `result["predicted"]` returns a Python list-of-lists, **not** a numpy
-    array. Always wrap it with `np.asarray(result["predicted"])` before
-    indexing or arithmetic. Calling `.shape` on the raw value raises
-    `AttributeError` (RESEARCH pitfall 1).
-
+!!! note "xout must be 2-D"
     `xout` must be **2-D** even for a scalar predictor. Use
     `lat[idx].reshape(-1, 1)` (shape `(n, 1)`), not a 1-D array — the binding
-    raises a shape error on 1-D input (RESEARCH pitfall 2).
+    raises a shape error on 1-D input.
 
 ## Density integration check
 
@@ -215,7 +228,7 @@ from fdars.frechet import frechet_global_reg, frechet_local_reg
 
 day, X, meta = load_canadian_weather("temperature")
 lat = meta["lat"].to_numpy()
-t_grid = np.linspace(X.min() - 2, X.max() + 2, 60)
+t_grid = np.linspace(X.min() - 2, X.max() + 2, 200)
 
 density_matrix = np.vstack([
     normalize_density(np.clip(gaussian_kde(X[i], bw_method="silverman")(t_grid), 0, None), t_grid)
@@ -248,6 +261,9 @@ for k in range(7):
     intg_g = np.trapezoid(pred_g[k], t_grid)
     intg_l = np.trapezoid(pred_l[k], t_grid)
     print(f"  test station {k+1}: global={intg_g:.4f}  local={intg_l:.4f}")
+    assert abs(intg_g - 1.0) < 0.02 and abs(intg_l - 1.0) < 0.02
+
+assert ise_l < ise_g, (ise_g, ise_l)
 print("FDARS_FENCE_OK")
 ```
 

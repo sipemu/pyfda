@@ -41,11 +41,11 @@
 
   <!-- Panel 3: fpca_tolerance_band -->
   <rect x="414" y="60" width="282" height="90" rx="8" fill="#f0f7ff" stroke="#3f51b5" stroke-width="1.5"/>
-  <text class="lab" x="555" y="79" text-anchor="middle" fill="#3f51b5">fpca_tolerance_band(ref, ncomp=3, nb=800)</text>
+  <text class="lab" x="555" y="79" text-anchor="middle" fill="#3f51b5">fpca_tolerance_band(ref, ncomp=3)</text>
   <text class="sm" x="555" y="95" text-anchor="middle">FPCA decomposition of reference → bootstrap band</text>
-  <text class="sm" x="555" y="109" text-anchor="middle">coverage=0.95: guarantees 95% of good curves inside</text>
-  <text class="sm" x="555" y="123" text-anchor="middle">Barbera wines → nearly all breach the Barolo band</text>
-  <text class="mono" x="555" y="140" text-anchor="middle" fill="#3f51b5">cleaner rejection than per-variable charts</text>
+  <text class="sm" x="555" y="109" text-anchor="middle">coverage=0.95: Barolo itself breaches only ~2%</text>
+  <text class="sm" x="555" y="123" text-anchor="middle">every Barbera wine breaches it somewhere</text>
+  <text class="mono" x="555" y="140" text-anchor="middle" fill="#3f51b5">cleaner than per-variable charts</text>
 
   <!-- === Phase II: SPC monitoring === -->
 
@@ -56,8 +56,8 @@
   <rect x="24" y="180" width="200" height="100" rx="8" fill="#f8f9fa" stroke="#ced4da" stroke-width="1.5"/>
   <text class="lab" x="124" y="199" text-anchor="middle" fill="#495057">spm_phase1(ref, t, ncomp=3)</text>
   <text class="sm" x="124" y="215" text-anchor="middle">Fit FPCA model on reference</text>
-  <text class="sm" x="124" y="229" text-anchor="middle">Calibrate T² + SPE control limits</text>
-  <text class="sm" x="124" y="243" text-anchor="middle">at nominal α=0.05 false-alarm rate</text>
+  <text class="sm" x="124" y="229" text-anchor="middle">holds out 29 of 59 for calibration</text>
+  <text class="sm" x="124" y="243" text-anchor="middle">Calibrate T² + SPE at α=0.05</text>
   <text class="sm" x="124" y="257" text-anchor="middle">→ mean, loadings, eigenvalues,</text>
   <text class="sm" x="124" y="271" text-anchor="middle">t2_limit, spe_limit</text>
 
@@ -97,7 +97,7 @@
   <text class="sm" x="360" y="362" text-anchor="middle">spm.t2_pc_contributions: decomposes T² statistic into per-PC contributions → which modes drove the alarm</text>
   <text class="sm" x="360" y="377" text-anchor="middle">FPCA loadings (= Andrews curves, linear in 13 features) map PC contributions back to individual chemicals</text>
   <text class="sm" x="360" y="392" text-anchor="middle">within-cultivar z-scores: chemicals beyond ±2 SDs from Barolo mean → named culprit measurements</text>
-  <text class="mono" x="360" y="408" text-anchor="middle" fill="#198754">example: Barbera wine — high flavanoids + colour intensity (z &gt; 3) flagged as offenders</text>
+  <text class="mono" x="360" y="408" text-anchor="middle" fill="#198754">wine 146: flavanoids z≈−6.7, malic acid z≈+4.4 flagged as offenders</text>
 
   <!-- Bottom result strip -->
   <line x1="40" y1="444" x2="680" y2="444" stroke="#ced4da" stroke-width="1.0" stroke-dasharray="4,3"/>

@@ -88,6 +88,7 @@ ax.set(title="Modified band depth of the wine Andrews curves",
        xlabel="t", ylabel=r"$f_x(t)$")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The deepest curve is a thoroughly ordinary wine; the shallowest (red) rides the
@@ -128,12 +129,17 @@ ms = magnitude_shape(curves)
 mag = np.asarray(ms["magnitude"])
 shp = np.asarray(ms["shape"])
 
-# robust (median / MAD) combined score to rank the most extreme wines
+# robust (median / MAD) combined score to rank the most extreme wines.
+# Clip to the upper tail per axis: a plain hypot(z(mag), z(shp)) is two-sided,
+# so a wine with an unusually *low* magnitude or shape (i.e. unusually
+# "typical") scores just as high as a genuine extreme — which is how wine 81
+# (the most typical wine: lowest shape outlyingness and near-lowest magnitude)
+# used to get flagged.
 def z(v):
     med = np.median(v)
     mad = np.median(np.abs(v - med)) * 1.4826 + 1e-9
     return (v - med) / mad
-score = np.hypot(z(mag), z(shp))
+score = np.hypot(np.clip(z(mag), 0, None), np.clip(z(shp), 0, None))
 flag = np.argsort(score)[-6:]                   # 6 most extreme
 
 palette = {1: "#3f51b5", 2: "#e8710a", 3: "#198754"}
@@ -149,10 +155,17 @@ ax.set(title="Magnitude–shape plot of the wine curves",
        xlabel="magnitude outlyingness", ylabel="shape outlyingness")
 ax.legend()
 print(render(f))
+
+# numeric check: wine 81 (the most typical wine — lowest shape outlyingness,
+# near-lowest magnitude) must NOT be flagged by the upper-tail score, and
+# wine 158 (the real shape extreme among the flagged set) must be.
+assert 81 not in flag, flag.tolist()
+assert 158 in flag, flag.tolist()
+print("FDARS_FENCE_OK")
 ```
 
 Most wines cluster in a dense blob; the flagged points sit far out on the
-**magnitude** axis (with one shape extreme, wine 81), meaning they mostly sit
+**magnitude** axis (with one shape extreme, wine 158), meaning they mostly sit
 unusually high or low overall while one bends differently from the crowd. The
 colours show these extreme wines are not confined to one cultivar.
 
@@ -211,12 +224,18 @@ print(render(f))
 
 print("outliergram flags wines:", flagged.tolist(),
       "— cultivars:", [int(cultivar[i]) for i in flagged])
+
+# numeric check: outliergram flags exactly wines 69 and 95
+assert flagged.tolist() == [69, 95], flagged.tolist()
+print("FDARS_FENCE_OK")
 ```
 
-The left panel shows the flagged curves falling **below** the parabolic band the
-outliergram fits between epigraph index and band depth; the right panel redraws
-those same wines in red against the faded crowd, confirming they weave rather
-than merely shift.
+The left panel shows the flagged curves sitting low in modified band depth
+relative to their epigraph index — several unflagged points share a similar
+MBD of around 0.21, so it is the joint position, not a visible boundary line,
+that the outliergram's internal parabolic rule separates. The right panel
+redraws those same wines in red against the faded crowd, confirming they weave
+rather than merely shift.
 
 !!! danger "`outliergram(...)["outliers"]` is a boolean mask, not indices"
     The key returns a length-$n$ **boolean array** (one flag per curve), so it
@@ -281,6 +300,7 @@ ratios = np.array(ratios)
 assert np.allclose(ratios, np.sqrt(np.pi), atol=1e-6), (ratios.min(), ratios.max())
 print(f"outliergram flags {flagged.tolist()}  (expected [69, 95])")
 print(f"L2/Euclidean ratio = {ratios.mean():.9f}  vs  sqrt(pi) = {np.sqrt(np.pi):.9f}")
+print("FDARS_FENCE_OK")
 ```
 
 Both assertions pass: the detector reproduces the named pair, and the
@@ -328,6 +348,10 @@ title = (f"LRT flags {n_flag} wines (threshold {res['threshold']:.2f})"
          f"LRT flags no wines at α=0.05 (threshold {res['threshold']:.2f})")
 ax.set(title=title, xlabel="t", ylabel=r"$f_x(t)$")
 print(render(f))
+
+# numeric check: the LRT flags nothing at alpha=0.05 on this clean data set
+assert n_flag == 0, n_flag
+print("FDARS_FENCE_OK")
 ```
 
 The plot stays uniformly grey: **no** curve crosses the bootstrapped threshold,
@@ -377,7 +401,8 @@ ms = magnitude_shape(curves)
 def z(v):
     med = np.median(v); mad = np.median(np.abs(v - med)) * 1.4826 + 1e-9
     return (v - med) / mad
-score = np.hypot(z(np.asarray(ms["magnitude"])), z(np.asarray(ms["shape"])))
+score = np.hypot(np.clip(z(np.asarray(ms["magnitude"])), 0, None),
+                  np.clip(z(np.asarray(ms["shape"])), 0, None))
 cases = np.argsort(score)[-3:][::-1]           # 3 most extreme wines
 
 f, axes = fig(ncols=3, figsize=(10.5, 3.4), sharey=True)
@@ -403,6 +428,11 @@ for i in cases:
     top = np.argsort(-np.abs(dev))[:3]
     print(f"wine {i:3d} ({labels[c]:10s}): " +
           ", ".join(f"{names[j]} z={dev[j]:+.1f} within-cultivar" for j in top))
+
+# numeric check: the three case-study wines are 69, 95, 121 (all Grignolino)
+assert set(cases.tolist()) == {69, 95, 121}, cases.tolist()
+assert all(cultivar[i] == 2 for i in cases), cultivar[cases]
+print("FDARS_FENCE_OK")
 ```
 
 All three most-extreme wines are **Grignolino**, but they are unusual for
@@ -414,8 +444,10 @@ different reasons:
   Grignolino envelope: a **shape** anomaly a soil-chemistry investigation would
   chase down, not a measurement slip.
 - **Wine 121** is the flip side — elevated **flavanoids** and **colour
-  intensity** ($z \approx +4$ and $+3$) lift the whole curve, a more
-  magnitude-like signature consistent with an unusually concentrated bottle.
+  intensity** ($z \approx +4$ and $+3$) drive a sharp, localized peak near
+  $t \approx 0.3$ (the curve actually falls *below* the Grignolino bundle at
+  both ends), a magnitude-like signature consistent with an unusually
+  concentrated bottle rather than a uniform level shift.
 
 That the functional detectors concentrate on Grignolino is itself informative:
 it is the largest and most heterogeneous cultivar (widest envelope on the
@@ -461,14 +493,17 @@ mahal = np.einsum("ij,jk,ik->i", Xz, cov_inv, Xz)
 cutoff = chi2.ppf(0.975, df=Xz.shape[1])
 mahal_out = set(np.where(mahal > cutoff)[0].tolist())
 
-# functional union (depth-shallow + MS-extreme + outliergram)
+# functional union (depth-shallow + MS-extreme + outliergram). The MS score
+# uses the upper-tail clip (see the magnitude-shape section above) so the
+# union is not polluted by wine 81, the most-typical wine on a two-sided score.
 depth = np.asarray(modified_band_1d(curves, curves))
 shallow = set(np.argsort(depth)[:9].tolist())
 ms = magnitude_shape(curves)
 def z(v):
     med = np.median(v); mad = np.median(np.abs(v - med)) * 1.4826 + 1e-9
     return (v - med) / mad
-ms_score = np.hypot(z(np.asarray(ms["magnitude"])), z(np.asarray(ms["shape"])))
+ms_score = np.hypot(np.clip(z(np.asarray(ms["magnitude"])), 0, None),
+                     np.clip(z(np.asarray(ms["shape"])), 0, None))
 ms_out = set(np.argsort(ms_score)[-6:].tolist())
 og_out = set(np.where(np.asarray(outliergram(curves)["outliers"], dtype=bool))[0].tolist())
 fda_out = shallow | ms_out | og_out
@@ -487,24 +522,32 @@ print(render(f))
 print("agreed by both:      ", both)
 print("Mahalanobis only:    ", mahal_only)
 print("functional only:     ", fda_only)
+
+# numeric check: with the upper-tail MS score, the functional-only set is a
+# single magnitude outlier (wine 14), not the stale two-sided [14, 81]
+assert fda_only == [14], fda_only
+print("FDARS_FENCE_OK")
 ```
 
 The two philosophies **substantially agree**: a solid core of wines is flagged
 by both the covariance-based rule and the functional detectors — including the
 Grignolino magnesium pair and the Barbera colour outlier. Where they differ is
 instructive. Mahalanobis, being a pure *magnitude-in-covariance* rule, catches a
-few extra wines that are far from the centre but ordinary in shape; the
-functional detectors surface a shape anomaly or two that Mahalanobis misses. The
-functional pipeline is not merely a re-skin of the classical test — it adds a
-*shape* axis of outlyingness the covariance rule cannot see, while recovering
-essentially the same magnitude outliers.
+few extra wines (71, 96, 110, 159) that are far from the centre in the raw
+13-D covariance metric; the lone wine the functional union catches that
+Mahalanobis misses (wine 14) is itself a **magnitude** outlier — the two
+routes mostly disagree on *which* magnitude-extreme bottles clear their
+respective thresholds, not on a shape-vs-magnitude split. The functional
+pipeline's real differentiator is the pair it catches through the
+**outliergram** (69, 95) — genuine shape anomalies that a covariance-only rule
+cannot see by construction.
 
 ## What the detectors found
 
 | Method | Binding | Output | On the wine curves |
 |--------|---------|--------|--------------------|
 | Modified band depth | `depth.modified_band_1d` | centrality score per curve | ranking; shallowest wines are borderline |
-| Magnitude–shape | `outliers.magnitude_shape` | `magnitude`, `shape` per curve | extreme wines are *shape*-unusual |
+| Magnitude–shape | `outliers.magnitude_shape` | `magnitude`, `shape` per curve | mostly magnitude-extreme (+158 shape-extreme) |
 | Outliergram | `outliers.outliergram` | `mei`, `mbd`, `outliers` (bool mask) | flags 2 Grignolino shape outliers (69, 95) |
 | LRT | `outliers.detect_outliers_lrt` | `outliers` mask, `threshold` | none significant at α=0.05 |
 | Mahalanobis (classical) | numpy + `scipy.stats.chi2` | $\chi^2_{13}$ cutoff | agrees on the magnitude outliers |

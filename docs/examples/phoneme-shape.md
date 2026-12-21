@@ -13,7 +13,8 @@ This case study asks a sharper question than "does shape analysis work?" — it
 asks *when it should be used at all*. We diagnose the phase content, compare shape
 distance against ordinary $L^2$ distance, and let the two drive clustering
 head-to-head. The result is a cautionary one: on spectral data, **standard $L^2$
-methods win**, and `fdars` tells us why *before* we cluster.
+methods win**; `fdars`'s phase/amplitude diagnostic gives a hint beforehand, though
+as we will see it is not a reliable predictor of the pooled, five-class outcome.
 
 Distance and clustering scale quadratically, so we work with a balanced subset of
 **10 curves per class** (50 total); the shape-mean and phase diagnostics use the
@@ -42,6 +43,17 @@ for ax, cls in zip(axes, classes):
 axes[0].set_ylabel("log-periodogram")
 f.suptitle("Log-periodogram spectra by phoneme class", y=1.05)
 print(render(f))
+
+# numeric check for "aa/ao low, dcl/iy in between, sh pushed to high bins"
+def centroid(cls):
+    m = X[ph == cls][:20].mean(axis=0)
+    w = m - m.min() + 1e-9
+    return np.average(freq, weights=w)
+
+c = {cls: centroid(cls) for cls in classes}
+assert c["aa"] < c["dcl"] < c["sh"], c
+assert c["ao"] < c["iy"] < c["sh"], c
+print("FDARS_FENCE_OK")
 ```
 
 The vowels **aa** and **ao** carry broad low-frequency energy; the fricative
@@ -86,11 +98,19 @@ ax.set(title="Phase fraction of variance, per phoneme",
        ylabel="phase / total variance (%)")
 ax.legend(fontsize=8)
 print(render(f))
+
+# numeric checks for the phase-fraction claims in the prose
+by_cls = dict(zip(classes, ratios))
+assert abs(by_cls["dcl"] - 18) < 2, by_cls["dcl"]
+assert abs(by_cls["sh"] - 30) < 2, by_cls["sh"]
+assert by_cls["aa"] < 10 and by_cls["iy"] < 10, (by_cls["aa"], by_cls["iy"])
+assert by_cls["ao"] == 0, by_cls["ao"]
+print("FDARS_FENCE_OK")
 ```
 
 The rule of thumb: below ~5% phase, standard $L^2$ methods are preferred; above
 ~15%, elastic alignment likely pays off; in between, test both. The panel is
-mixed. Two classes clear the 15% line — **dcl** (18%) and **sh** (31%) — so there
+mixed. Two classes clear the 15% line — **dcl** (18%) and **sh** (30%) — so there
 *is* real peak-position variation within some phonemes, and taken at face value
 those bars argue *for* shape analysis. **aa** and **iy** (6% each) sit in the
 "test both" band, and for **ao** the split finds no phase share at all (0%: after
@@ -135,17 +155,22 @@ Xs = np.ascontiguousarray(X[idx], dtype=np.float64)
 D_shape = np.asarray(shape_self_distance_matrix(Xs, freq))
 D_l2 = np.asarray(lp_self_1d(Xs, freq, p=2.0))
 bounds = np.arange(10, 50, 10) - 0.5
+tick_pos = np.arange(5) * 10 + 4.5
 
-f, axes = fig(ncols=2, figsize=(8.4, 4.0))
+f, axes = fig(ncols=2, figsize=(8.8, 4.0))
 for ax, D, name in [(axes[0], D_l2, "L2 distance"),
                     (axes[1], D_shape, "shape (elastic) distance")]:
-    ax.imshow(D, cmap="plasma", aspect="equal")
+    im = ax.imshow(D, cmap="plasma", aspect="equal")
     for b in bounds:
         ax.axhline(b, color="white", lw=0.4, ls="--")
         ax.axvline(b, color="white", lw=0.4, ls="--")
     ax.set(title=name, xlabel="curve index", ylabel="curve index")
+    ax.set_xticks(tick_pos, classes)
+    ax.set_yticks(tick_pos, classes)
+    f.colorbar(im, ax=ax, shrink=0.8, label="distance (dark = small)")
 f.suptitle("Dashed lines mark class blocks (10 curves each)", y=1.02)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The **$L^2$** heatmap has a clean block-diagonal structure — dark (small
@@ -175,20 +200,37 @@ palette = {"aa": "#3f51b5", "ao": "#e8710a", "dcl": "#198754",
            "iy": "#dc3545", "sh": "#6f42c1"}
 
 f, ax = fig()
+raw_lo, raw_hi = X.min(), X.max()
 for cls in classes:
     pool = np.ascontiguousarray(X[ph == cls][:20], dtype=np.float64)
-    mean = np.asarray(shape_mean(pool, freq, max_iter=15)["mean"])
+    aligned = np.asarray(shape_mean(pool, freq, max_iter=15)["aligned_data"])
+    mean = aligned.mean(axis=0)   # pointwise mean of the registered curves — see note below
     ax.plot(freq, mean, color=palette[cls], lw=2.4, label=cls)
+    # numeric check: the plotted template stays within the raw data's range,
+    # unlike km["mean"]'s unconverged SRSF reconstruction (see note)
+    assert raw_lo - 1 <= mean.min() and mean.max() <= raw_hi + 1, (cls, mean.min(), mean.max())
 ax.set(title="Elastic (shape) mean spectrum per phoneme",
        xlabel="frequency bin", ylabel="log-periodogram")
 ax.legend(ncol=3)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The five shape means are visibly distinct — sharp, canonical profiles that a
-plain pointwise average would smear. As spectra they clearly occupy different
-frequency regions, which is precisely why we might *hope* shape clustering works.
-The next section tests that hope directly.
+The five shape means are visibly distinct and stay within the raw data's range —
+sharpened profiles that a naive pointwise average of the *unaligned* curves would
+smear. As spectra they clearly occupy different frequency regions, which is
+precisely why we might *hope* shape clustering works. The next section tests that
+hope directly.
+
+!!! note "Which mean to plot"
+    `shape_mean` also returns `["mean"]`, the elastic (Fréchet) mean reconstructed
+    directly in SRSF space. On this data that reconstruction drifts well outside
+    the raw curves' range (e.g. the **iy** mean dips to about −29 while the raw
+    data never goes below ≈0) — the same SRSF-reconstruction issue as
+    `karcher_mean` on the [growth curves](growth-alignment.md). So we plot the
+    pointwise mean of the registered curves `["aligned_data"]` instead, as that
+    page does. <!-- UPSTREAM:naming-docs -->
+    (Tracked upstream: [fdars-core](https://github.com/sipemu/fdars/issues).)
 
 ## MDS: what each distance "sees"
 
@@ -235,6 +277,21 @@ for ax, D, name in [(axes[0], D_l2, "MDS: L2 distance"),
     ax.set(title=name, xlabel="MDS 1", ylabel="MDS 2")
 axes[1].legend(fontsize=8, ncol=2)
 print(render(f))
+
+# numeric check for "L2 forms clearer clusters than shape distance": a simple
+# between/within variance ratio (higher = better separated) on each embedding
+def separation(Y):
+    overall = Y.mean(axis=0)
+    between = sum(((Y[cls_sub == c].mean(axis=0) - overall) ** 2).sum() * (cls_sub == c).sum()
+                  for c in classes)
+    within = sum(((Y[cls_sub == c] - Y[cls_sub == c].mean(axis=0)) ** 2).sum()
+                 for c in classes)
+    return between / within
+
+sep_l2 = separation(cmds(D_l2))
+sep_shape = separation(cmds(D_shape))
+assert sep_l2 > sep_shape, (sep_l2, sep_shape)
+print("FDARS_FENCE_OK")
 ```
 
 Under **$L^2$** the classes form recognisable clusters; under **shape** distance
@@ -298,15 +355,25 @@ for b, v in zip(bars, vals):
 ax.set(title="Cluster purity: L2 beats elastic on spectral data",
        xlabel="purity", xlim=(0, 1.05))
 print(render(f))
+
+# numeric checks for the purity claims
+assert abs(pur_l2 - 0.84) < 0.02, pur_l2
+assert abs(pur_shape - 0.54) < 0.02, pur_shape
+assert abs(pur_hier - 0.48) < 0.02, pur_hier
+print("FDARS_FENCE_OK")
 ```
 
 The verdict is stark and reproducible: **$L^2$ k-medoids reaches ~84% purity**,
 while **elastic k-medoids stalls near ~54%**. Switching to hierarchical
 (complete-linkage) clustering on the same shape distances does not rescue it
-(~48%). Neither shape-based partition comes close to $L^2$. The diagnostic at the
-top of the page predicted this: once all five classes are pooled, the
-*discriminative* variation is amplitude, not phase, and elastic alignment spends
-its freedom *erasing* the peak positions that separate phonemes.
+(~48%). Neither shape-based partition comes close to $L^2$. This does **not**
+match what the per-class diagnostic at the top of the page suggested: only
+**dcl** and **sh** cleared the 15% "elastic likely helps" line, while the pooled,
+five-class result is unambiguously worse for shape distance. A per-class phase
+share does not predict the pooled outcome. What does explain it: between-class
+differences here are mostly *where the peaks sit* — i.e. differences in phase —
+and elastic alignment's entire purpose is to warp those differences away before
+comparing curves, so it erases exactly the signal the classifier needs.
 
 !!! note "Elastic methods are not universally better"
     Fisher–Rao / SRSF alignment warps the **independent variable**. That is
