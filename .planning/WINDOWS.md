@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 16
+open_count: 17
 waived_count: 0
 fixed_count: 0
-total_count: 16
-last_updated: 2026-09-09T06:04:49.508Z
+total_count: 17
+last_updated: 2026-12-21T14:36:15.080Z
 ---
 
 # Broken Windows Ledger
@@ -31,6 +31,7 @@ last_updated: 2026-09-09T06:04:49.508Z
 | 14 | 88 | stub | paper/sections/abstract.tex |  | Abstract stub — one-sentence placeholder; expanded in Phase 88 Plan 03 | open |  | 2026-09-09T06:04:44.850Z |  |
 | 15 | 88 | stub | paper/sections/advisor.tex |  | Advisor section stub — title + one sentence; expanded in Phase 88 Plan 04 | open |  | 2026-09-09T06:04:49.388Z |  |
 | 16 | 88 | stub | paper/sections/conclusion.tex |  | Conclusion section stub — title + one sentence; expanded in Phase 88 Plan 05 | open |  | 2026-09-09T06:04:49.508Z |  |
+| 17 | quick-261221-l2a | deviation | tests/test_v0151_fixes.py |  | Test file for QFIX-01..07 written in full before Task 1 instead of incrementally per task; RED/GREEN still confirmed per test class via filtered pytest -k runs | open |  | 2026-12-21T14:36:15.080Z |  |
 
 ````json
 [
@@ -225,6 +226,19 @@ last_updated: 2026-09-09T06:04:49.508Z
     "reason": "",
     "recorded_at": "2026-09-09T06:04:49.508Z",
     "resolved_at": null
+  },
+  {
+    "id": 17,
+    "kind": "deviation",
+    "phase": "quick-261221-l2a",
+    "file": "tests/test_v0151_fixes.py",
+    "line": null,
+    "description": "Test file for QFIX-01..07 written in full before Task 1 instead of incrementally per task; RED/GREEN still confirmed per test class via filtered pytest -k runs",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-21T14:36:15.080Z",
+    "resolved_at": null,
+    "milestone": "v14.0"
   }
 ]
 ````

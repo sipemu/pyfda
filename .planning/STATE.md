@@ -2,11 +2,11 @@
 gsd_state_version: "1.0"
 milestone: v14.0
 status: Awaiting next milestone
-stopped_at: context exhaustion at 75% (2026-09-24)
-last_updated: "2026-09-24T19:45:06.117Z"
+stopped_at: context exhaustion at 76% (2026-12-20)
+last_updated: "2026-12-21T14:36:42.461Z"
 last_activity: 2026-09-12
 last_activity_desc: Milestone v14.0 completed and archived
-state_head: 0633abc92821621eb8189385a81ca9925d251ea3
+state_head: ce8be7a4650b5151b4d3073b44c9ea20182bd6b9
 progress:
   total_phases: 6
   completed_phases: 6
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-09-08)
 Phase: Milestone v14.0 complete
 Plan: —
 Status: Awaiting next milestone
-Last activity: 2026-09-12 — Milestone v14.0 completed and archived
+Last activity: 2026-12-21 - Completed quick task 261221-l2a: Fix pyfda-side bugs from docs review
 
 ## Performance Metrics
 
@@ -180,8 +180,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-09-24T19:45:06.018Z
-Stopped at: context exhaustion at 75% (2026-09-24)
+Last session: 2026-12-19T23:29:21.020Z
+Stopped at: context exhaustion at 76% (2026-12-20)
 Resume file: None
 
 ## Operator Next Steps
@@ -190,6 +190,7 @@ Resume file: None
 
 ## Quick Tasks Completed
 
-| Date | Slug | Status | Summary |
-|------|------|--------|---------|
-| 2026-09-18 | fdars-plugin-marketplace | complete ✓ | In-repo Claude Code plugin marketplace (`.claude-plugin/marketplace.json` + `.claude/.claude-plugin/plugin.json`) exposing the fdars-advisor + fdars-capabilities skills via `source: "./.claude"`; README note added; `claude plugin validate .` passed |
+| # | Description | Date | Commit | Status | Directory |
+| --- | ------------- | ------ | -------- | -------- | ----------- |
+| 1 | fdars-plugin-marketplace · In-repo Claude Code plugin marketplace (`.claude-plugin/marketplace.json` + `.claude/.claude-plugin/plugin.json`) exposing the fdars-advisor + fdars-capabilities skills via `source: "./.claude"`; README note added; `claude plugin validate .` passed | 2026-09-18 | — | complete ✓ | — |
+| 261221-l2a | Fix pyfda-side bugs from docs review: Fdata depth/distance dispatch, 2-D surface layout, elastic length guard, Lp p=inf, optim_bandwidth h range, fosr docstring | 2026-12-21 | ce8be7a | — | [261221-l2a-fix-pyfda-side-bugs-from-docs-review-fda](./quick/261221-l2a-fix-pyfda-side-bugs-from-docs-review-fda/) |
