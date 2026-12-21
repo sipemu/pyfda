@@ -80,6 +80,20 @@ def _simpson(y: np.ndarray, x: np.ndarray) -> np.ndarray:
     return total
 
 
+# Depth methods whose native *_1d function accepts an ``argvals`` keyword and
+# should receive the Fdata's own grid instead of silently defaulting to a
+# uniform [0, 1] grid (QFIX-DEPTH).
+_DEPTH_ARGVALS_1D = frozenset(
+    {"functional_spatial", "kernel_functional_spatial", "random_projection_deriv"}
+)
+
+# Distance methods that take the evaluation grid as explicit argument(s)
+# (QFIX-DIST): 1-D takes a single argvals array; 2-D takes (argvals_s, argvals_t).
+_DIST_GRID = frozenset({"lp", "hausdorff", "hshift"})
+# Distance methods that take no grid argument at all (operate on raw samples).
+_DIST_GRID_FREE = frozenset({"dtw", "soft_dtw", "soft_dtw_div", "fourier"})
+
+
 def _to_dataframe(metadata, n: int, ids: List[str]):
     """Convert metadata to a pandas DataFrame and validate."""
     if metadata is None:
@@ -120,7 +134,13 @@ class Fdata:
 
         * 1-D: shape ``(n_obs, n_points)``
         * 2-D: shape ``(n_obs, m1, m2)`` **or** ``(n_obs, m1*m2)``
-          (the latter requires *argvals* to be a tuple of two arrays).
+          (the latter requires *argvals* to be a tuple of two arrays). In the
+          flat ``(n_obs, m1*m2)`` form each row is a surface flattened
+          column-major (s varies fastest): column ``i + j*m1`` holds
+          ``X(s_i, t_j)``; build it with ``surfaces.reshape(n, m1*m2,
+          order="F")`` and recover surfaces with ``fd.data.reshape(n, m1,
+          m2, order="F")``. This matches the layout fdars-core uses
+          internally (``deriv_2d``, ``simpsons_weights_2d``).
     argvals : array_like or tuple of array_like, optional
         Evaluation grid.  For 1-D data a single 1-D array of length
         ``n_points``; for 2-D data a tuple ``(s, t)`` of two 1-D arrays.
@@ -173,7 +193,10 @@ class Fdata:
             is_2d = True
             n, m1, m2 = data.shape
             dims = (m1, m2)
-            data = data.reshape(n, m1 * m2)
+            # Column-major flatten (s varies fastest): column i + j*m1 holds
+            # X(s_i, t_j), matching fdars-core's surface layout (deriv_2d,
+            # simpsons_weights_2d). See the class docstring.
+            data = data.reshape(n, m1 * m2, order="F")
         elif isinstance(argvals, (tuple, list)) and len(argvals) == 2:
             is_2d = True
 
@@ -550,6 +573,17 @@ class Fdata:
             return self._norm_2d(p)
         return _native.fdata.norm_lp_1d(self.data, self.argvals, p)
 
+    def _as_surfaces(self) -> np.ndarray:
+        """Reshape the flat 2-D data matrix back to ``(n_obs, m1, m2)``.
+
+        Inverse of the column-major flatten done in ``__init__``: each row
+        of ``self.data`` holds a surface with column ``i + j*m1`` equal to
+        ``X(s_i, t_j)``, so this uses ``order="F"`` to recover the
+        ``(m1, m2)`` grid shape per observation.
+        """
+        m1, m2 = self.dims
+        return self.data.reshape(self.n_obs, m1, m2, order="F")
+
     def _norm_2d(self, p: float) -> np.ndarray:
         """Lp norm of each surface via 2-D trapezoidal integration."""
         p = float(p)
@@ -559,8 +593,7 @@ class Fdata:
                 f"got {p}"
             )
         s, t = self.argvals
-        m1, m2 = self.dims
-        surfaces = self.data.reshape(self.n_obs, m1, m2)
+        surfaces = self._as_surfaces()
         if np.isinf(p):
             return np.abs(surfaces).reshape(self.n_obs, -1).max(axis=1)
         powered = np.abs(surfaces) ** p
@@ -950,6 +983,14 @@ class Fdata:
               **kwargs) -> np.ndarray:
         """Compute depth values for each observation.
 
+        For 1-D data, methods in ``functional_spatial``,
+        ``kernel_functional_spatial`` and ``random_projection_deriv`` take the
+        evaluation grid; this is passed automatically as ``self.argvals``
+        unless the caller supplies an explicit ``argvals`` kwarg (which wins).
+        ``band``, ``modified_band``, ``modified_epigraph_index`` and
+        ``random_projection_deriv`` have no 2-D variant and raise
+        ``ValueError`` for 2-D data.
+
         Parameters
         ----------
         method : str
@@ -964,10 +1005,32 @@ class Fdata:
         -------
         numpy.ndarray
             1-D array of depth values.
+
+        Raises
+        ------
+        ValueError
+            If ``method`` has no variant for this data's dimensionality.
         """
         suffix = "_2d" if self.fdata2d else "_1d"
-        fn = getattr(_native.depth, method + suffix)
+        fn = getattr(_native.depth, method + suffix, None)
+        if fn is None:
+            available = sorted(
+                n[: -len(suffix)] for n in dir(_native.depth) if n.endswith(suffix)
+            )
+            if self.fdata2d:
+                raise ValueError(
+                    f"depth method '{method}' has no 2-D variant; "
+                    f"available for 2-D data: {available}"
+                )
+            raise ValueError(
+                f"unknown depth method '{method}'; "
+                f"available for 1-D data: {available}"
+            )
         ref_data = ref.data if ref is not None else self.data
+        if not self.fdata2d and method in _DEPTH_ARGVALS_1D:
+            kwargs.setdefault(
+                "argvals", np.ascontiguousarray(self.argvals, dtype=np.float64)
+            )
         return fn(self.data, ref_data, **kwargs)
 
     # ---- metric convenience -------------------------------------------------
@@ -975,6 +1038,11 @@ class Fdata:
     def distance(self, other: Optional["Fdata"] = None, method: str = "lp",
                  **kwargs) -> np.ndarray:
         """Compute a distance matrix.
+
+        Grid-aware methods (``lp``, ``hausdorff``, ``hshift``) receive the
+        evaluation grid automatically (``self.argvals``, or ``(s, t)`` for
+        2-D data). Grid-free methods (``dtw``, ``soft_dtw``, ``soft_dtw_div``,
+        ``fourier``; 1-D only) are called without a grid argument.
 
         Parameters
         ----------
@@ -989,13 +1057,45 @@ class Fdata:
         -------
         numpy.ndarray
             2-D distance matrix.
+
+        Raises
+        ------
+        ValueError
+            If ``other`` has a different dimensionality than ``self``, or if
+            ``method`` has no variant for this data's dimensionality.
         """
+        if other is not None and other.fdata2d != self.fdata2d:
+            raise ValueError("other must have the same dimensionality as self")
+
         suffix = "_2d" if self.fdata2d else "_1d"
+        if method in _DIST_GRID_FREE and self.fdata2d:
+            raise ValueError(
+                f"distance method '{method}' has no 2-D variant; "
+                f"available for 2-D data: {sorted(_DIST_GRID)}"
+            )
+        if method not in _DIST_GRID and method not in _DIST_GRID_FREE:
+            if self.fdata2d:
+                raise ValueError(
+                    f"unknown distance method '{method}'; "
+                    f"available for 2-D data: {sorted(_DIST_GRID)}"
+                )
+            raise ValueError(
+                f"unknown distance method '{method}'; available for 1-D "
+                f"data: {sorted(_DIST_GRID | _DIST_GRID_FREE)}"
+            )
+
+        grid = self.argvals if not self.fdata2d else tuple(self.argvals)
+        grid_args = grid if isinstance(grid, tuple) else (grid,)
+
         if other is None:
             fn = getattr(_native.metric, method + "_self" + suffix)
-            return fn(self.data, self.argvals, **kwargs)
+            if method in _DIST_GRID:
+                return fn(self.data, *grid_args, **kwargs)
+            return fn(self.data, **kwargs)
         fn = getattr(_native.metric, method + "_cross" + suffix)
-        return fn(self.data, other.data, self.argvals, **kwargs)
+        if method in _DIST_GRID:
+            return fn(self.data, other.data, *grid_args, **kwargs)
+        return fn(self.data, other.data, **kwargs)
 
     # ---- integration --------------------------------------------------------
 
@@ -1018,7 +1118,7 @@ class Fdata:
         if self.fdata2d:
             s, t = self.argvals
             m1, m2 = self.dims
-            surfaces = self.data.reshape(self.n_obs, m1, m2)
+            surfaces = self._as_surfaces()
             inner = np.array([_simpson(surfaces[:, i, :], t) for i in range(m1)])
             # inner: shape (m1, n_obs) -> integrate over s
             return _simpson(inner.T, s)

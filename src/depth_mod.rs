@@ -38,6 +38,22 @@ pub fn fraiman_muniz_1d<'py>(
 }
 
 /// Fraiman-Muniz depth for 2D functional data.
+///
+/// Parameters
+/// ----------
+/// data : numpy.ndarray
+///     Data to compute depth for, shape (n, m1*m2). Each row is a surface
+///     flattened column-major (s varies fastest): column ``i + j*m1`` holds
+///     ``X(s_i, t_j)``, i.e. ``surfaces.reshape(n, m1*m2, order="F")``.
+/// ref_data : numpy.ndarray
+///     Reference sample, shape (n_ref, m1*m2), same column-major layout.
+/// scale : bool, optional
+///     Whether to scale the depth values (default True).
+///
+/// Returns
+/// -------
+/// numpy.ndarray
+///     Depth values, length n.
 #[pyfunction]
 #[pyo3(signature = (data, ref_data, scale=true))]
 pub fn fraiman_muniz_2d<'py>(
@@ -82,6 +98,22 @@ pub fn modal_1d<'py>(
 }
 
 /// Modal depth for 2D functional data.
+///
+/// Parameters
+/// ----------
+/// data : numpy.ndarray
+///     Data to compute depth for, shape (n, m1*m2). Each row is a surface
+///     flattened column-major (s varies fastest): column ``i + j*m1`` holds
+///     ``X(s_i, t_j)``, i.e. ``surfaces.reshape(n, m1*m2, order="F")``.
+/// ref_data : numpy.ndarray
+///     Reference sample, shape (n_ref, m1*m2), same column-major layout.
+/// h : float, optional
+///     Bandwidth (default 1.0).
+///
+/// Returns
+/// -------
+/// numpy.ndarray
+///     Depth values, length n.
 #[pyfunction]
 #[pyo3(signature = (data, ref_data, h=1.0))]
 pub fn modal_2d<'py>(
@@ -126,6 +158,22 @@ pub fn random_projection_1d<'py>(
 }
 
 /// Random projection depth for 2D functional data.
+///
+/// Parameters
+/// ----------
+/// data : numpy.ndarray
+///     Data, shape (n, m1*m2). Each row is a surface flattened
+///     column-major (s varies fastest): column ``i + j*m1`` holds
+///     ``X(s_i, t_j)``, i.e. ``surfaces.reshape(n, m1*m2, order="F")``.
+/// ref_data : numpy.ndarray
+///     Reference, shape (n_ref, m1*m2), same column-major layout.
+/// n_proj : int, optional
+///     Number of projections (default 50).
+///
+/// Returns
+/// -------
+/// numpy.ndarray
+///     Depth values, length n.
 #[pyfunction]
 #[pyo3(signature = (data, ref_data, n_proj=50))]
 pub fn random_projection_2d<'py>(
@@ -170,6 +218,22 @@ pub fn random_tukey_1d<'py>(
 }
 
 /// Random Tukey depth for 2D functional data.
+///
+/// Parameters
+/// ----------
+/// data : numpy.ndarray
+///     Data, shape (n, m1*m2). Each row is a surface flattened
+///     column-major (s varies fastest): column ``i + j*m1`` holds
+///     ``X(s_i, t_j)``, i.e. ``surfaces.reshape(n, m1*m2, order="F")``.
+/// ref_data : numpy.ndarray
+///     Reference, shape (n_ref, m1*m2), same column-major layout.
+/// n_proj : int, optional
+///     Number of projections (default 50).
+///
+/// Returns
+/// -------
+/// numpy.ndarray
+///     Depth values, length n.
 #[pyfunction]
 #[pyo3(signature = (data, ref_data, n_proj=50))]
 pub fn random_tukey_2d<'py>(
@@ -290,6 +354,20 @@ pub fn functional_spatial_1d<'py>(
 }
 
 /// Functional spatial depth for 2D data.
+///
+/// Parameters
+/// ----------
+/// data : numpy.ndarray
+///     Data, shape (n, m1*m2). Each row is a surface flattened
+///     column-major (s varies fastest): column ``i + j*m1`` holds
+///     ``X(s_i, t_j)``, i.e. ``surfaces.reshape(n, m1*m2, order="F")``.
+/// ref_data : numpy.ndarray
+///     Reference, shape (n_ref, m1*m2), same column-major layout.
+///
+/// Returns
+/// -------
+/// numpy.ndarray
+///     Depth values, length n.
 #[pyfunction]
 pub fn functional_spatial_2d<'py>(
     py: Python<'py>,
@@ -336,6 +414,22 @@ pub fn kernel_functional_spatial_1d<'py>(
 }
 
 /// Kernel functional spatial depth for 2D data.
+///
+/// Parameters
+/// ----------
+/// data : numpy.ndarray
+///     Data, shape (n, m1*m2). Each row is a surface flattened
+///     column-major (s varies fastest): column ``i + j*m1`` holds
+///     ``X(s_i, t_j)``, i.e. ``surfaces.reshape(n, m1*m2, order="F")``.
+/// ref_data : numpy.ndarray
+///     Reference, shape (n_ref, m1*m2), same column-major layout.
+/// h : float, optional
+///     Bandwidth (default 1.0).
+///
+/// Returns
+/// -------
+/// numpy.ndarray
+///     Depth values, length n.
 #[pyfunction]
 #[pyo3(signature = (data, ref_data, h=1.0))]
 pub fn kernel_functional_spatial_2d<'py>(

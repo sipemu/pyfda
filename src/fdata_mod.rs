@@ -32,12 +32,14 @@ pub fn mean_1d<'py>(
 /// Parameters
 /// ----------
 /// data : numpy.ndarray
-///     2D array of shape (n_obs, m1*m2).
+///     2D array of shape (n_obs, m1*m2). Each row is a surface flattened
+///     column-major (s varies fastest): column ``i + j*m1`` holds
+///     ``X(s_i, t_j)``, i.e. ``surfaces.reshape(n_obs, m1*m2, order="F")``.
 ///
 /// Returns
 /// -------
 /// numpy.ndarray
-///     1D array of length m1*m2.
+///     1D array of length m1*m2, same column-major layout.
 #[pyfunction]
 pub fn mean_2d<'py>(
     py: Python<'py>,
@@ -111,7 +113,9 @@ pub fn deriv_1d<'py>(
 /// Parameters
 /// ----------
 /// data : numpy.ndarray
-///     2D array of shape (n_obs, m1*m2).
+///     2D array of shape (n_obs, m1*m2). Each row is a surface flattened
+///     column-major (s varies fastest): column ``i + j*m1`` holds
+///     ``X(s_i, t_j)``, i.e. ``surfaces.reshape(n_obs, m1*m2, order="F")``.
 /// argvals_s : numpy.ndarray
 ///     Grid points in first dimension (length m1).
 /// argvals_t : numpy.ndarray
@@ -120,7 +124,8 @@ pub fn deriv_1d<'py>(
 /// Returns
 /// -------
 /// tuple
-///     (ds, dt, dsdt) -- partial derivatives w.r.t. s, t, and mixed.
+///     (ds, dt, dsdt) -- partial derivatives w.r.t. s, t, and mixed, each
+///     shape (n_obs, m1*m2) in the same column-major layout as ``data``.
 #[pyfunction]
 pub fn deriv_2d<'py>(
     py: Python<'py>,
@@ -253,7 +258,9 @@ pub fn geometric_median_1d<'py>(
 /// Parameters
 /// ----------
 /// data : numpy.ndarray
-///     2D array of shape (n_obs, m1*m2).
+///     2D array of shape (n_obs, m1*m2). Each row is a surface flattened
+///     column-major (s varies fastest): column ``i + j*m1`` holds
+///     ``X(s_i, t_j)``, i.e. ``surfaces.reshape(n_obs, m1*m2, order="F")``.
 /// argvals_s : numpy.ndarray
 ///     Grid points in first dimension.
 /// argvals_t : numpy.ndarray
@@ -266,7 +273,7 @@ pub fn geometric_median_1d<'py>(
 /// Returns
 /// -------
 /// numpy.ndarray
-///     1D array of length m1*m2.
+///     1D array of length m1*m2, same column-major layout.
 #[pyfunction]
 #[pyo3(signature = (data, argvals_s, argvals_t, max_iter=100, tol=1e-8))]
 pub fn geometric_median_2d<'py>(

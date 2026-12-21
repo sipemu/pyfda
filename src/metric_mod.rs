@@ -543,6 +543,22 @@ pub fn hausdorff_cross_1d<'py>(
 }
 
 /// Hausdorff self distance for 2D data.
+///
+/// Parameters
+/// ----------
+/// data : numpy.ndarray
+///     2D array of shape (n, m1*m2). Each row is a surface flattened
+///     column-major (s varies fastest): column ``i + j*m1`` holds
+///     ``X(s_i, t_j)``, i.e. ``surfaces.reshape(n, m1*m2, order="F")``.
+/// argvals_s : numpy.ndarray
+///     Grid points in the first dimension, length m1.
+/// argvals_t : numpy.ndarray
+///     Grid points in the second dimension, length m2.
+///
+/// Returns
+/// -------
+/// numpy.ndarray
+///     Distance matrix of shape (n, n).
 #[pyfunction]
 pub fn hausdorff_self_2d<'py>(
     py: Python<'py>,
@@ -558,6 +574,24 @@ pub fn hausdorff_self_2d<'py>(
 }
 
 /// Hausdorff cross distance for 2D data.
+///
+/// Parameters
+/// ----------
+/// data1 : numpy.ndarray
+///     First dataset, shape (n1, m1*m2). Each row is a surface flattened
+///     column-major (s varies fastest): column ``i + j*m1`` holds
+///     ``X(s_i, t_j)``, i.e. ``surfaces.reshape(n1, m1*m2, order="F")``.
+/// data2 : numpy.ndarray
+///     Second dataset, shape (n2, m1*m2), same column-major layout.
+/// argvals_s : numpy.ndarray
+///     Grid points in the first dimension, length m1.
+/// argvals_t : numpy.ndarray
+///     Grid points in the second dimension, length m2.
+///
+/// Returns
+/// -------
+/// numpy.ndarray
+///     Distance matrix of shape (n1, n2).
 #[pyfunction]
 pub fn hausdorff_cross_2d<'py>(
     py: Python<'py>,
