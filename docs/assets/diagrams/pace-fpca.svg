@@ -71,12 +71,12 @@
   <circle cx="267" cy="144" r="3.5" fill="#6f42c1"/>
   <circle cx="312" cy="164" r="3.5" fill="#6f42c1"/>
 
-  <!-- PACE mean curve on left panel (orange, smooth) -->
+  <!-- PACE mean curve on left panel (cyan, smooth; distinct from curve 2's orange dots) -->
   <path d="M52 206 Q100 178 155 140 Q210 108 260 132 Q295 152 320 178"
-        stroke="#fd7e14" stroke-width="2.4" fill="none" stroke-dasharray="6 3"/>
+        stroke="#0dcaf0" stroke-width="2.4" fill="none" stroke-dasharray="6 3"/>
 
-  <!-- Label: PACE mean -->
-  <text class="sm" x="264" y="106" fill="#fd7e14">PACE mean</text>
+  <!-- Label: PACE mean, placed clear of the curve as it descends -->
+  <text class="sm" x="236" y="172" fill="#0998b3">PACE mean</text>
 
   <!-- Label: ragged grids annotation -->
   <text class="sm" x="62" y="98">each curve: own</text>
@@ -115,14 +115,14 @@
         stroke="#e8710a" stroke-width="2.6" fill="none"/>
 
   <!-- PC 1 label -->
-  <text class="lab" x="500" y="96" fill="#3f51b5">φ₁(t) — PC 1</text>
+  <text class="lab" x="590" y="96" fill="#3f51b5">φ₁(t) — PC 1</text>
 
   <!-- PC 2 label with line -->
   <text class="lab" x="500" y="200" fill="#e8710a">φ₂(t) — PC 2</text>
 
   <!-- Arrow and label: smooth on common grid -->
-  <text class="sm" x="412" y="100">51 uniform grid pts</text>
-  <text class="sm" x="412" y="112">(common work grid)</text>
+  <text class="sm" x="412" y="226">51 uniform grid pts</text>
+  <text class="sm" x="412" y="238">(common work grid)</text>
 
   <!-- Central arrow between panels -->
   <line x1="340" y1="162" x2="374" y2="162" stroke="#fd7e14" stroke-width="2.0"/>

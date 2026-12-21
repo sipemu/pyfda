@@ -54,9 +54,9 @@
 
     <!-- Labels -->
     <text class="sm" x="80" y="18" text-anchor="middle" fill="#3f51b5">ramp (interior)</text>
-    <text class="sm" x="180" y="18" text-anchor="middle" fill="#3f51b5">flat (boundary)</text>
+    <text class="sm" x="168" y="18" text-anchor="middle" fill="#3f51b5">flat (boundary)</text>
     <text class="sm" x="80" y="142" text-anchor="middle">NaN gap</text>
-    <text class="sm" x="180" y="142" text-anchor="middle">boundary gap</text>
+    <text class="sm" x="168" y="142" text-anchor="middle">boundary gap</text>
   </g>
 
   <!-- PANEL 2: Mean imputation -->

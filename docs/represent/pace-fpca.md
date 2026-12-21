@@ -24,7 +24,7 @@ $$
 \hat\xi_{ik} = \hat\lambda_k\,\hat\phi_k^\top \boldsymbol{\Sigma}_i^{-1}\bigl(\mathbf{y}_i - \hat\boldsymbol{\mu}_i\bigr)
 $$
 
-where $\mathbf{y}_i$ is the vector of observed values for curve $i$, $\hat\boldsymbol{\mu}_i$ is the mean evaluated at those time points, and $\boldsymbol{\Sigma}_i = \hat\lambda_k\hat\phi_k\hat\phi_k^\top + \hat\sigma^2 I$ is the marginal covariance at the observed locations.
+where $\mathbf{y}_i$ is the vector of observed values for curve $i$, $\hat\boldsymbol{\mu}_i$ is the mean evaluated at those time points, and $\boldsymbol{\Sigma}_i = \sum_{k=1}^{K}\hat\lambda_k\hat\phi_k\hat\phi_k^\top + \hat\sigma^2 I$ is the marginal covariance at the observed locations, summed over all $K$ retained components (not a single one).
 
 ### `irreg_fdata_from_lists` — building the sparse input handle
 
@@ -44,7 +44,7 @@ Returns an opaque `PyIrregFdata` handle for use with `pace_fpca`.
 |---|---|---|---|
 | `data` | `PyIrregFdata` | — | Handle from `irreg_fdata_from_lists` |
 | `ncomp` | `int` | `3` | Number of principal components to request |
-| `bandwidth` | `float` | `0.1` | Kernel bandwidth for covariance surface smoothing; increase for sparser data (≥ 0.15 recommended for data on [0, 1] with few points per curve) |
+| `bandwidth` | `float` | `0.1` | Kernel bandwidth for covariance surface smoothing; increase for sparser data (≥ 0.15 recommended for data on [0, 1] with few points per curve), but see the smaller-bandwidth caveat below for signals that complete a full oscillation within the domain |
 | `sigma2` | `float` | `0.01` | Measurement error variance; increase if observations are noisy |
 | `work_grid` | `list[float] \| None` | `None` | Evaluation grid for mean and eigenfunctions; `None` → 51 uniformly spaced points on [0, 1] |
 | `alpha` | `float` | `0.05` | Significance level for pointwise confidence bands |
@@ -75,26 +75,42 @@ from docs_fig import fig, render
 import fdars.pace_fpca as pf
 
 rng = np.random.default_rng(42)
-n = 15  # sparse curves; each has only 5-8 observations
+n = 20  # sparse curves; each has only 6-9 observations
+
+# True model: a common mean sin(2*pi*t) plus one mode of between-curve
+# amplitude variation on cos(2*pi*t) -- genuine covariance structure for
+# PACE to recover, not just i.i.d. measurement noise around a fixed curve.
+mean_true = lambda t: np.sin(2 * np.pi * t)
+phi1_true = lambda t: np.sqrt(2) * np.cos(2 * np.pi * t)
+scores = rng.normal(0, 0.5, n)
 
 # Build ragged per-curve grids: different number of points, different positions per curve
-argvals_list = [np.sort(rng.uniform(0, 1, rng.integers(5, 9))) for _ in range(n)]
-values_list  = [np.sin(2 * np.pi * av) + rng.normal(0, 0.15, len(av))
-                for av in argvals_list]
+argvals_list = [np.sort(rng.uniform(0, 1, rng.integers(6, 10))) for _ in range(n)]
+values_list  = [mean_true(av) + scores[i] * phi1_true(av) + rng.normal(0, 0.1, len(av))
+                for i, av in enumerate(argvals_list)]
 
 # IMPORTANT: pass Python lists of 1-D arrays — NOT a 2-D numpy array
 handle = pf.irreg_fdata_from_lists(argvals_list, values_list)
-res = pf.pace_fpca(handle, ncomp=2, bandwidth=0.2, sigma2=0.05)
+# A signal that completes a full period inside [0, 1] needs a SMALLER
+# bandwidth than the 0.15-0.3 rule of thumb below: a wide kernel averages
+# across the oscillation and flattens the recovered mean toward zero
+# (bandwidth=0.2 here would attenuate the peak to about half its true height).
+res = pf.pace_fpca(handle, ncomp=2, bandwidth=0.05, sigma2=0.02)
 
 ef = np.asarray(res["eigenfunctions"])   # shape (m, ncomp) — column k is PC k
 argvals_out = np.asarray(res["argvals"]) # common work grid
+mean_est = np.asarray(res["mean"])
+
+mean_err = np.abs(mean_est - mean_true(argvals_out)).max()
+assert mean_err < 0.4, mean_err   # recovered mean tracks the true sine
 
 f, (a0, a1) = fig(1, 2, figsize=(11.0, 3.8))
 
 # Left: scatter sparse observations per curve + PACE mean
 for av, vl in zip(argvals_list, values_list):
     a0.scatter(av, vl, s=18, color="#3f51b5", alpha=0.45)
-a0.plot(argvals_out, np.asarray(res["mean"]), color="#e8710a", lw=2.4, label="PACE mean")
+a0.plot(argvals_out, mean_est, color="#e8710a", lw=2.4, label="PACE mean")
+a0.plot(argvals_out, mean_true(argvals_out), color="#6c757d", lw=1.4, ls="--", label="true mean")
 a0.set(title=f"Sparse irregular observations (n={n}, ragged grids)", xlabel="t")
 a0.legend(fontsize=9)
 
@@ -107,16 +123,17 @@ a1.legend(fontsize=9)
 
 print(render(f))
 print(f"actual ncomp={res['ncomp']}  scores shape={np.asarray(res['scores']).shape}")
+print(f"mean recovery: max abs error {mean_err:.2f} against a true peak height of 1.0")
 print("FDARS_FENCE_OK")
 ```
 
 ## PACE vs standard FPCA
 
-Standard FPCA (`fdars.regression.fpca`) assumes every curve is observed at the **same dense common grid** — it operates on a full $n \times m$ matrix. When curves are sparse or ragged, the matrix cannot be formed, and `reg.fpca` fails or requires imputation that distorts the covariance structure.
+Standard FPCA (`fdars.regression.fpca`) assumes every curve is observed at the **same dense common grid** — it operates on a full $n \times m$ matrix. When curves are sparse or ragged, the matrix cannot be formed, and `fdars.regression.fpca` fails or requires imputation that distorts the covariance structure.
 
 PACE recovers the population mean and covariance surface directly from pooled sparse observation pairs, then extracts scores by conditional expectation — it never requires a complete data matrix. The table below summarises the trade-offs:
 
-| Aspect | `reg.fpca` (standard) | `pf.pace_fpca` (PACE) |
+| Aspect | `fdars.regression.fpca` (standard) | `pf.pace_fpca` (PACE) |
 |--------|----------------------|----------------------|
 | Input | Dense `(n, m)` matrix (common grid) | `PyIrregFdata` handle (ragged grids) |
 | Minimum obs. per curve | All $m$ points | As few as 2–3 per curve |
@@ -129,13 +146,13 @@ PACE recovers the population mean and covariance surface directly from pooled sp
 PACE is the right choice when curves are observed at **sparse, irregular, ragged** time points and the measurement error is non-negligible. It can fail if:
 
 - **Too few points per curve** (fewer than 2–3): the conditional-expectation formula becomes ill-conditioned and scores are unreliable.
-- **Bandwidth too small for the sparsity level**: the covariance surface smoother cannot see enough pooled pairs, producing a noisy covariance estimate. A bandwidth around 0.15–0.3 of the domain width is a safe starting point for data on $[0, 1]$ with 5–10 points per curve (see bandwidth guidance in the `pace_fpca` parameters table above).
+- **Bandwidth too small for the sparsity level**: the covariance surface smoother cannot see enough pooled pairs, producing a noisy covariance estimate. A bandwidth around 0.15–0.3 of the domain width is a safe starting point for data on $[0, 1]$ with 5–10 points per curve and a slowly-varying mean (see bandwidth guidance in the `pace_fpca` parameters table above). **This range oversmooths signals that complete a full oscillation within the domain** -- a kernel that wide averages the peak and trough together and flattens the recovered mean toward zero (demonstrated in the example above). For such signals, start smaller, around 0.05.
 
-When curves are **dense but observed on non-uniform individual grids**, consider basis smoothing (e.g., `fdars.smoothing`) to interpolate to a common grid first, then run `reg.fpca`. The PACE kernel smoother adds bandwidth-tuning overhead that is unnecessary if the data is merely irregular rather than sparse.
+When curves are **dense but observed on non-uniform individual grids**, consider basis smoothing (e.g., `fdars.smoothing`) to interpolate to a common grid first, then run `fdars.regression.fpca`. The PACE kernel smoother adds bandwidth-tuning overhead that is unnecessary if the data is merely irregular rather than sparse.
 
 ### Example — comparing PACE and standard FPCA on the same data
 
-The fence below builds one small synthetic dense dataset, runs `reg.fpca` on the full matrix, then subsamples each curve to a ragged sparse set and runs `pf.pace_fpca`. It compares the leading eigenfunction (correlation, up to sign) and leading eigenvalue from each method to show that PACE recovers a consistent estimate from sparse observations.
+The fence below builds one small synthetic dense dataset, runs `reg.fpca` on the full matrix, then subsamples each curve to a ragged sparse set and runs `pf.pace_fpca`. It compares the leading eigenfunction (correlation, up to sign) and leading eigenvalue from each method: with only 15 curves subsampled to 5-8 points each, PACE recovers an eigenfunction correlated with the dense estimate but noticeably attenuated in eigenvalue -- a realistic picture of what sparse recovery looks like, not an exact match.
 
 ```python exec="1" html="1" source="above"
 import numpy as np
@@ -159,8 +176,8 @@ res_fpca = reg.fpca(X_dense, t, n_comp=2)
 ef_dense = np.asarray(res_fpca["rotation"])    # (m, 2) — column k is PC k
 sv_dense = np.asarray(res_fpca["singular_values"])  # (2,) singular values
 
-# Eigenvalues from standard FPCA (singular_values are sqrt(n*lambda_k))
-eig_dense = sv_dense ** 2 / n
+# Eigenvalues from standard FPCA: lambda_k = s_k^2 / (n - 1), as in fpca.md
+eig_dense = sv_dense ** 2 / (n - 1)
 
 # --- PACE-FPCA on the sparse subsampled version ---
 # Subsample each curve to 5-8 irregular points

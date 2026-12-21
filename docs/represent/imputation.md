@@ -106,7 +106,7 @@ Imported from `fdars.represent`.
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `data` | `ndarray (n, m)` | required | Functional data matrix; may contain `NaN` |
-| `argvals` | `ndarray (m,)` | required | Sorted evaluation points (must be regular grid) |
+| `argvals` | `ndarray (m,)` | required | Sorted evaluation points (may be irregular -- linear imputation uses the actual spacing) |
 | `method` | `str` | `"linear"` | One of `"linear"`, `"mean"`, `"constant"` |
 | `constant_value` | `float` | `0.0` | Replacement value when `method="constant"` |
 

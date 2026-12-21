@@ -42,7 +42,7 @@
     <!-- Clamp dots at boundary -->
     <circle cx="22" cy="90" r="4" fill="#3f51b5"/>
     <circle cx="100" cy="70" r="4" fill="#3f51b5"/>
-    <text class="sm" x="72" y="10" text-anchor="middle" fill="#3f51b5">flat clamp</text>
+    <text class="sm" x="122" y="62" text-anchor="middle" fill="#3f51b5">flat clamp</text>
   </g>
 
   <!-- PANEL 2: Exception (raises) -->
@@ -109,7 +109,7 @@
     <line x1="166" y1="0" x2="166" y2="120" stroke="#adb5bd" stroke-width="1" stroke-dasharray="3 3" stroke-opacity=".5"/>
     <text class="sm" x="10" y="133" text-anchor="middle">t₀</text>
     <text class="sm" x="88" y="133" text-anchor="middle">t₁</text>
-    <text class="sm" x="166" y="133" text-anchor="middle">t₀+2L</text>
+    <text class="sm" x="166" y="133" text-anchor="middle" dx="-8">t₀+2L</text>
     <!-- Original curve within domain [10..88] -->
     <path d="M10 90 C26 90 38 30 50 32 C62 34 70 80 88 70" stroke="#3f51b5" stroke-width="2.4" stroke-linecap="round"/>
     <!-- Periodic repetition beyond domain: same shape shifted by L=78 -->

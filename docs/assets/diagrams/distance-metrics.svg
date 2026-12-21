@@ -57,4 +57,5 @@
     <rect x="0" y="80" width="20" height="20" fill-opacity=".75"/><rect x="20" y="80" width="20" height="20" fill-opacity=".3"/><rect x="40" y="80" width="20" height="20" fill-opacity=".65"/><rect x="60" y="80" width="20" height="20" fill-opacity=".3"/><rect x="80" y="80" width="20" height="20"/>
     <rect x="0" y="0" width="100" height="100" fill="none" stroke="#198754" stroke-width="1"/>
   </g>
+  <text class="sm" x="598" y="240" text-anchor="middle" font-size="9.5">(soft-DTW diagonal is negative, not zero)</text>
 </svg>

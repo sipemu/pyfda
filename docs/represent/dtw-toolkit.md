@@ -176,6 +176,12 @@ X = np.array([np.exp(-0.5 * ((t - c) / 0.07) ** 2) for c in rng.uniform(0.35, 0.
 dba = dtw_barycenter_averaging(X, window="sakoe_chiba", radius=15)
 sdb = soft_dtw_barycenter(X, gamma=0.1, n_restarts=3)
 
+# Roughness via the max absolute second difference: DBA's step-reassignment
+# produces visibly jagged plateaus/spikes; the soft-DTW barycenter is smooth.
+rough_dba = np.max(np.abs(np.diff(dba["barycenter"], 2)))
+rough_sdb = np.max(np.abs(np.diff(sdb["barycenter"], 2)))
+assert rough_dba > 5 * rough_sdb, "expected DBA to be visibly rougher than the soft-DTW barycenter"
+
 f, ax = fig(figsize=(8, 3.6))
 for xi in X:
     ax.plot(t, xi, color="#6c757d", lw=1.0, alpha=0.45)
@@ -191,7 +197,7 @@ print(f"<p>peak height: mean {X.mean(axis=0).max():.2f}, DBA {dba['barycenter'].
 print("FDARS_FENCE_OK")
 ```
 
-Both barycenters keep a peak close to the height of the individual curves (each peaks at 1). The pointwise mean flattens it to about 0.6. The [DTW k-means](../analyze/time-series-clustering.md) clusterer uses DBA for its centroids.
+Both barycenters keep a peak close to the height of the individual curves (each peaks at 1), unlike the pointwise mean, which flattens it to about 0.6. They are not equally smooth, though: DBA's iterative sample-reassignment produces a visibly jagged, staircase-like curve with small plateaus and a spike at the peak, while the soft-DTW barycenter (optimised directly, not reassigned point-by-point) stays smooth. Prefer the soft-DTW barycenter when a smooth representative curve matters; DBA is cheaper and still keeps the shape's peak height. The [DTW k-means](../analyze/time-series-clustering.md) clusterer uses DBA for its centroids.
 
 ## Triangular Global Alignment Kernel
 

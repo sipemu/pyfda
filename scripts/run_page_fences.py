@@ -19,6 +19,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import textwrap
 from pathlib import Path
 
 SENTINEL = "FDARS_FENCE_OK"
@@ -42,7 +43,7 @@ def main(argv: list[str]) -> int:
     ok = 0
     for i, body in enumerate(run):
         with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False) as fh:
-            fh.write(body)
+            fh.write(textwrap.dedent(body))
             path = fh.name
         try:
             proc = subprocess.run(

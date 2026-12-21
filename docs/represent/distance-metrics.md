@@ -14,9 +14,9 @@ Every metric comes in two flavors:
 | **self** | `*_self_1d(data, ...)` | $(n, n)$ | Pairwise distances within one sample |
 | **cross** | `*_cross_1d(data1, data2, ...)` | $(n_1, n_2)$ | Distances between two samples |
 
-Both return a NumPy array. Self-distance matrices are symmetric with zeros on the diagonal.
+Both return a NumPy array. Self-distance matrices are symmetric with zeros on the diagonal, except soft-DTW: its diagonal is negative (the soft-minimum over self-alignments undercuts zero), so use the soft-DTW **divergence** below if you need a proper zero diagonal.
 
-Different metrics induce different geometries on the same sample. Below, four self-distance matrices are computed on a set of curves (half of which are randomly time-shifted). Note how $L^2$ and Hausdorff see the shifted curves as far apart, while DTW -- which absorbs local time warping -- pulls them back together.
+Different metrics induce different geometries on the same sample. Below, four self-distance matrices are computed on a set of curves (half of which are randomly time-shifted by an independent amount each). All four curves are drawn from the same random family, so the shifted half does not form a visibly separate block -- what stands out instead is a handful of bright rows/columns shared across all four metrics, driven by curves whose shift (or just whose underlying shape) happens to be most atypical.
 
 ```python exec="1" html="1" source="above"
 import numpy as np
@@ -37,15 +37,27 @@ mats = [
     ("Fourier", np.asarray(fourier_self_1d(X, n_basis=7))),
 ]
 
+# Does the shifted half (rows/cols 12-23) stand out as a block? Compare the
+# mean off-diagonal distance within the unshifted half, within the shifted
+# half, and across the two halves -- for L2, none is consistently largest.
+D_l2 = mats[0][1]
+iu = np.triu_indices(12, k=1)
+unshift_unshift = D_l2[:12, :12][iu].mean()
+shift_shift = D_l2[12:, 12:][iu].mean()
+cross = D_l2[:12, 12:].mean()
+assert abs(unshift_unshift - shift_shift) < 1.0 and abs(unshift_unshift - cross) < 1.0, \
+    "expected no dominant block in this random sample"
+
 f, axes = fig(1, 4, figsize=(12, 3.2))
 for ax, (name, D) in zip(axes, mats):
     im = ax.imshow(D, cmap="viridis", aspect="equal")
     ax.set(title=name, xticks=[], yticks=[])
     f.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The $L^2$ and Hausdorff panels show a bright block for the shifted half of the sample -- these metrics read a time shift as a large distance. The DTW panel is comparatively uniform: by warping the time axis it collapses those same shifted pairs back toward the bulk, and the Fourier panel sits in between.
+No metric shows a clean block structure here: because the shifted curves are each rolled by an independent random amount rather than sharing a common reference shape, a shift alone does not make two curves look alike or unalike to any of these four metrics. The visible structure is row/column stripes -- a few curves sit further from the rest under every metric -- which is a property of the individual curve shapes, not of which half they belong to. To see DTW actually absorb a shared time shift, see the single-pair example below.
 
 ## $L^p$ distances
 
@@ -81,6 +93,13 @@ D_linf = fd.distance(method="lp", p=float('inf'))
 | `data` | (required) | Curves, shape (n, m) |
 | `argvals` | (required) | Evaluation grid, length m |
 | `p` | `2.0` | $L^p$ exponent. Use `float('inf')` for the sup norm |
+
+!!! info "`p=inf` needs fdars &ge; 0.15.1"
+    `lp_self_1d`/`lp_cross_1d` (and `Fdata.distance`) correctly return the supremum distance
+    $\sup_t |X(t)-Y(t)|$ for `p=float('inf')` as of fdars 0.15.1, which works around an
+    fdars-core bug where the naive $(\sum|X-Y|^p)^{1/p}$ path degenerated to 1.0 for every
+    off-diagonal pair ([sipemu/fdars#113](https://github.com/sipemu/fdars/issues/113)). On
+    older installs, upgrade before relying on `p=inf`. `p <= 0` and `p = nan` raise `ValueError`.
 
 ### Cross distance example
 
@@ -186,9 +205,10 @@ ax.set(title=f"$L^2$ = {d_l2:.3f}   vs   DTW = {d_dtw:.3f}",
        xlabel="t", ylabel="X(t)")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The two curves are identical up to a horizontal shift, yet the title shows the $L^2$ distance is several times larger than the DTW distance. $L^2$ penalises the vertical mismatch created by the misaligned peaks, while DTW first re-aligns the time axis and so reports the small residual difference that remains.
+The two curves are identical up to a horizontal shift, yet the title shows the $L^2$ distance is nearly 40&times; larger than the DTW value. The two numbers are not on the same scale -- $L^2$ integrates squared differences and takes a square root, while fdars's DTW cost is an **unrooted sum over samples** (see the note above) -- so this is a qualitative, not a quantitative, comparison. $L^2$ penalises the vertical mismatch created by the misaligned peaks, while DTW first re-aligns the time axis and so reports a small residual cost for the shape difference that remains.
 
 ---
 
@@ -240,15 +260,17 @@ pair = np.vstack([base, np.roll(base, 8)])         # a curve and a shifted copy
 gammas = np.array([0.01, 0.03, 0.1, 0.3, 1.0, 3.0, 10.0])
 div = np.array([float(np.asarray(soft_dtw_div_self_1d(pair, gamma=g))[0, 1])
                 for g in gammas])
+assert np.all(np.diff(div) > 0), "divergence should increase monotonically with gamma"
 
 f, ax = fig()
 ax.plot(gammas, div, "o-", color="#3f51b5")
 ax.set(title="Soft-DTW divergence vs smoothing parameter $\\gamma$",
        xlabel="$\\gamma$ (log scale)", ylabel="divergence", xscale="log")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The divergence varies smoothly and monotonically as $\gamma$ sweeps across three orders of magnitude: at small $\gamma$ it tends to the hard-DTW value (a single best path), and it decreases as $\gamma$ grows and the soft-minimum averages over an increasingly wide set of warping paths.
+The divergence varies smoothly and monotonically as $\gamma$ sweeps across three orders of magnitude: at small $\gamma$ it tends to the hard-DTW scale (a single best path), and it grows as $\gamma$ increases and the soft-minimum averages over an increasingly wide set of warping paths, each contributing more of its own cost to the sum.
 
 ---
 
@@ -358,7 +380,7 @@ D_cross   = elastic_cross_distance_matrix(train_data, test_data, argvals)
 
 ### Amplitude and phase capture orthogonal variation
 
-Amplitude and phase distances describe complementary aspects of dissimilarity: two curves can have the *same shape* but *different timing* (small amplitude, large phase) or *different shapes* at *matched timing* (large amplitude, small phase). Plotting the pairwise amplitude distance against the pairwise phase distance for a sample -- half of which is time-shifted -- shows the two axes are only weakly related.
+Amplitude and phase distances describe complementary aspects of dissimilarity: two curves can have the *same shape* but *different timing* (small amplitude, large phase) or *different shapes* at *matched timing* (large amplitude, small phase). That does not mean the two distances are uncorrelated in every sample, though. Plotting the pairwise amplitude distance against the pairwise phase distance for a sample half of which is time-shifted shows them *positively* correlated here, because the random shifts are drawn independently of the random shapes, and larger shifts tend to land on curves that already differ more in shape.
 
 ```python exec="1" html="1" source="above"
 import numpy as np
@@ -377,17 +399,20 @@ Damp = np.asarray(amplitude_self_distance_matrix(X, t))
 Dph = np.asarray(phase_self_distance_matrix(X, t))
 iu = np.triu_indices(X.shape[0], k=1)
 amp, phase = Damp[iu], Dph[iu]
+r = np.corrcoef(amp, phase)[0, 1]
+assert r > 0.6, f"expected a clear positive correlation in this sample, got r={r:.2f}"
 
 f, ax = fig(figsize=(6, 5))
 ax.scatter(amp, phase, s=18, color="#3f51b5", alpha=0.6)
 ax.axvline(amp.mean(), ls="--", color="#6c757d", lw=1)
 ax.axhline(phase.mean(), ls="--", color="#6c757d", lw=1)
-ax.set(title="Amplitude vs phase pairwise distances",
+ax.set(title=f"Amplitude vs phase pairwise distances (r = {r:.2f})",
        xlabel="amplitude distance", ylabel="phase distance")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The point cloud has no clear diagonal trend: pairs with large phase distance are spread across the whole range of amplitude distance and vice versa. This confirms the two coordinates are nearly orthogonal -- amplitude captures shape difference, phase captures timing difference, and they carry largely independent information.
+In this sample amplitude and phase distance are correlated (r &approx; 0.8), not orthogonal: the point cloud follows a rough diagonal trend. Amplitude and phase still measure conceptually different things -- shape versus timing -- but that does not make the two numbers independent on an arbitrary sample; it depends on how shape and timing variation are generated. To see the two axes vary independently, construct a sample where shift and shape are drawn from unrelated designs (e.g. shift magnitude uncorrelated with which basis coefficients are perturbed).
 
 ---
 
@@ -428,6 +453,7 @@ for i in range(len(names)):
                 color="white" if C[i, j] < 0.7 else "black", fontsize=9)
 f.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The heatmap confirms the narrative: the L2-L1 cell is near 1.0 (they rank pairs almost identically), DTW correlates strongly with both because it still tracks amplitude, and the Hausdorff row/column shows the lowest correlations -- its worst-case pointwise view of dissimilarity is the odd one out.

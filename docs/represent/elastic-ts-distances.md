@@ -42,7 +42,7 @@ Cost-matrix shapes follow aeon: `(n, m)` in general, `(n-2, m-2)` for `ddtw`/`wd
 
 ## What each distance responds to
 
-The heatmap compares a sine with five perturbed copies. Each row is scaled by that metric's largest value, so read it across a row: it shows which perturbation the metric treats as large, not how metrics compare with each other.
+The heatmap compares a sine with five perturbed copies. Each row is scaled by that metric's largest value, so read it across a row: it shows which perturbation the metric treats as large, not how metrics compare with each other. The row set is `dtw`, `ddtw`, `wdtw`, `adtw`, `erp`, `edr`, `twe`, `msm`, `lcss`, `sbd` -- plain `dtw` and `sbd` added for context, `wddtw` and `shape_dtw` left out -- rather than exactly the ten metrics in the table above.
 
 ```python exec="1" html="1" source="above"
 import numpy as np

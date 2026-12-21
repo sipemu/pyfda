@@ -44,13 +44,13 @@ $$
 
 The original band depth (BD) uses the all-or-nothing indicator $\mathbf{1}\{\lvert A\rvert = m\}$ instead of the fraction, which makes it far more conservative; the "modified" version is smoother and almost never zero, which is exactly what a streaming threshold needs.
 
-**Fraiman–Muniz (FM) depth.** FM builds a curve score from *pointwise* rank depth. At a single grid point $t_k$, with $F_{m,t_k}$ the empirical CDF of $\{y_1(t_k),\dots,y_n(t_k)\}$, the univariate depth of the value $x(t_k)$ is
+**Fraiman–Muniz (FM) depth.** FM builds a curve score from *pointwise* rank depth. At a single grid point $t_k$, with $F_{m,t_k}$ the empirical CDF of $\{y_1(t_k),\dots,y_n(t_k)\}$, the univariate depth of the value $x(t_k)$ with the default `scale=True` normalisation used throughout this page is
 
 $$
-D_{t_k}(x) \;=\; 1 - \left\lvert \tfrac12 - F_{m,t_k}\!\bigl(x(t_k)\bigr) \right\rvert,
+D_{t_k}(x) \;=\; 2\min\Bigl(F_{m,t_k}\!\bigl(x(t_k)\bigr),\, 1 - F_{m,t_k}\!\bigl(x(t_k)\bigr)\Bigr),
 $$
 
-which is maximal ($=1$) at the pointwise median and shrinks toward $\tfrac12$ in the tails. Integrating over the domain gives the functional score:
+which is maximal ($=1$) at the pointwise median and shrinks toward $0$ in the tails. Integrating over the domain gives the functional score:
 
 $$
 \mathrm{FM}(x \mid W) \;=\; \int D_t(x)\,\mathrm{d}t \;\approx\; \frac{1}{m}\sum_{k=1}^{m} D_{t_k}(x).
@@ -94,8 +94,8 @@ for step in range(60):
     d = float(np.asarray(modified_band_1d(x, window))[0])
     depths.append(d)
 
-    # 2. threshold = boxplot rule on the window's own self-depth
-    #    (q1 - 1.5*IQR), the same rule the functional boxplot uses.
+    # 2. threshold = a boxplot rule on the window's own self-depth
+    #    (q1 - 1.5*IQR), inspired by the functional boxplot's envelope rule.
     self_depth = np.asarray(modified_band_1d(window, window))
     q1, q3 = np.quantile(self_depth, [0.25, 0.75])
     threshold = q1 - 1.5 * (q3 - q1)
@@ -118,9 +118,16 @@ ax.set(title="Depth over time drops sharply during the anomaly burst",
        xlabel="arrival index", ylabel="depth vs reference window")
 ax.legend()
 print(render(f))
+burst = set(range(30, 34))
+flagged = np.where(flags)[0]
+false_alarms = [s for s in flagged if s not in burst]
+true_detections = [s for s in flagged if s in burst]
+print(f"flagged steps: {list(flagged)}")
+print(f"false alarms: {len(false_alarms)}  true detections: {len(true_detections)}/4")
+print("FDARS_FENCE_OK")
 ```
 
-The depth trace hovers in a normal band, then collapses during the injected burst; the boxplot threshold catches every anomalous arrival. It also fires on a handful of ordinary curves -- an unavoidable false-alarm rate, since the simulated stream itself has real depth variation -- but those isolated flags are easy to distinguish from the sustained collapse during the burst, and because flagged curves are withheld the window stays uncontaminated.
+The depth trace hovers in a normal band, then collapses during the injected burst; the boxplot threshold catches every anomalous arrival (all 4 of the burst steps, printed above). It also fires on about 8 ordinary curves -- an unavoidable false-alarm rate, since the simulated stream itself has real depth variation, including a run of three in a row shortly before the burst -- but because flagged curves are withheld the window stays uncontaminated, and the sustained collapse during the burst is still visually distinct from these scattered single-step flags.
 
 !!! success "Validation: the monitor detects the injected shift"
 
@@ -154,7 +161,10 @@ for step in range(60):
     x = new_curve(200 + step, shift)
     d = float(np.asarray(modified_band_1d(x, window))[0])
     depths.append(d)
-    thr = np.quantile(np.asarray(modified_band_1d(window, window)), 0.05)
+    # Same boxplot rule as the streaming loop above (q1 - 1.5*IQR).
+    self_depth = np.asarray(modified_band_1d(window, window))
+    q1, q3 = np.quantile(self_depth, [0.25, 0.75])
+    thr = q1 - 1.5 * (q3 - q1)
     is_anom = d < thr
     flags.append(is_anom)
     if not is_anom:
@@ -172,6 +182,7 @@ median_normal = np.median(depths[normal])
 assert (depths[injected] < median_normal).all(), depths[injected]
 print(f"max injected depth {depths[injected].max():.3f} < "
       f"median normal depth {median_normal:.3f}")
+print("FDARS_FENCE_OK")
 ```
 
 The printout confirms a perfect detection rate on the injected burst and shows that even the *largest* injected depth sits below the median of the normal arrivals -- the anomaly is a clean separation, not a borderline threshold call.
@@ -180,7 +191,7 @@ The printout confirms a perfect detection rate on the injected burst and shows t
 
 Two simple, robust rules work well:
 
-- **Depth boxplot rule** (used above): with $q_1$ and $\mathrm{IQR}$ the first quartile and interquartile range of the window's self-depth, flag curves below $q_1 - 1.5\,\mathrm{IQR}$ -- the same rule the [functional boxplot](../analyze/outlier-detection.md) uses. This adapts automatically as the window's spread changes.
+- **Depth boxplot rule** (used above): with $q_1$ and $\mathrm{IQR}$ the first quartile and interquartile range of the window's self-depth, flag curves below $q_1 - 1.5\,\mathrm{IQR}$ -- a boxplot rule applied directly to depth values, inspired by the [functional boxplot](../analyze/outlier-detection.md)'s envelope-inflation idea (that rule inflates the 50% central-region envelope in curve space by 1.5x; this one applies the same $1.5\times\mathrm{IQR}$ factor to the depth values themselves). This adapts automatically as the window's spread changes.
 - **Quantile of window self-depth**: compute `modified_band_1d(window, window)` and flag any new curve below, say, the 5th percentile. Simpler, but a fixed low quantile flags a constant fraction of ordinary curves regardless of spread, so it tends to raise more false alarms than the boxplot rule.
 
 $$
@@ -235,6 +246,7 @@ ax.set(title="Short windows re-normalize faster after a permanent shift",
        xlabel="arrival index", ylabel="depth vs reference window")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The short window's depth recovers quickly as it fills with post-shift curves; the long window stays depressed far longer because it still remembers the old regime.
@@ -283,13 +295,14 @@ ax.set(title="Streaming-depth control chart (shift at curve 35)",
        xlabel="curve index", ylabel="depth vs reference")
 ax.legend(fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-Depth stays comfortably above the limit while the process is in control, then drops below it once the mean shifts, generating a run of alarms. The same $q_1 - 1.5\,\mathrm{IQR}$ rule from the [functional boxplot](../analyze/outlier-detection.md) can replace the fixed quantile for the control limit.
+Depth stays comfortably above the limit while the process is in control, then drops below it once the mean shifts, generating a run of alarms. A boxplot-style rule on depth values ($q_1 - 1.5\,\mathrm{IQR}$, inspired by the [functional boxplot](../analyze/outlier-detection.md)'s envelope-inflation idea) can replace the fixed quantile for the control limit.
 
 ### Smoothing the alarm: an EWMA depth chart
 
-A single low depth can be a fluke; a *sustained* depression is real drift. The classic fix is a Shewhart chart's exponentially weighted moving average (EWMA). Let $D_i = \mathrm{depth}(x_i \mid \text{ref})$ be the raw streaming depth of the $i$-th curve. The EWMA statistic with smoothing constant $\lambda \in (0,1]$ is
+A single low depth can be a fluke; a *sustained* depression is real drift. The classic fix is the EWMA chart (Roberts 1959). Let $D_i = \mathrm{depth}(x_i \mid \text{ref})$ be the raw streaming depth of the $i$-th curve. The EWMA statistic with smoothing constant $\lambda \in (0,1]$ is
 
 $$
 Z_i \;=\; \lambda\, D_i \;+\; (1-\lambda)\, Z_{i-1}, \qquad Z_0 = \mu_0,
@@ -326,7 +339,8 @@ ref = np.array([in_control() for _ in range(60)])
 d_ref = np.asarray(modified_band_1d(ref, ref))
 mu0, sigma0 = d_ref.mean(), d_ref.std()
 
-# Phase 2: a *small, slow* drift that the raw chart barely notices.
+# Phase 2: a *small, slow* drift -- both charts fire repeatedly after it starts,
+# but the EWMA stays continuously alarmed for much longer (see counts below).
 n_new, shift_point = 60, 30
 depths = []
 for i in range(n_new):
@@ -353,14 +367,30 @@ ax.plot(lcl, ls="--", color="#dc3545", lw=1.2, label="one-sided LCL")
 ax.scatter(np.where(ewma_alarm)[0], Z[ewma_alarm], color="#dc3545", s=34,
            zorder=5, label="EWMA alarm")
 ax.axvline(shift_point - 0.5, ls=":", color="#6c757d", lw=1, label="true creep")
-first_raw = np.argmax(raw_alarm) if raw_alarm.any() else None
-ax.set(title="EWMA catches a slow creep the raw chart lets through",
+ax.set(title="EWMA stays continuously alarmed; the raw chart only fires in bursts",
        xlabel="curve index", ylabel="depth statistic")
 ax.legend(fontsize=8)
 print(render(f))
+
+
+def longest_run(mask):
+    best = cur = 0
+    for v in mask:
+        cur = cur + 1 if v else 0
+        best = max(best, cur)
+    return best
+
+
+raw_after = raw_alarm[shift_point:]
+ewma_after = ewma_alarm[shift_point:]
+print(f"post-creep alarms: raw {raw_after.sum()}/{len(raw_after)} "
+      f"(longest run {longest_run(raw_after)}), "
+      f"EWMA {ewma_after.sum()}/{len(ewma_after)} "
+      f"(longest run {longest_run(ewma_after)})")
+print("FDARS_FENCE_OK")
 ```
 
-The raw depth wanders around and only dips below its 2nd-percentile limit sporadically after the creep; the EWMA, integrating the persistent downward pressure, crosses its limit cleanly and *stays* alarmed. This is the standard trade-off: EWMA adds detection *latency* (a few steps of averaging) in exchange for far fewer missed slow shifts.
+Both charts fire repeatedly after the creep starts -- this is not a case of the raw chart missing the drift entirely. The difference is in how the alarms are distributed: the raw chart's alarms come in short, scattered bursts (printed above, no run longer than a handful of steps), clearing and re-firing as the noisy raw depth crosses the limit back and forth. The EWMA fires in a couple of short early bursts too, briefly recovering above its limit in between, but then locks into one long, unbroken alarm run for the back half of the stream -- its longest run (printed above) is several times longer than the raw chart's. That sustained signal is what makes a slow creep operationally distinguishable from ordinary noise: a chart that alarms and clears repeatedly is easy to dismiss, while one that stays lit for an extended stretch is not. This is the standard trade-off: EWMA adds detection *latency* (a few steps of averaging) in exchange for a signal that holds instead of flickering.
 
 ## How good is the detector? Threshold and ROC
 
@@ -406,6 +436,7 @@ ax.set(title="Depth separates anomalies better as the shift grows",
        xlabel="false-alarm rate", ylabel="detection rate", xlim=(0, 1), ylim=(0, 1))
 ax.legend(fontsize=8, loc="lower right")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Bigger out-of-distribution shifts push the ROC toward the top-left corner (AUC $\to 1$): the depth of a badly displaced curve is unambiguously low, so almost any threshold catches it. Faint shifts hug the diagonal, where depth alone can barely tell drift from noise — the regime where the EWMA memory above earns its keep.
@@ -449,7 +480,7 @@ For shape anomalies rather than magnitude, `random_tukey_1d` or `modal_1d` are b
 
 ## References
 
-- Fraiman, R. and Muniz, G. (2001). Trimmed means for functional data. *Test* 10(2), 419-440. *(The FM pointwise-rank depth $D_{t}(x) = 1 - \lvert \tfrac12 - F_{m,t}(x(t))\rvert$ used above.)*
+- Fraiman, R. and Muniz, G. (2001). Trimmed means for functional data. *Test* 10(2), 419-440. *(The FM pointwise-rank depth $D_{t}(x) = 2\min(F_{m,t}(x(t)), 1-F_{m,t}(x(t)))$ used above.)*
 - López-Pintado, S. and Romo, J. (2009). On the concept of depth for functional data. *Journal of the American Statistical Association* 104(486), 718-734. *(Defines band depth and the modified band depth MBD used as the default streaming primitive.)*
-- Sun, Y. and Genton, M. G. (2011). Functional boxplots. *Journal of Computational and Graphical Statistics* 20(2), 316-334. *(The $q_1 - 1.5\,\mathrm{IQR}$ depth rule adapted here for the control limit.)*
+- Sun, Y. and Genton, M. G. (2011). Functional boxplots. *Journal of Computational and Graphical Statistics* 20(2), 316-334. *(Introduces the $1.5\times\mathrm{IQR}$ envelope-inflation rule in curve space; this page adapts the same $q_1 - 1.5\,\mathrm{IQR}$ factor as a boxplot-style rule applied directly to depth values.)*
 - Roberts, S. W. (1959). Control chart tests based on geometric moving averages. *Technometrics* 1(3), 239-250. *(Origin of the EWMA chart and the $\sigma_Z^2 = \sigma_0^2\,\lambda/(2-\lambda)$ variance used for the streaming EWMA depth limit.)*

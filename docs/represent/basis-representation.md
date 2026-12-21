@@ -36,19 +36,27 @@ t = np.linspace(0, 1, 200)
 X = np.asarray(simulate(n=1, argvals=t, n_basis=8, efun_type="fourier", seed=3))
 
 f, ax = fig()
+errs = []
+actuals = []
 for nb in (4, 8, 20):
     c, actual = fdata_to_basis_1d(X, t, n_basis=nb, basis_type="bspline")
     rec = np.asarray(basis_to_fdata_1d(c, t, n_basis=actual, basis_type="bspline"))
     ax.plot(t, rec[0], lw=1.8, label=f"n_basis = {actual}")
+    errs.append(float(np.sqrt(np.mean((rec[0] - X[0]) ** 2))))
+    actuals.append(int(actual))
 ax.plot(t, X[0], color="k", lw=2.4, ls=":", alpha=0.9, zorder=5,
         label="target curve")
 ax.set(title="B-spline reconstruction at increasing basis size",
        xlabel="t", ylabel="X(t)")
 ax.legend()
 print(render(f))
+assert actuals[0] == 6, f"request n_basis=4 should return actual=6, got {actuals[0]}"
+assert errs[0] > errs[1] > errs[2], f"RMSE should strictly decrease as basis grows, got {errs}"
+print(f"<p>actual n_basis: {actuals}; reconstruction RMSE: {[round(e, 4) for e in errs]}</p>")
+print("FDARS_FENCE_OK")
 ```
 
-With only 4 basis functions the reconstruction is a smooth caricature that misses the finer wiggles of the target (black dotted); by 20 it is visually indistinguishable from the target. This illustrates the resolution-versus-compression trade-off: more coefficients buy fidelity at the cost of a larger representation.
+The smallest basis in the legend has 6 functions (a request of `n_basis=4` returns 6 -- B-spline counts are rounded up to the nearest valid size) and is a smooth caricature that misses the finer wiggles of the target (black dotted); by 20 it is visually indistinguishable from the target. This illustrates the resolution-versus-compression trade-off: more coefficients buy fidelity at the cost of a larger representation.
 
 ## B-spline vs Fourier basis
 
@@ -58,7 +66,7 @@ With only 4 basis functions the reconstruction is a smooth caricature that misse
 | Best for | Non-periodic data, local features | Periodic / seasonal data |
 | Boundary behavior | Handles edges naturally | Assumes periodicity |
 | Derivative stability | Excellent | Excellent |
-| Basis count rule of thumb | ~1 per interior knot + order | Must be odd ($2k + 1$) |
+| Basis count rule of thumb | ~1 per interior knot + order | Odd recommended ($2k + 1$: constant + matched sine/cosine pairs) |
 
 ### When the basis matters: a non-periodic signal
 
@@ -112,6 +120,13 @@ a1.set(title="B-spline captures the bump; Fourier rings",
        xlabel="t", ylabel="X(t)")
 a1.legend()
 print(render(f))
+assert min(cb["scores"]) < min(cf["scores"]), "B-spline should reach lower GCV on this signal"
+rmse_b = float(np.sqrt(np.mean((recb[0] - true) ** 2)))
+rmse_f = float(np.sqrt(np.mean((recf[0] - true) ** 2)))
+assert rmse_b < rmse_f, "B-spline reconstruction should track the true signal more closely"
+print(f"<p>min GCV: B-spline {min(cb['scores']):.4f}, Fourier {min(cf['scores']):.4f}; "
+      f"reconstruction RMSE: B-spline {rmse_b:.4f}, Fourier {rmse_f:.4f}</p>")
+print("FDARS_FENCE_OK")
 ```
 
 For this signal the B-spline optimum reaches a markedly lower GCV than the Fourier optimum, and its reconstruction tracks the bump and the edge closely while the Fourier fit oscillates around them -- confirming the rule of thumb that local, non-periodic features call for a locally supported basis. (The Fourier oscillation around the bump and edge is the expected Gibbs phenomenon for a global sinusoidal basis on non-periodic data, not a numerical defect.)
@@ -260,12 +275,15 @@ a1.plot(tf, F, lw=1.4)
 a1.set(title="Fourier basis (7 global functions)",
        xlabel="t", ylabel="$F_j(t)$")
 print(render(f))
+assert B.shape[1] == 6 + 4, f"nknots + order basis functions expected, got {B.shape[1]}"
+assert F.shape[1] == 7, f"fourier_basis(n_basis=7) should return 7 columns, got {F.shape[1]}"
+print("FDARS_FENCE_OK")
 ```
 
 Each B-spline (left) is a localized bump that is non-zero only over a short sub-interval, so changing one coefficient perturbs the fit locally. The Fourier functions (right) are global sinusoids of increasing frequency spanning the whole domain, so each coefficient affects the fit everywhere -- which is why B-splines suit local features and Fourier suits periodic signals.
 
 !!! info "Fourier n_basis"
-    `n_basis` should be odd. If an even value is given, it will be adjusted to the next odd number so the basis contains matched sine-cosine pairs plus the constant function.
+    `n_basis` is accepted as given, even values included -- `fourier_basis(t, 10)` returns exactly 10 columns, it is not rounded up. An odd count ($2k+1$: the constant function plus $k$ matched sine/cosine pairs) is still recommended so every sine has its cosine partner; an even count's last harmonic has only the sine (or only the cosine) term.
 
 ## P-spline smoothing
 
@@ -327,19 +345,30 @@ t = np.linspace(0, 1, 120)
 true = np.sin(2 * np.pi * t) + 0.5 * np.sin(4 * np.pi * t)
 X = np.array([true + 0.3 * rng.standard_normal(t.size) for _ in range(30)])
 
+lambdas = [1e-4, 1e-2, 1.0, 1e2]
 f, axes = fig(1, 4, figsize=(14, 3.4), sharey=True)
-for ax, lam in zip(axes, [1e-4, 1e-2, 1.0, 1e2]):
+edfs = []
+rmses = []
+for ax, lam in zip(axes, lambdas):
     res = pspline_fit_1d(X, t, n_basis=25, lambda_=lam, order=2)
+    fitted = np.asarray(res["fitted"])[0]
     ax.plot(t, X[0], ".", ms=2, alpha=0.35, color="#6c757d", label="raw")
-    ax.plot(t, np.asarray(res["fitted"])[0], color="#dc3545", lw=2,
+    ax.plot(t, fitted, color="#dc3545", lw=2,
             label=f"edf={res['edf']:.1f}")
     ax.set(title=f"$\\lambda$ = {lam:.0e}", xlabel="t")
     ax.legend(fontsize=8)
+    edfs.append(float(res["edf"]))
+    rmses.append(float(np.sqrt(np.mean((fitted - true) ** 2))))
 axes[0].set_ylabel("X(t)")
 print(render(f))
+assert edfs == sorted(edfs, reverse=True), f"edf should fall monotonically as lambda grows, got {edfs}"
+best = int(np.argmin(rmses))
+assert lambdas[best] == 1.0, f"lambda=1 should give the lowest RMSE vs the true signal, got best={lambdas[best]} ({rmses})"
+print(f"<p>edf by lambda: {[round(e, 1) for e in edfs]}; RMSE vs true signal: {[round(r, 4) for r in rmses]}</p>")
+print("FDARS_FENCE_OK")
 ```
 
-As $\lambda$ increases from left to right the fitted curve (red) goes from interpolating the noise to an almost straight line, and the effective degrees of freedom in each legend fall accordingly. The middle panels ($\lambda \approx 10^{-2}$) strike the balance -- tracking the true sinusoid without chasing the scatter.
+As $\lambda$ increases from left to right the fitted curve (red) chases less of the noise and the effective degrees of freedom in each legend fall accordingly. The $\lambda = 1$ panel strikes the balance -- tracking the true sinusoid without chasing the scatter -- while $\lambda=10^{-4}$ and $10^{-2}$ still interpolate most of the noise (edf close to the 25-function basis) and $\lambda=10^2$ is oversmoothed (edf 4.4).
 
 ## Automatic basis selection
 
@@ -395,7 +424,6 @@ cv_result = basis_nbasis_cv(
     basis_type="bspline",
     criterion="gcv",
     n_folds=5,
-    lambda_=1.0,
 )
 
 print(f"Optimal n_basis: {cv_result['optimal_nbasis']}")
@@ -405,6 +433,8 @@ print(f"Criterion used:  {cv_result['criterion']}")
 ### Plotting the CV curve
 
 ```python
+import matplotlib.pyplot as plt
+
 nbasis_range = cv_result["nbasis_range"]
 scores = cv_result["scores"]
 
@@ -470,6 +500,13 @@ ax.plot(t, psfit[0], color="#6f42c1", lw=1.6, label="P-spline (GCV λ)")
 ax.set(title="Fixed vs CV-selected basis vs P-spline", xlabel="t", ylabel="X(t)")
 ax.legend(fontsize=8)
 print(render(f))
+rmse = lambda a: float(np.sqrt(np.mean((a - true) ** 2)))
+rmse_fix, rmse_cv, rmse_ps = rmse(fix[0]), rmse(cvfit[0]), rmse(psfit[0])
+assert rmse_cv < rmse_fix and rmse_ps < rmse_fix, (
+    f"CV B-spline and P-spline should both beat the too-small fixed basis, got {rmse_fix, rmse_cv, rmse_ps}"
+)
+print(f"<p>RMSE vs true signal: fixed (K={n5}) {rmse_fix:.4f}, CV (K={ncv}) {rmse_cv:.4f}, P-spline {rmse_ps:.4f}</p>")
+print("FDARS_FENCE_OK")
 ```
 
 The CV-selected B-spline (green) and the GCV P-spline (purple) both hug the dashed true signal, whereas the small fixed basis (cyan) visibly oversmooths and misses the second harmonic. This is the practical payoff of letting a criterion choose the complexity rather than fixing it too low.

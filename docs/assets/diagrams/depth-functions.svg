@@ -51,7 +51,7 @@
   <text class="lab" x="296" y="198" font-size="12" style="fill:#2C5F8A">Projection:</text>
   <text class="sm" x="300" y="216" style="fill:#555">RP, RT, RPD</text>
   <text class="lab" x="296" y="240" font-size="12" style="fill:#2C5F8A">Kernel/Spatial:</text>
-  <text class="sm" x="300" y="258" style="fill:#555">mode, FSD, KFSD</text>
+  <text class="sm" x="300" y="258" style="fill:#555">modal, FSD, KFSD</text>
 
   <!-- Arrow -->
   <line x1="460" y1="180" x2="508" y2="180" stroke="#555" stroke-width="1.5" marker-end="url(#arrDF)"/>
@@ -62,25 +62,25 @@
   <text class="sm" x="610" y="130" text-anchor="middle" font-size="13" style="fill:#888">[0, 1] per curve</text>
 
   <!-- Horizontal bar chart showing depth -->
-  <rect x="536" y="148" width="140" height="14" rx="2" fill="#2E8B57" opacity="0.8"/>
+  <rect x="536" y="148" width="128" height="14" rx="2" fill="#2E8B57" opacity="0.8"/>
   <text class="sm" x="534" y="159" text-anchor="end" font-size="10" style="fill:#555">1</text>
-  <text class="sm" x="680" y="159" font-size="10" style="fill:#2E8B57">0.92</text>
+  <text class="sm" x="668" y="159" font-size="10" style="fill:#2E8B57">0.92</text>
 
-  <rect x="536" y="168" width="120" height="14" rx="2" fill="#2E8B57" opacity="0.65"/>
+  <rect x="536" y="168" width="108" height="14" rx="2" fill="#2E8B57" opacity="0.65"/>
   <text class="sm" x="534" y="179" text-anchor="end" font-size="10" style="fill:#555">2</text>
-  <text class="sm" x="660" y="179" font-size="10" style="fill:#2E8B57">0.78</text>
+  <text class="sm" x="648" y="179" font-size="10" style="fill:#2E8B57">0.78</text>
 
-  <rect x="536" y="188" width="100" height="14" rx="2" fill="#2E8B57" opacity="0.5"/>
+  <rect x="536" y="188" width="90" height="14" rx="2" fill="#2E8B57" opacity="0.5"/>
   <text class="sm" x="534" y="199" text-anchor="end" font-size="10" style="fill:#555">3</text>
-  <text class="sm" x="640" y="199" font-size="10" style="fill:#2E8B57">0.65</text>
+  <text class="sm" x="630" y="199" font-size="10" style="fill:#2E8B57">0.65</text>
 
-  <rect x="536" y="208" width="70" height="14" rx="2" fill="#E6A020" opacity="0.5"/>
+  <rect x="536" y="208" width="60" height="14" rx="2" fill="#E6A020" opacity="0.5"/>
   <text class="sm" x="534" y="219" text-anchor="end" font-size="10" style="fill:#555">4</text>
-  <text class="sm" x="610" y="219" font-size="10" style="fill:#E6A020">0.41</text>
+  <text class="sm" x="600" y="219" font-size="10" style="fill:#E6A020">0.41</text>
 
-  <rect x="536" y="228" width="30" height="14" rx="2" fill="#D55E00" opacity="0.6"/>
+  <rect x="536" y="228" width="26" height="14" rx="2" fill="#D55E00" opacity="0.6"/>
   <text class="sm" x="534" y="239" text-anchor="end" font-size="10" style="fill:#555">5</text>
-  <text class="sm" x="570" y="239" font-size="10" style="fill:#D55E00">0.12</text>
+  <text class="sm" x="566" y="239" font-size="10" style="fill:#D55E00">0.12</text>
 
   <text class="sm" x="610" y="266" text-anchor="middle" font-size="12" style="fill:#888">Rank: central &#8594; outlier</text>
 
@@ -117,10 +117,10 @@
   <!-- Bottom summary -->
   <line x1="16" y1="448" x2="704" y2="448" stroke="#eee" stroke-width="1.5"/>
   <text class="lab" x="120" y="474" text-anchor="middle" style="fill:#4A90D9">1D curves</text>
-  <text class="sm" x="120" y="494" text-anchor="middle" font-size="12" style="fill:#888">all 11 methods</text>
+  <text class="sm" x="120" y="494" text-anchor="middle" font-size="12" style="fill:#888">10 methods</text>
 
   <text class="lab" x="360" y="474" text-anchor="middle" style="fill:#4A90D9">2D surfaces</text>
-  <text class="sm" x="360" y="494" text-anchor="middle" font-size="12" style="fill:#888">FM, mode, RP, RT, FSD, KFSD</text>
+  <text class="sm" x="360" y="494" text-anchor="middle" font-size="12" style="fill:#888">FM, modal, RP, RT, FSD, KFSD</text>
 
   <text class="lab" x="600" y="474" text-anchor="middle" style="fill:#4A90D9">Rust backend</text>
   <text class="sm" x="600" y="494" text-anchor="middle" font-size="12" style="fill:#888">fast, parallel</text>

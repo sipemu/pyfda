@@ -59,8 +59,10 @@ a0.plot(grid, ef[:, 0], color="#3f51b5", lw=2.2, label=f"PC 1 (eigenvalue {model
 a0.plot(grid, ef[:, 1], color="#e8710a", lw=2.2, label=f"PC 2 (eigenvalue {model.eigenvalues[1]:.2f})")
 for step, tt in enumerate(design["selected_argvals"], start=1):
     a0.axvline(tt, color="#dc3545", lw=1.4, ls="--")
-    a0.text(tt, a0.get_ylim()[1] * 0.92, f" {step}", color="#dc3545", fontsize=10)
-a0.set(title="Greedy 3-point design (red, in selection order)", xlabel="t")
+    a0.text(tt, 1.01, f" {step}", color="#dc3545", fontsize=10,
+            transform=a0.get_xaxis_transform(), ha="left", va="bottom")
+a0.set(xlabel="t")
+a0.set_title("Greedy 3-point design (red, in selection order)", pad=16)
 a0.legend(fontsize=8.5, loc="lower left")
 a1.hist(random_designs, bins=30, color="#6c757d", alpha=0.6, label="300 random 3-point designs")
 a1.axvline(design["criterion_trace"][-1], color="#dc3545", lw=2.2, label="greedy design")

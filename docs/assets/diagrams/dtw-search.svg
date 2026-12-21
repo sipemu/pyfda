@@ -33,7 +33,7 @@
   <!-- Panel 2: cascade -->
   <rect x="272" y="70" width="176" height="188" rx="12" fill="#eafaf1" stroke="#198754" stroke-width="1.5"/>
   <text class="mono" x="360" y="94" text-anchor="middle" fill="#198754">dtw_nearest_neighbor()</text>
-  <text class="sm" x="360" y="112" text-anchor="middle">per candidate, cheapest first</text>
+  <text class="sm" x="360" y="112" text-anchor="middle">per candidate, LB_Keogh orders the visits</text>
   <g transform="translate(290,120)">
     <rect x="0" y="0" width="140" height="22" rx="6" fill="#fff" stroke="#bfe6d0"/>
     <text class="sm" x="10" y="15">1. LB_Keogh</text>

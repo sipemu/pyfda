@@ -19,10 +19,10 @@
   <text class="sm" x="122" y="112" text-anchor="middle">peaks shifted in time</text>
   <g transform="translate(44,118)">
     <line x1="0" y1="120" x2="156" y2="120" stroke="#adb5bd" stroke-width="1.2"/>
-    <path d="M0 118 C36 112 48 40 62 112 C80 118 156 118 156 118" stroke="#198754" stroke-opacity=".3" stroke-width="1.6"/>
-    <path d="M0 118 C56 114 72 34 88 112 C104 118 156 118 156 118" stroke="#198754" stroke-opacity=".3" stroke-width="1.6"/>
-    <path d="M0 118 C76 114 92 52 108 112 C124 118 156 118 156 118" stroke="#198754" stroke-opacity=".3" stroke-width="1.6"/>
-    <path d="M0 118 C46 112 60 26 74 110 C90 118 156 118 156 118" stroke="#198754" stroke-opacity=".3" stroke-width="1.6"/>
+    <path d="M0 118 C19 118 38 40 48 40 C70 40 113 118 156 118" stroke="#198754" stroke-opacity=".3" stroke-width="1.6"/>
+    <path d="M0 118 C29 118 58 34 72 34 C89 34 122 118 156 118" stroke="#198754" stroke-opacity=".3" stroke-width="1.6"/>
+    <path d="M0 118 C37 118 74 52 92 52 C105 52 130 118 156 118" stroke="#198754" stroke-opacity=".3" stroke-width="1.6"/>
+    <path d="M0 118 C24 118 48 26 60 26 C79 26 118 118 156 118" stroke="#198754" stroke-opacity=".3" stroke-width="1.6"/>
   </g>
 
   <!-- Arrow 1 -->
@@ -50,19 +50,19 @@
   <rect x="500" y="70" width="196" height="188" rx="12" fill="#eafaf1" stroke="#198754" stroke-width="1.5"/>
   <text class="lab" x="598" y="94" text-anchor="middle" fill="#198754">Amplitude + Phase</text>
   <!-- amplitude modes -->
-  <g transform="translate(516,106)">
+  <g transform="translate(516,118)">
     <text class="sm" x="0" y="0" font-size="9">amplitude modes</text>
-    <line x1="0" y1="46" x2="76" y2="46" stroke="#adb5bd" stroke-width="1"/>
-    <path d="M0 46 C24 46 30 14 38 46 C46 46 76 46 76 46" stroke="#198754" stroke-width="1.8"/>
-    <path d="M0 46 C24 46 30 26 38 46 C46 46 76 46 76 46" stroke="#198754" stroke-opacity=".5" stroke-width="1.4"/>
+    <line x1="0" y1="60" x2="86" y2="60" stroke="#adb5bd" stroke-width="1"/>
+    <path d="M0 60 C14 60 27 12 34 12 C44 12 65 60 86 60" stroke="#198754" stroke-width="1.8"/>
+    <path d="M0 60 C14 60 27 26 34 26 C44 26 65 60 86 60" stroke="#198754" stroke-opacity=".5" stroke-width="1.4"/>
   </g>
   <!-- phase warping -->
-  <g transform="translate(608,158)">
+  <g transform="translate(608,150)">
     <text class="sm" x="0" y="0" font-size="9">phase (warps)</text>
-    <line x1="0" y1="52" x2="66" y2="52" stroke="#adb5bd" stroke-width="1"/>
-    <line x1="0" y1="6" x2="0" y2="52" stroke="#adb5bd" stroke-width="1"/>
-    <path d="M0 52 C22 44 44 40 66 6" stroke="#fd7e14" stroke-width="1.6"/>
-    <path d="M0 52 L66 6" stroke="#6c757d" stroke-width="1" stroke-dasharray="3 2"/>
-    <path d="M0 52 C30 30 40 24 66 6" stroke="#fd7e14" stroke-opacity=".5" stroke-width="1.4"/>
+    <line x1="0" y1="66" x2="78" y2="66" stroke="#adb5bd" stroke-width="1"/>
+    <line x1="0" y1="10" x2="0" y2="66" stroke="#adb5bd" stroke-width="1"/>
+    <path d="M0 66 C26 42 52 37 78 10" stroke="#fd7e14" stroke-width="1.6"/>
+    <path d="M0 66 L78 10" stroke="#6c757d" stroke-width="1" stroke-dasharray="3 2"/>
+    <path d="M0 66 C35 25 47 18 78 10" stroke="#fd7e14" stroke-opacity=".5" stroke-width="1.4"/>
   </g>
 </svg>

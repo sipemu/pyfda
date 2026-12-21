@@ -25,6 +25,7 @@ ax.plot(t, X.T, color="#3f51b5", lw=1, alpha=0.5)
 ax.set(title="Bumps varying in amplitude (height) and phase (location)",
        xlabel="t", ylabel="X(t)")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Each bump differs in both its peak height (amplitude) and the horizontal position of its peak (phase). Because the peaks are scattered along the time axis, a pointwise method like ordinary FPCA cannot line them up and would spend components describing the horizontal drift.
@@ -101,6 +102,7 @@ a1.plot(t, mean, color="#dc3545", lw=2.4, label="Karcher mean")
 a1.set(title="Aligned (amplitude only)", xlabel="t", ylabel="X(t)")
 a1.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 In the right panel every bump peaks at the same location as the Karcher mean (red): the horizontal scatter of the left panel has been absorbed into the warping functions, leaving only vertical (amplitude) spread. This is exactly the separation elastic FPCA exploits.
@@ -152,6 +154,7 @@ In the right panel every bump peaks at the same location as the Karcher mean (re
     assert abs(ad - ed) < 1e-10, (ad, ed)
     print(f"amplitude_distance {ad:.6f} == elastic_distance {ed:.6f} "
           f"(|diff| = {abs(ad - ed):.1e})")
+    print("FDARS_FENCE_OK")
     ```
 
 The **warping functions** $\gamma_i$ returned in `gammas` are the phase part -- one monotone map per curve describing how its time axis was stretched to reach the template. A warp bowing above the diagonal advances the peak, one below it delays the peak; the spread of the warps around the identity is the amount of phase variation in the sample.
@@ -179,6 +182,7 @@ ax.set(title="Warping functions $\\gamma_i$ (phase information)",
        xlabel="t", ylabel=r"$\gamma(t)$")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The warps fan out around the diagonal identity (red dashed): curves whose $\gamma$ bows above the diagonal had their peak advanced during alignment, those below had it delayed. The width of this fan is the amount of phase variation in the sample.
@@ -213,16 +217,29 @@ both  = joint_fpca(data, argvals, n_comp=3)  # joint amplitude-phase PCA
 | `scores` | (n, n_comp) | Amplitude scores |
 | `eigenfunctions_f` | (n_comp, m) | Eigenfunctions in the original (function) space |
 | `eigenfunctions_q` | (n_comp, m+1) | Eigenfunctions in SRSF space |
-| `eigenvalues` | (n_comp,) | Variance per component |
-| `cumulative_variance` | (n_comp,) | Cumulative variance fraction |
+| `eigenvalues` | (n_comp,) | Variance per component, in SRSF-space units |
+| `cumulative_variance` | (n_comp,) | Cumulative variance fraction, *relative to the `n_comp` retained components* -- it always reaches 1.0 at component `n_comp` and is not a share of the total variance (see the note on `fpca.md`'s full-denominator PVE) |
 | `mean_q` | (m+1,) | SRSF-space mean |
 
-The modes of amplitude variation, $\hat\mu \pm 2\sqrt{\lambda_k}\,\phi_k$, are plotted in the original function space via `eigenfunctions_f`:
+!!! warning "`eigenfunctions_f` is not on the same scale as `eigenvalues`"
+    `eigenfunctions_f` are the amplitude eigenfunctions mapped back into the original
+    function space from the SRSF (`eigenfunctions_q`) coordinates, but they are **not**
+    $L^2$-normalized there, and `eigenvalues` is reported in the SRSF-space units of
+    `eigenfunctions_q`. Combining them directly as `mean + 2*sqrt(eigenvalues)*eigenfunctions_f`
+    mixes two incompatible scales and can produce modes several times larger than the data
+    itself. To plot interpretable modes of variation in function space, run an ordinary
+    (`fdars.regression.fpca`) FPCA on `aligned_data` instead, as below -- its `rotation` columns
+    are unit-normalized in the same function-space coordinates as the mean.
+
+The modes of amplitude variation, $\hat\mu \pm 2\sqrt{\lambda_k}\,\phi_k$, are best plotted this
+way -- as an ordinary FPCA of the already-aligned curves, which reuses `karcher_mean`'s
+`aligned_data` rather than the raw `eigenfunctions_f`:
 
 ```python exec="1" html="1" source="above"
 import numpy as np
 from docs_fig import fig, render
-from fdars.alignment import vert_fpca, karcher_mean
+from fdars.alignment import karcher_mean
+from fdars.regression import fpca
 
 t = np.linspace(0, 1, 100)
 rng = np.random.default_rng(3)
@@ -232,36 +249,41 @@ X = np.asarray([
     for _ in range(25)
 ])
 
-amp = vert_fpca(X, t, n_comp=3)
-phi = np.asarray(amp["eigenfunctions_f"])         # (n_comp, m)
-lam = np.asarray(amp["eigenvalues"])
-cumvar = np.asarray(amp["cumulative_variance"])
-mean = np.asarray(karcher_mean(X, t)["mean"])     # template in function space
+km = karcher_mean(X, t)
+aligned = np.asarray(km["aligned_data"])
 
-# The function-space eigenfunctions carry a constant (DC) offset from the SRSF
-# inversion; subtract each one's flat-region level so the mode oscillates
-# around the mean instead of sitting on a pedestal.
-phi = phi - np.median(phi, axis=1, keepdims=True)
+# Ordinary (L2-normalized) FPCA of the ALIGNED curves gives modes directly in
+# function space, on the same scale as the mean -- see the warning above for
+# why vert_fpca's own eigenfunctions_f/eigenvalues cannot be combined this way.
+amp = fpca(aligned, t, n_comp=3)
+mean = np.asarray(amp["mean"])
+phi = np.asarray(amp["rotation"])                 # (m, n_comp), L2-normalized
+sv = np.asarray(amp["singular_values"])
+ev = sv ** 2 / (aligned.shape[0] - 1)
+pve = ev / ev.sum()
+
+assert np.abs(mean - np.asarray(km["mean"])).max() < 0.1   # agrees with the Karcher mean
 
 f, ax = fig()
 ax.plot(t, mean, color="#6c757d", lw=1.6, ls="--", label="amplitude mean")
 colors = ["#3f51b5", "#e8710a"]
 for k in range(2):
-    c = 2 * np.sqrt(lam[k])
-    ax.plot(t, mean + c * phi[k], color=colors[k], lw=1.8,
-            label=f"mode {k+1} $\\pm$2 SD")
-    ax.plot(t, mean - c * phi[k], color=colors[k], lw=1.8, ls=":")
-ax.set(title="Amplitude modes of variation (vert_fpca)",
+    c = 2 * np.sqrt(ev[k])
+    ax.plot(t, mean + c * phi[:, k], color=colors[k], lw=1.8,
+            label=f"mode {k+1} $\\pm$2 SD ({pve[k]*100:.0f}%)")
+    ax.plot(t, mean - c * phi[:, k], color=colors[k], lw=1.8, ls=":")
+ax.set(title="Amplitude modes of variation (aligned FPCA)",
        xlabel="t", ylabel="X(t)")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-Both modes keep the peak fixed in time and vary only its height and width -- exactly what "amplitude with phase removed" should look like. Mode 1 mainly raises or lowers the whole bump, while mode 2 adjusts its sharpness, and neither shifts the peak sideways.
+Both modes keep the peak fixed in time and vary only its height and width -- exactly what "amplitude with phase removed" should look like. Mode 1 (86%) mainly raises or lowers the whole bump, while mode 2 (14%) adjusts its sharpness, and neither shifts the peak sideways.
 
 ### Horizontal (phase) FPCA
 
-`horiz_fpca` runs PCA on the **warping functions** -- the phase. Because warping functions live on a curved space (the space of monotone maps), the PCA operates on their *shooting vectors* in the tangent space at the identity warp. Its dict adds phase-specific keys:
+`horiz_fpca` runs PCA on the **warping functions** -- the phase. Because warping functions live on a curved space (the space of monotone maps), the PCA operates on their *shooting vectors* in the tangent space at the Karcher mean warp (`mean_psi`), not at the identity. Its dict adds phase-specific keys:
 
 | Key | Shape | Description |
 |-----|-------|-------------|
@@ -298,6 +320,7 @@ ax.set(title="Phase (warping) eigen-directions (horiz_fpca)",
        xlabel="t", ylabel=r"$\gamma(t)$")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The leading phase direction departs most from the identity warp, describing the dominant pattern of peak timing across the sample; the higher directions add progressively finer timing adjustments. Together they parameterise *when* the feature occurs, independently of its height.
@@ -315,15 +338,15 @@ The leading phase direction departs most from the identity warp, describing the 
 | `horiz_component` | (n_comp, m) | Phase part of each joint mode |
 | `balance_c` | scalar | Amplitude/phase balancing constant |
 
-`joint_fpca` reports a single cumulative-variance curve for the coupled representation. To gauge how much of the sample's total variation is amplitude versus phase, compare the amplitude-space and phase-space eigenvalues directly (from `vert_fpca` and `horiz_fpca`). Here we deliberately use a sample with **large phase variation** (the peak location wanders widely) and only modest amplitude variation, so phase carries roughly half the total variance.
+`joint_fpca` reports a single cumulative-variance curve for the coupled representation. To gauge how much of the sample's total variation is amplitude versus phase, the honest comparison is **not** the `vert_fpca`/`horiz_fpca` eigenvalue sums -- those live in two different, non-comparable coordinate systems (SRSF space and shooting-vector tangent space) -- but how much of the raw cross-sectional (pointwise) variance alignment removes: that removed share *is* the phase contribution, and what alignment leaves behind is amplitude. Here we deliberately use a sample with **large phase variation** (the peak location wanders widely) and only modest amplitude variation, so phase should dominate.
 
 !!! note "`joint_fpca`'s automatic balance"
-    `joint_fpca` chooses `balance_c` itself, as fdasrsf's `jointFPCA` does: the value that minimises the error with which the rank-`n_comp` joint reconstruction reproduces the original SRSFs. The joint components are unit vectors over both blocks, so the squared norm of `horiz_component[k]` is the share of component $k$ that lies in the phase block. That share depends on `balance_c` and on the units of the two blocks, so it is not the amplitude/phase split of the sample's variance; read that from the `vert_fpca` and `horiz_fpca` spectra, as below. (With fdars-core before 0.48.1 the automatic choice collapsed to $c \approx 0$ and the joint modes ignored phase.)
+    `joint_fpca` chooses `balance_c` itself, as fdasrsf's `jointFPCA` does: the value that minimises the error with which the rank-`n_comp` joint reconstruction reproduces the original SRSFs. The joint components are unit vectors over both blocks, so the squared norm of `horiz_component[k]` is the share of component $k$ that lies in the phase block. That share depends on `balance_c` and on the units of the two blocks, so it is not the amplitude/phase split of the sample's variance; read that from the alignment variance reduction below instead. (With fdars-core before 0.48.1 the automatic choice collapsed to $c \approx 0$ and the joint modes ignored phase.)
 
 ```python exec="1" html="1" source="above"
 import numpy as np
 from docs_fig import fig, render
-from fdars.alignment import joint_fpca, vert_fpca, horiz_fpca
+from fdars.alignment import joint_fpca, karcher_mean
 
 t = np.linspace(0, 1, 100)
 rng = np.random.default_rng(3)
@@ -337,28 +360,33 @@ X = np.asarray([
 joint = joint_fpca(X, t, n_comp=3)
 cumvar = np.asarray(joint["cumulative_variance"])
 
-# Genuine amplitude vs phase split from the two elastic spectra.
-amp_ev = np.asarray(vert_fpca(X, t, n_comp=3)["eigenvalues"])
-phase_ev = np.asarray(horiz_fpca(X, t, n_comp=3)["eigenvalues"])
-amp_share = amp_ev.sum() / (amp_ev.sum() + phase_ev.sum())
+# Honest amplitude/phase split: the share of cross-sectional (pointwise)
+# variance that alignment removes IS the phase contribution; what remains
+# after alignment is amplitude.
+aligned = np.asarray(karcher_mean(X, t)["aligned_data"])
+var_orig = X.var(axis=0).mean()
+var_aligned = aligned.var(axis=0).mean()
+phase_share = 1 - var_aligned / var_orig
+amp_share = 1 - phase_share
 
 f, (a0, a1) = fig(1, 2, figsize=(10, 3.8))
 ks = np.arange(1, len(cumvar) + 1)
 a0.plot(ks, cumvar, "o-", color="#6f42c1")
 a0.set(title="Joint FPCA cumulative variance", xlabel="component",
        ylabel="cumulative variance", ylim=(0, 1.02), xticks=ks)
-a1.bar(["amplitude", "phase"], [amp_share, 1 - amp_share],
-       color=["#198754", "#6f42c1"])
-a1.set(title="Amplitude vs phase share of total variance",
+a1.bar(["amplitude\n(after alignment)", "phase\n(removed by alignment)"],
+       [amp_share, phase_share], color=["#198754", "#6f42c1"])
+a1.set(title="Cross-sectional variance: amplitude vs phase",
        ylabel="variance fraction", ylim=(0, 1.0))
 a1.axhline(0.5, ls="--", color="#6c757d", lw=1)
 print(render(f))
 phase_part = (np.asarray(joint["horiz_component"]) ** 2).sum(axis=1)
 print(f"<p>automatic balance_c = {float(joint['balance_c']):.2f}; phase share of joint components 1-3: "
-      f"{', '.join(f'{v:.0%}' for v in phase_part)}; amplitude share of total variance (vert/horiz spectra): {amp_share:.0%}</p>")
+      f"{', '.join(f'{v:.0%}' for v in phase_part)}; phase share of cross-sectional variance (alignment-based): {phase_share:.0%}</p>")
+print("FDARS_FENCE_OK")
 ```
 
-With this phase-rich sample the two blocks are of similar size -- phase accounts for a little more than half the total variation (amplitude about 44 %), exactly the regime where separating amplitude and phase pays off. The joint decomposition puts the first component almost entirely in the phase block (94 %), the second mostly in the amplitude block, and the third again mostly in phase: the joint modes describe how timing and height vary *together*, not how much of each there is.
+With this phase-rich sample, alignment removes about 79 % of the cross-sectional variance -- that removed share is the phase contribution -- leaving about 21 % as genuine amplitude variation once the curves are aligned, exactly the regime where separating amplitude and phase pays off. The joint decomposition puts the first component almost entirely in the phase block (94 %), the second mostly in the amplitude block (39 % phase), and the third again mostly in phase (79 %): the joint modes describe how timing and height vary *together*, not how much of each there is.
 
 ## Contrast with ordinary FPCA
 
@@ -371,20 +399,25 @@ from fdars.regression import fpca
 from fdars.alignment import vert_fpca
 
 t = np.linspace(0, 1, 100)
+n = 25
 rng = np.random.default_rng(3)
 X = np.asarray([
     (1.0 + 0.25 * rng.standard_normal()) *
     np.exp(-((t - (0.5 + 0.12 * rng.standard_normal())) ** 2) / 0.01)
-    for _ in range(25)
+    for _ in range(n)
 ])
 
-# Ordinary FPCA cumulative variance
-sv = np.asarray(fpca(X, t, n_comp=5)["singular_values"])
-ev = sv ** 2 / (X.shape[0] - 1)
-pve_ord = np.cumsum(ev) / ev.sum()
+# Ordinary FPCA cumulative variance -- full-rank denominator (total variance),
+# not just the 5 displayed components (which would always reach 1.0 at k=5
+# regardless of how much variance those 5 explain).
+sv_full = np.asarray(fpca(X, t, n_comp=n - 1)["singular_values"])
+ev_full = sv_full ** 2 / (n - 1)
+pve_ord = (np.cumsum(ev_full) / ev_full.sum())[:5]
 
-# Amplitude (elastic) FPCA cumulative variance
-pve_amp = np.asarray(vert_fpca(X, t, n_comp=5)["cumulative_variance"])
+# Amplitude (elastic) FPCA cumulative variance -- same full-rank treatment.
+amp_full = vert_fpca(X, t, n_comp=n - 1)
+ev_amp_full = np.asarray(amp_full["eigenvalues"])
+pve_amp = (np.cumsum(ev_amp_full) / ev_amp_full.sum())[:5]
 
 ks = np.arange(1, len(pve_ord) + 1)
 f, ax = fig()
@@ -396,9 +429,10 @@ ax.set(title="Cumulative variance: ordinary vs elastic amplitude FPCA",
        ylim=(0, 1.02))
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The green amplitude-FPCA curve rises far more steeply than the blue ordinary-FPCA curve, reaching the 95 % line in fewer components. Ordinary FPCA wastes components encoding the horizontal misalignment, whereas aligning first concentrates almost all amplitude variance into the first mode.
+The green amplitude-FPCA curve rises far more steeply than the blue ordinary-FPCA curve: against the full-variance denominator, amplitude FPCA already passes 95 % by the second component (98.1 %), while ordinary FPCA is still below 95 % at four components (93.7 %) and only crosses it at the fifth (97.2 %). Ordinary FPCA wastes components encoding the horizontal misalignment, whereas aligning first concentrates almost all amplitude variance into the first mode.
 
 !!! note "When to reach for elastic FPCA"
     If a functional boxplot or a plot of the raw curves shows features (peaks, zero-crossings) drifting horizontally between observations, ordinary FPCA will mix that phase variation into its amplitude components. Separating the two with `vert_fpca` / `horiz_fpca` yields interpretable, low-dimensional summaries of *what* varies (amplitude) and *when* it varies (phase).

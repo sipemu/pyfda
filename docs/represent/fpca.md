@@ -58,8 +58,14 @@ X = np.asarray(simulate(n=60, argvals=t, n_basis=5, efun_type="fourier", seed=7)
 res = fpca(X, t, n_comp=3)
 mean = np.asarray(res["mean"])
 rot = np.asarray(res["rotation"])
-sv = np.asarray(res["singular_values"])
-ev = sv ** 2 / (X.shape[0] - 1)
+
+# Full-rank fpca() call to get the proportion-of-variance-explained denominator
+# from the TOTAL variance, not just the 3 retained components (the latter
+# would always sum to 100% regardless of how much variance those 3 explain).
+full = fpca(X, t, n_comp=X.shape[0] - 1)
+ev_full = np.asarray(full["singular_values"]) ** 2 / (X.shape[0] - 1)
+pve_full = ev_full / ev_full.sum()
+ev = ev_full[:3]
 
 f, (a0, a1) = fig(1, 2, figsize=(10, 3.8))
 a0.plot(t, X.T, color="#3f51b5", lw=0.8, alpha=0.25)
@@ -69,15 +75,16 @@ a0.legend()
 
 for k in range(3):
     a1.plot(t, mean + 2 * np.sqrt(ev[k]) * rot[:, k], lw=1.8,
-            label=f"$\\phi_{{{k+1}}}$ ({ev[k]/ev.sum()*100:.0f}%)")
+            label=f"$\\phi_{{{k+1}}}$ ({pve_full[k]*100:.0f}%)")
 a1.plot(t, mean, color="#6c757d", lw=1.2, ls="--", label="mean")
 a1.set(title="Modes of variation $\\hat\\mu + 2\\sqrt{\\lambda_k}\\,\\phi_k$",
        xlabel="t", ylabel="X(t)")
 a1.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The mean (red) traces the average sine-like shape; each mode curve departs from it by a smooth wiggle whose amplitude is set by $\sqrt{\lambda_k}$. The first mode carries the largest share of the variance and departs most from the mean, while higher modes add progressively finer, lower-energy oscillations.
+The simulation is centred, so the mean (red) is close to flat at zero relative to the curves' own spread; each mode curve departs from it by a smooth wiggle whose amplitude is set by $\sqrt{\lambda_k}$. The first mode carries the largest share of the variance (51%) and departs most from the mean, while higher modes add progressively finer, lower-energy oscillations.
 
 ## Quick start
 
@@ -121,12 +128,16 @@ from docs_data import load_growth
 from fdars.regression import fpca
 
 age, X, meta = load_growth()          # X: (93, 31) height curves
+n = X.shape[0]
 res = fpca(X, age, n_comp=4)
 mean = np.asarray(res["mean"])
 rot = np.asarray(res["rotation"])
-sv = np.asarray(res["singular_values"])
-ev = sv ** 2 / (X.shape[0] - 1)
-pve = ev / ev.sum()
+
+# Full-rank call so the PVE denominator is the TOTAL variance, not just the
+# variance of the 4 retained components (which would always sum to 100%).
+full = fpca(X, age, n_comp=n - 1)
+ev_full = np.asarray(full["singular_values"]) ** 2 / (n - 1)
+pve = ev_full / ev_full.sum()
 
 f, (a0, a1) = fig(1, 2, figsize=(11, 3.8))
 a0.plot(age, X.T, color="#3f51b5", lw=0.7, alpha=0.35)
@@ -135,15 +146,16 @@ a0.set(title="93 growth curves and their mean", xlabel="age (years)",
        ylabel="height (cm)")
 a0.legend()
 
-# Print the variance breakdown of the first four components.
+# Print the variance breakdown of the first four components (full denominator).
 report = "  ".join(f"PC{k+1}: {pve[k]*100:.1f}%" for k in range(4))
 a1.bar(np.arange(1, 5), pve[:4] * 100, color="#3f51b5")
 a1.set(title="Variance explained", xlabel="component",
        ylabel="% variance", xticks=[1, 2, 3, 4])
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The first component alone explains about 82 % of the variance and the first two about 96 %. Plotting each mode as $\hat\mu(t) \pm 2\sqrt{\lambda_k}\,\phi_k(t)$ makes their meaning concrete:
+The first component alone explains about 81 % of the variance and the first two about 94.5 %. Plotting each mode as $\hat\mu(t) \pm 2\sqrt{\lambda_k}\,\phi_k(t)$ makes their meaning concrete:
 
 ```python exec="1" html="1" source="above"
 import numpy as np
@@ -152,11 +164,16 @@ from docs_data import load_growth
 from fdars.regression import fpca
 
 age, X, meta = load_growth()
+n = X.shape[0]
 res = fpca(X, age, n_comp=3)
 mean = np.asarray(res["mean"])
 rot = np.asarray(res["rotation"])
-ev = np.asarray(res["singular_values"]) ** 2 / (X.shape[0] - 1)
-pve = ev / ev.sum()
+
+# Full-rank call for the PVE denominator (total variance), as above.
+full = fpca(X, age, n_comp=n - 1)
+ev_full = np.asarray(full["singular_values"]) ** 2 / (n - 1)
+pve = ev_full / ev_full.sum()
+ev = ev_full[:3]
 
 f, axes = fig(1, 3, figsize=(13, 3.6), sharey=True)
 for k, ax in enumerate(axes):
@@ -169,13 +186,14 @@ for k, ax in enumerate(axes):
         ax.set_ylabel("height (cm)")
         ax.legend(fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 **PC1** shifts the whole curve up or down -- it is the *overall height* mode. **PC2** raises the curve at young ages while lowering it later (or vice versa): the *growth-timing* mode, distinguishing early from late maturers. **PC3** captures subtler shape variation around the pubertal spurt.
 
 ### Score plot
 
-FPC scores place each curve as a point in $\mathbb{R}^K$. Because PC1 encodes overall height, colouring the score plot by sex confirms the interpretation: boys, who are taller on average by the end of the study, sit at higher PC1. In fact the cleanest separation here is *vertical*: PC2 (growth timing) splits the sexes almost completely -- girls sit above the axis and boys below it, a roughly 1.6 SD gap in mean PC2 score -- reflecting girls' earlier growth spurt, while the PC1 (height) distributions still overlap substantially at this age range.
+FPC scores place each curve as a point in $\mathbb{R}^K$. Because PC1 encodes overall height, colouring the score plot by sex confirms the interpretation: boys, who are taller on average by the end of the study, sit at higher PC1. In fact the cleanest separation here is *vertical*: PC2 (growth timing) splits the sexes almost completely -- boys sit above the axis and girls below it, a roughly 1.6 SD gap in mean PC2 score -- reflecting girls' earlier growth spurt, while the PC1 (height) distributions still overlap substantially at this age range.
 
 ```python exec="1" html="1" source="above"
 import numpy as np
@@ -200,9 +218,10 @@ ax.set(title="FPC score plot, coloured by sex",
        ylabel="PC2 score (growth timing)")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-Boys and girls separate cleanly along PC2 rather than PC1: the vertical spread reflects growth timing, whereas the horizontal (overall-height) axis still overlaps at these ages. A curve high on PC2 belongs to an early maturer, and one low on PC2 to a late maturer.
+Boys and girls separate cleanly along PC2 rather than PC1: the vertical spread reflects growth timing, whereas the horizontal (overall-height) axis still overlaps at these ages. Since $\phi_2$ is negative over ages 8-13 and positive by age 18, a curve high on PC2 belongs to a *late* maturer (shorter than average early on, catching up later), and one low on PC2 to an *early* maturer -- consistent with girls' earlier growth spurt.
 
 ## Variance explained and scree plots
 
@@ -227,11 +246,17 @@ from fdars.simulation import simulate
 from fdars.regression import fpca
 
 t = np.linspace(0, 1, 150)
+# n_basis=5 makes this simulation exactly rank 5: the 6th and later eigenvalues
+# are numerically zero, so the scree plot and PVE curve below show what that
+# looks like -- a textbook case where the "elbow" is simply the true rank.
 X = np.asarray(simulate(n=80, argvals=t, n_basis=5, efun_type="fourier", seed=7))
 sv = np.asarray(fpca(X, t, n_comp=8)["singular_values"])
 ev = sv ** 2 / (X.shape[0] - 1)
 pve = np.cumsum(ev) / ev.sum()
 ks = np.arange(1, len(ev) + 1)
+
+assert ev[5:].max() < 1e-20, ev[5:]          # rank-5: nothing left after k=5
+assert pve[3] < 0.95 <= pve[4], pve           # 95% crossed only at k=5, not earlier
 
 f, (a0, a1) = fig(1, 2, figsize=(10, 3.8))
 a0.bar(ks, ev, color="#3f51b5")
@@ -243,9 +268,10 @@ a1.set(title="Cumulative variance explained", xlabel="Number of components",
        ylabel="PVE", ylim=(0, 1.02))
 a1.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The eigenvalues drop steeply after the first one or two components and then flatten into a long low tail, so the scree plot's elbow sits at $K=2$. The cumulative curve confirms this: it crosses the 95 % line within the first few components, meaning almost all sample variability is captured by a handful of modes.
+This simulation has only 5 non-degenerate Fourier basis functions behind it, so it is exactly rank 5: the eigenvalues decline steadily across all five non-zero components (1.05, 0.46, 0.31, 0.25, 0.19) and then drop to numerical zero. There is no sharp early elbow here -- the scree plot flattens only once the true rank is exhausted, at $K=5$ -- and the cumulative curve reaches 95 % only at that same point (92 % at $K=4$), not within "the first few" components. A real dataset with a smoothly decaying spectrum (like the growth curves above) typically shows a much earlier elbow; this synthetic example instead illustrates the limiting case where the elbow position is set by the data's true dimensionality.
 
 ## Reconstruction and denoising
 
@@ -282,6 +308,7 @@ ax.set(title="FPCA denoising: 2-component reconstruction",
        xlabel="age (years)", ylabel="height (cm)")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The two-component reconstructions (blue) pass smoothly through the observed points (grey) for all three children, tracking the overall level and the pubertal bend while ignoring the small measurement jitter between adjacent ages. This is FPCA acting as a denoiser: the noise lives in the discarded higher components.
@@ -328,11 +355,10 @@ errs = [np.mean((X - (mean + scores[:, :K] @ rot[:, :K].T)) ** 2)
         for K in range(1, 6)]
 assert all(errs[i] > errs[i + 1] for i in range(len(errs) - 1)), errs
 print("reconstruction MSE by K:", [f"{e:.3f}" for e in errs])
+print("FDARS_FENCE_OK")
 ```
 
 All three printouts confirm the theory numerically: the Gram matrix equals the identity to machine precision, the PVE vector sums to one, and the reconstruction MSE falls monotonically as components are added.
-
-    All three printouts confirm the theory numerically: the Gram matrix equals the identity to machine precision, the PVE vector sums to one, and the reconstruction MSE falls monotonically as components are added.
 
 ## FPCA for dimension reduction
 
@@ -384,9 +410,10 @@ ax.set(title="k-means clusters in FPC score space",
        xlabel="PC1 score", ylabel="PC2 score")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The three k-means clusters occupy distinct regions of the PC1-PC2 plane, confirming that the low-dimensional score summary preserves enough structure for ordinary multivariate clustering. The separation runs mainly along PC1 and PC2, i.e. the height and growth-timing modes are what distinguish the groups.
+Cluster 2 (PC1 > 20, the tallest curves) separates cleanly from the other two, but clusters 1 and 3 share a substantial PC1 range and overlap on PC2; k-means is partitioning mainly by the height axis, with growth timing contributing less to the split. This still confirms that the low-dimensional score summary preserves enough structure for ordinary multivariate clustering to find groups along the height and growth-timing modes.
 
 ## Depth-style outlier scoring in PC space
 
@@ -423,6 +450,7 @@ ax.set(title="Growth curves shaded by distance from the PC centre",
        xlabel="age (years)", ylabel="height (cm)")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The most opaque curves -- those with the largest standardized PC distance, highlighted in red -- sit at the extremes of the height/timing envelope, while the faint central curves are the most typical. The Mahalanobis-style score thus flags exactly the peripheral growth trajectories as candidate outliers.
@@ -486,7 +514,7 @@ result_smooth = fpca(np.asarray(smooth["fitted"]), age, n_comp=4)
 
 ## FPCA vs classical PCA
 
-On discretized curves FPCA is mathematically equivalent to classical PCA of the data matrix -- the difference is entirely in interpretation and in the option to regularize.
+On discretized curves with uniform grid weights, FPCA is mathematically equivalent to classical PCA of the data matrix -- the difference is entirely in interpretation and in the option to regularize. With non-uniform quadrature weights (e.g. an irregular age grid like the growth data), FPCA instead solves the weighted generalized eigenproblem $\int C(s,t)\phi_k(s)\,ds = \lambda_k\phi_k(t)$ against the `weights` returned above, which classical unweighted PCA does not.
 
 | Aspect | Classical PCA | Functional PCA |
 |--------|---------------|----------------|

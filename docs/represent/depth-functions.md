@@ -26,6 +26,7 @@ ax.set(title="30 curves shaded by modified band depth",
        xlabel="t", ylabel="X(t)")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The opacity encodes depth: the boldest curve (orange) is the deepest one, the functional median, and it threads through the middle of the bundle. The faint curves at the top and bottom edges have the lowest depth -- they are the peripheral, potentially outlying trajectories.
@@ -81,6 +82,7 @@ d_shallow = l2(X[np.argmin(depth)])
 assert d_deep < d_shallow, (d_deep, d_shallow)
 print(f"median curve dist to pointwise median {d_deep:.3f} "
       f"<< shallowest {d_shallow:.3f}")
+print("FDARS_FENCE_OK")
 ```
 
 The printout shows all three measures return values inside $[0,1]$, and the deepest curve lands several times closer to the pointwise median than the shallowest -- concrete confirmation of the maximality-at-center property.
@@ -206,6 +208,25 @@ Similar to random projection depth but uses Tukey (halfspace) depth for each uni
 
 ---
 
+### Random Projection Depth with Derivatives (RPD)
+
+```python
+from fdars.depth import random_projection_deriv_1d
+
+depths = random_projection_deriv_1d(data, ref_data, argvals=None, n_proj=50, n_deriv=1, seed=None)
+```
+
+Projects both the curves and their derivatives onto random directions and combines the resulting univariate depths, matching R's `depth(method = "RPD")`. Because it folds in derivative information, it is more sensitive to shape differences that leave the raw curve values similar. 1D only -- there is no `_2d` counterpart.
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `argvals` | `None` | Evaluation points; if `None`, uses a uniform grid on $[0, 1]$ |
+| `n_proj` | `50` | Number of random projections |
+| `n_deriv` | `1` | Derivative order to include |
+| `seed` | `None` | RNG seed for reproducible projections |
+
+---
+
 ### Modal Depth
 
 ```python
@@ -272,7 +293,7 @@ A kernelized version of functional spatial depth that adds local weighting. Usef
 
 ## 2D variants for surfaces
 
-All depth measures that support surfaces (bivariate functional data) have `_2d` counterparts:
+Six of the ten measures above have `_2d` counterparts for bivariate functional data (surfaces):
 
 ```python
 from fdars.depth import (
@@ -285,7 +306,14 @@ from fdars.depth import (
 )
 ```
 
+`band`, `modified_band`, `modified_epigraph_index`, and `random_projection_deriv` are 1D-only --
+calling `Fdata.depth(method, ...)` with one of these on 2D data raises a `ValueError` listing the
+methods that are actually available for surfaces.
+
 For 2D data, `data` and `ref_data` are still 2D NumPy arrays of shape `(n, m)`, where each row is a flattened surface observed on a product grid.
+
+!!! note "`functional_spatial_2d` drops the `argvals` parameter"
+    Unlike its 1D counterpart, `functional_spatial_2d(data, ref_data)` takes no `argvals` argument at all. `Fdata.depth("functional_spatial", ...)` passes `argvals` automatically for 1D data where the native function accepts it (`functional_spatial`, `kernel_functional_spatial`, `random_projection_deriv`), but has nothing to pass for the 2D variant.
 
 ## Comparison table
 
@@ -297,6 +325,7 @@ For 2D data, `data` and `ref_data` are still 2D NumPy arrays of shape `(n, m)`, 
 | Modified Epigraph | Fast | Good (magnitude) | Low | -- |
 | Random Projection | Moderate | Good | Moderate | `n_proj` |
 | Random Tukey | Moderate | Very good | Moderate | `n_proj` |
+| Random Projection + Deriv. (RPD) | Moderate | Good | High | `n_proj`, `n_deriv` |
 | Modal | Moderate | Excellent | High | `h` |
 | Functional Spatial | Moderate | Good | Moderate | `argvals` |
 | Kernel Func. Spatial | Moderate | Very good | High | `argvals`, `h` |
@@ -310,7 +339,7 @@ For 2D data, `data` and `ref_data` are still 2D NumPy arrays of shape `(n, m)`, 
 
 ## How the measures respond to magnitude vs shape outliers
 
-A useful stress test is a clean sample of curves with two deliberately planted anomalies: a **magnitude** outlier (the same shape, shifted vertically) and a **shape** outlier (a different frequency at the same level). A good depth assigns low values to both. The panel below runs seven measures on such a sample and marks the two outliers -- every method flags the magnitude outlier hard, while the pointwise measures (FM, MEI) are comparatively lenient on the shape outlier and the derivative/projection-aware ones separate it better.
+A useful stress test is a clean sample of curves with two deliberately planted anomalies: a **magnitude** outlier (the same shape, shifted vertically) and a **shape** outlier (a different frequency at the same level). A good depth assigns low values to both, but not every measure does so the same way. The panel below runs seven measures on such a sample and marks the two outliers; the printed values below the figure give the exact numbers for this run (`RP` and `RT` use unseeded random projections, so their numbers move slightly run to run).
 
 ```python exec="1" html="1" source="above"
 import numpy as np
@@ -352,9 +381,13 @@ axes[-1].axis("off")
 axes[-1].legend(handles=[Patch(color=color[k], label=k)
     for k in ("normal", "magnitude", "shape")], loc="center")
 print(render(f))
+for name, dep in methods.items():
+    print(f"{name:6s} magnitude={dep[-2]:.3f}  shape={dep[-1]:.3f}  "
+          f"median(normal)={np.median(dep[:-2]):.3f}")
+print("FDARS_FENCE_OK")
 ```
 
-Across all seven panels the red bar (magnitude outlier) is driven to near-zero depth -- every measure catches a vertical shift easily. The orange bar (shape outlier) is where they differ: the pointwise measures FM and MEI leave it only mildly shallow, while the projection- and band-based measures (RP, RT, BD) push it much lower, confirming that shape anomalies need projection- or band-aware depths.
+Every measure ranks the magnitude outlier (red) low, but not always uniquely so: FM, MBD, MEI and RP push it close to the bottom of the sample, while BD and (depending on its random projections) RT sometimes tie it with several ordinary curves instead of isolating it outright. The shape outlier (orange) is where the measures diverge more sharply. FM and MBD rank it among the shallowest handful of curves -- a frequency change still perturbs the pointwise rank at many grid points. MEI, which is an epigraph index rather than a depth, barely reacts, because the curve sits above the bulk for part of the domain and below it for the rest, and the two nearly cancel; a *one-sided* downward shape change would instead push MEI toward 1. Modal depth is the most striking miss: it scores the shape outlier close to the bulk, because its kernel responds to the raw pointwise $L^2$ distance between curves, which a same-amplitude frequency change does not increase as much as a magnitude shift does. BD and RT typically tie the shape outlier with part of the normal bulk rather than separating it cleanly.
 
 ## Depth-weighted robust mean
 
@@ -388,13 +421,17 @@ ax.set(title="A single outlier lifts the plain mean; depth weighting resists it"
        xlabel="t", ylabel="X(t)")
 ax.legend()
 print(render(f))
+truth = np.sin(2 * np.pi * t)
+print(f"max |simple_mean - truth|   = {np.max(np.abs(simple_mean - truth)):.3f}")
+print(f"max |weighted_mean - truth| = {np.max(np.abs(weighted_mean - truth)):.3f}")
+print("FDARS_FENCE_OK")
 ```
 
-The plain black mean is visibly lifted off the true green signal by the single magnitude outlier, whereas the depth-weighted blue mean stays glued to the truth. Because the outlier receives near-zero depth, it contributes almost nothing to the weighted average.
+The plain black mean picks up a modest but real lift from the single magnitude outlier -- its worst-case deviation from the true green signal is about twice that of the depth-weighted blue mean, which stays closer to the truth throughout. The effect here is a persistent gap rather than a dramatic jump, because one outlier among forty curves only pulls the plain average so far; the outlier receives a near-zero depth weight, so it contributes almost nothing to the weighted average.
 
 ## Complete example: functional median and depth-based ordering
 
-Three depth measures on one contaminated sample give three depth *orderings*. Colouring every curve by its depth (bright = deep) and dashing the two shallowest shows that all three agree on the injected outliers, but the exact ranking of the merely-peripheral curves differs between measures.
+Three depth measures on one contaminated sample give three depth *orderings*. Colouring every curve by its depth (bright = deep) and dashing the two shallowest shows that all three reliably agree on the injected outliers, but the exact ranking of the merely-peripheral curves -- including which curve is *deepest* -- can differ between measures.
 
 ```python exec="1" html="1" source="above"
 import numpy as np
@@ -427,13 +464,16 @@ for ax, depths, name in zip(axes, [depths_mbd, depths_fm, depths_rt],
     ax.set(title=name, xlabel="t")
     ax.legend(fontsize=8)
 print(render(f))
+print(f"median by MBD=#{int(np.argmax(depths_mbd))}  "
+      f"FM=#{int(np.argmax(depths_fm))}  RT=#{int(np.argmax(depths_rt))}")
+print("FDARS_FENCE_OK")
 ```
 
-All three measures pick the same red median curve in the centre of the bundle and dash the same two injected outliers, so the deepest and shallowest curves are robust to the choice of depth. The colour gradient of the intermediate curves differs slightly, reflecting how each measure trades off magnitude against shape.
+MBD and Fraiman-Muniz agree on the median curve in the centre of the bundle, and all three measures dash the same two injected outliers, so the *shallowest* curves are robust to the choice of depth. Random Tukey's own median pick is less stable: it uses unseeded random projections, so across runs it sometimes lands on the same curve as MBD/FM and sometimes on a different, nearby curve that is itself only marginally less deep by every measure -- see the printed indices below the figure for this run. The colour gradient of the intermediate curves differs slightly between panels, reflecting how each measure trades off magnitude against shape.
 
 ## Modal depth and the bandwidth `h`
 
-Modal depth is the one measure with a free tuning knob, the kernel bandwidth $h$. Sweeping $h$ shows its effect directly: a small bandwidth makes the depth ranking sharp and local (only near-identical curves count as deep), while a large bandwidth flattens the ranking until almost every curve looks equally central.
+Modal depth is the one measure with a free tuning knob, the kernel bandwidth $h$. Sweeping $h$ shows the effect is **not monotone**: too small a bandwidth is just as flattening as too large a one, and the sharpest ranking sits in between.
 
 ```python exec="1" html="1" source="above"
 import numpy as np
@@ -446,17 +486,22 @@ X = np.asarray(simulate(n=40, argvals=t, n_basis=6, efun_type="fourier", seed=3)
 X[0] += 2.5                                       # a clear outlier
 
 f, ax = fig(figsize=(7, 4))
+floors = {}
 for h in (0.25, 0.5, 1.0, 2.0):
     d = np.asarray(modal_1d(X, X, h=h))
     d = d / d.max()                               # normalize to compare shapes
+    floors[h] = float(d.min())
     ax.plot(np.sort(d)[::-1], lw=1.8, label=f"h = {h}")
 ax.set(title="Sorted modal depth for increasing bandwidth h",
        xlabel="rank (deep -> shallow)", ylabel="depth (normalized)")
 ax.legend()
 print(render(f))
+for h, floor in floors.items():
+    print(f"h={h}: normalized depth floor (outlier) = {floor:.3f}")
+print("FDARS_FENCE_OK")
 ```
 
-Small bandwidths give a steep curve -- depth falls off quickly from the mode, so only a few curves score high and the outlier is sharply isolated. As $h$ grows the curve flattens toward a constant, the classic under-resolved regime where every curve looks equally deep and outliers stop standing out.
+The floor values printed below the figure show the non-monotone pattern directly: the smallest bandwidth ($h=0.25$) gives the *flattest* curve, not the steepest -- with so little kernel mass reaching beyond self-similarity, almost every curve (including the outlier) scores close to the same ceiling value, and the ranking carries little information. The sharpest, most informative ranking appears at the intermediate $h=0.5$-$1.0$ values, where the outlier is clearly isolated at the bottom. As $h$ grows further (to $2.0$ here), the kernel becomes so wide that distant and nearby curves contribute similar mass again, and the ranking flattens a second time from the opposite direction.
 
 ## Depth for outlier detection
 
@@ -495,11 +540,12 @@ robust_mean = np.average(fd.data, axis=0, weights=weights)
 | `modified_epigraph_index_1d(data, ref_data)` | -- | Epigraph-based depth |
 | `random_projection_1d(data, ref_data, n_proj)` | `n_proj=50` | Averaged projected depth |
 | `random_tukey_1d(data, ref_data, n_proj)` | `n_proj=50` | Projected Tukey halfspace depth |
+| `random_projection_deriv_1d(data, ref_data, argvals, n_proj, n_deriv, seed)` | `n_proj=50, n_deriv=1` | Projection depth combining curve and derivative (RPD) |
 | `modal_1d(data, ref_data, h)` | `h=1.0` | Kernel-based modal depth |
 | `functional_spatial_1d(data, ref_data, argvals)` | `argvals=None` | Spatial sign depth |
 | `kernel_functional_spatial_1d(data, ref_data, argvals, h)` | `argvals`, `h=1.0` | Kernelized spatial depth |
 
-All `_1d` variants have `_2d` counterparts for surface data, imported from the same `fdars.depth` module.
+Six of these ten `_1d` functions -- `fraiman_muniz`, `modal`, `random_projection`, `random_tukey`, `functional_spatial`, `kernel_functional_spatial` -- have `_2d` counterparts for surface data, imported from the same `fdars.depth` module. `band`, `modified_band`, `modified_epigraph_index`, and `random_projection_deriv` are 1D-only.
 
 ## New depth measures (v6.0)
 
@@ -512,10 +558,10 @@ All `_1d` variants have `_2d` counterparts for surface data, imported from the s
 | `"hypograph_index"` | Proportion of sample curves **below** the reference curve at each point, averaged over the domain | — |
 | `"modified_hypograph_index"` | Hypograph index smoothed by weighting near-boundary points less | — |
 | `"epigraph_index"` | Proportion of sample curves **above** the reference curve, averaged over the domain | — |
-| `"half_region"` | Proportion of time the reference curve lies within the hypograph **or** epigraph of each sample curve, maximised | — |
+| `"half_region"` | The smaller of the epigraph index and the hypograph index -- central curves score high on both sides at once; a curve that escapes to one side is capped by whichever index it violates | — |
 | `"modified_half_region"` | Half-region depth with a modified (smoothed) boundary treatment | — |
 | `"extremal"` | Proportion of the sample that is at least as extreme as the reference curve in every direction | — |
-| `"extreme_rank_length"` | Extreme-rank-length depth: length of time spent inside the central band weighted by rank | — |
+| `"extreme_rank_length"` | Extreme-rank-length depth: curves are ordered by lexicographic comparison of their sorted, two-sided pointwise-rank vectors -- a curve whose most-extreme per-time-point ranks stay extreme the longest is ranked least central | — |
 | `"l_infinity"` | $L^\infty$ depth: closeness to the sample maximum deviation, rescaled to $[0,1]$ | — |
 | `"total_variation"` | Proportion of time a reference curve's derivative stays within the sample derivative band | — |
 
@@ -547,11 +593,15 @@ new_methods = [
 ]
 for method in new_methods:
     d = np.asarray(functional_depth(X, method=method))
-    print(f"{method:<28s}  outlier_rank={np.argsort(d)[0]}  min={d.min():.3f}")
+    # argmin(d) is the index of whichever curve is shallowest overall, not
+    # necessarily curve 0 -- print both so the asymmetry below is traceable.
+    argmin_idx = int(np.argsort(d)[0])
+    rank_of_0 = int((d < d[0]).sum())          # how many curves are shallower than curve 0
+    print(f"{method:<28s}  argmin={argmin_idx}  rank_of_0={rank_of_0}/{len(d)}  min={d.min():.3f}")
 print("FDARS_FENCE_OK")
 ```
 
-All methods assign low depth to the planted magnitude outlier (index 0), though the exact ranking of borderline curves differs between measures. The `epigraph_index` assigns low depth to a curve **above** the bulk, whereas `hypograph_index` assigns low depth to a curve **below** — the asymmetry is intentional and method-accurate.
+The planted magnitude outlier is curve 0, shifted up by `+2.5`. `epigraph_index` and `half_region` assign it the single lowest depth (`rank_of_0=0`), and most of the other new methods also place it decisively in the shallow half of the sample. The two exceptions are `hypograph_index` and `modified_hypograph_index`: both score curve 0 among the *deepest* curves instead (`rank_of_0` near the top of the 25-curve sample), because the hypograph index rewards curves with many others **below** them -- exactly what an upward shift produces. This is the same asymmetry described above: `epigraph_index` catches a curve pushed **above** the bulk, `hypograph_index` catches one pushed **below** it, and curve 0 was shifted in the direction `hypograph_index` is blind to.
 
 ## References
 

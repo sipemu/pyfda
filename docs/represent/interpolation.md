@@ -18,7 +18,16 @@ $$
 \hat{X}_i(\tau) \;=\; \sum_{j=1}^{K} c_{ij}\,B_j^{(k)}(\tau), \quad \tau \in [t_1, t_m],
 $$
 
-where the coefficients $\mathbf{c}_i$ are the B-spline fit through the observed $m$ points. This is exact interpolation, not smoothing -- the fitted curve passes through all observed values.
+where the coefficients $\mathbf{c}_i$ are a least-squares B-spline fit to the observed $m$ points -- not an exact interpolant. For most datasets the fit tracks the observed values very closely (sub-percent deviation), but it is not guaranteed to pass through them exactly.
+
+!!! warning "Cubic order can blow up on irregular grids ([sipemu/fdars#110](https://github.com/sipemu/fdars/issues/110))"
+    With the default `order=4` (cubic), `spline_interpolate` and `spline_interpolate_with_policy`
+    can produce huge spurious excursions -- hundreds of thousands of units -- when the evaluation
+    grid `argvals` changes spacing abruptly (e.g. the Berkeley growth data, which samples every
+    0.25 years up to age 2 and then yearly). `Fdata.upsample` / `downsample` / `resample` inherit
+    the same default and are affected too. Until this is fixed upstream, use a lower `order`
+    (`order=2` is stable on this page's data) or a uniform evaluation grid, and always sanity-check
+    the output range against the input range before trusting an interpolated result.
 
 ## ExtrapolationPolicy
 
@@ -46,6 +55,8 @@ The base `spline_interpolate` raises `ValueError` when any query point falls out
 The fence below upsamples the Berkeley Growth Study height curves from the 31 original age
 points onto a fine grid of 200 points, demonstrating both in-domain interpolation and the
 `"boundary"` policy for safe handling of a query grid that slightly overshoots the data range.
+The growth ages are irregularly spaced (0.25-year steps to age 2, yearly after), so `order=2`
+is used here rather than the `order=4` default -- see the warning above.
 
 ```python exec="1" html="1" source="above"
 import numpy as np
@@ -58,16 +69,18 @@ rng = np.random.default_rng(0)
 # Load growth data: 93 children × 31 age points (ages 1–18)
 age, X, meta = load_growth()
 
-# Upsample onto a fine grid — boundary policy safely clamps any tiny overshoots
+# Upsample onto a fine grid — boundary policy safely clamps any tiny overshoots.
+# order=2 (not the order=4 default): cubic blows up on this irregular grid (fdars#110).
 query = np.linspace(age[0], age[-1], 200)
 X_fine = spline_interpolate_with_policy(
-    X, age, query, policy="boundary", order=4
+    X, age, query, policy="boundary", order=2
 )
+assert X_fine.max() < 1.2 * X.max() and X_fine.min() > 0, "interpolated range should track the data range"
 
 # Also demonstrate fill policy: query slightly beyond domain → filled with 0
 query_wide = np.linspace(age[0] - 0.5, age[-1] + 0.5, 220)
 X_fill = spline_interpolate_with_policy(
-    X, age, query_wide, policy="fill", fill_value=0.0, order=4
+    X, age, query_wide, policy="fill", fill_value=0.0, order=2
 )
 
 f, (a0, a1) = fig(1, 2, figsize=(11, 4.0))
@@ -102,7 +115,7 @@ print("Interpolated shape:", X_fine.shape, " FDARS_FENCE_OK")
 
 ## Resampling convenience methods
 
-`Fdata.resample()`, `Fdata.upsample()`, and `Fdata.downsample()` are thin wrappers that build a uniform evaluation grid over the current `rangeval` and delegate to `Fdata.interpolate()` — no new numerics, just grid construction.  The default `policy="boundary"` is chosen because the uniform linspace endpoints coincide with the domain edges, so boundary safely handles floating-point edge cases where the computed endpoint barely overshoots the domain.
+`Fdata.resample()`, `Fdata.upsample()`, and `Fdata.downsample()` are thin wrappers that build a uniform evaluation grid over the current `rangeval` and delegate to `Fdata.interpolate()` — no new numerics, just grid construction.  The default `policy="boundary"` is chosen because the uniform linspace endpoints coincide with the domain edges, so boundary safely handles floating-point edge cases where the computed endpoint barely overshoots the domain. `Fdata.interpolate()` defaults to `order=4`, which inherits the irregular-grid blow-up described above — on the growth data, pass `order=2` as shown below (all three methods accept it via `**kwargs`).
 
 | Method | Signature | Effect |
 |--------|-----------|--------|
@@ -125,8 +138,11 @@ age, X, meta = load_growth()
 fd = Fdata(X, argvals=age)
 
 # Upsample 4× → 124 points; downsample 3× → 10 points
-fd_up = fd.upsample(4)
-fd_down = fd.downsample(3)
+# order=2 (not the order=4 default): cubic blows up on this irregular grid (fdars#110)
+fd_up = fd.upsample(4, order=2)
+fd_down = fd.downsample(3, order=2)
+assert fd_up.data.max() < 1.2 * X.max() and fd_up.data.min() > 0, "upsample range should track the data range"
+assert fd_down.data.max() < 1.2 * X.max() and fd_down.data.min() > 0, "downsample range should track the data range"
 
 f, (a0, a1) = fig(1, 2, figsize=(11, 4.0))
 
@@ -180,16 +196,16 @@ All functions are imported from `fdars.represent`.
 
 Interpolation and smoothing are both methods for representing functional observations from discrete evaluations, but they answer different questions.
 
-**Interpolation** (`spline_interpolate`, `spline_interpolate_with_policy`) fits a curve that passes *exactly* through every observed value. The data are treated as ground truth — no noise model is assumed. Use interpolation when your measurements are precise (lab instruments, simulation outputs, deliberately chosen design points) and you want to resample or evaluate the same function at a different grid without losing fidelity.
+**Interpolation** (`spline_interpolate`, `spline_interpolate_with_policy`) fits a least-squares B-spline that tracks every observed value very closely, without an explicit noise model. It is not guaranteed to pass through the data exactly (see "How it works" above). Use interpolation when your measurements are precise (lab instruments, simulation outputs, deliberately chosen design points) and you want to resample or evaluate the same function at a different grid without an explicit smoothing penalty.
 
 **Smoothing** (e.g. `fdars.basis.pspline_fit_gcv`) fits a curve that trades fidelity to the data for *noise reduction*. The observed values are treated as noisy realisations of a smooth underlying function; the roughness penalty controls how aggressively noise is filtered. Use smoothing when your measurements contain observation error and you want to recover the underlying trend.
 
 | Property | Interpolation | Smoothing (P-spline) |
 |----------|--------------|---------------------|
-| Passes through observed points | Yes (exactly) | No (in general) |
+| Passes through observed points | Nearly (least-squares fit, not exact) | No (in general) |
 | Noise model assumed | None | Additive observation error |
 | Bandwidth/penalty tuning | Order $k$ only | Penalty $\lambda$ (or GCV) |
-| Result depends on noise level | No | Yes |
+| Explicit noise filtering | No | Yes |
 | Appropriate when | Clean data, known design points | Noisy measurements |
 
 See [Smoothing](../learn/smoothing.md) for P-spline and kernel smoothing alternatives.

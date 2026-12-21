@@ -56,13 +56,13 @@
     <rect x="72" y="14" width="14" height="38" fill="#198754" fill-opacity=".85"/>
     <rect x="94" y="34" width="14" height="18" fill="#198754" fill-opacity=".85"/>
     <rect x="116" y="24" width="14" height="28" fill="#198754" fill-opacity=".85"/>
-    <text class="sm" x="72" y="68" text-anchor="middle" font-size="9">15 coefficients</text>
+    <text class="sm" x="72" y="68" text-anchor="middle" font-size="9">6 coefficients</text>
   </g>
   <!-- reconstruction -->
   <g transform="translate(520,190)">
     <line x1="0" y1="52" x2="152" y2="52" stroke="#adb5bd" stroke-width="1"/>
     <path d="M0 40 C30 4 52 56 78 26 C102 -2 126 42 152 22" stroke="#6c757d" stroke-width="2.4" stroke-opacity=".4"/>
     <path d="M0 40 C30 6 52 54 78 28 C102 2 126 40 152 24" stroke="#198754" stroke-width="1.8"/>
-    <text class="sm" x="72" y="66" text-anchor="middle" font-size="9">reconstruction</text>
+    <text class="sm" x="72" y="62" text-anchor="middle" font-size="9">reconstruction</text>
   </g>
 </svg>
