@@ -255,8 +255,7 @@ population spurt that cross-sectional averaging destroys.
     first does not fix it here — the SRSF reconstruction overshoots). So we plot
     the pointwise mean of the registered curves `km["aligned_data"]` — the
     standard sharpened template, which is the value quoted above. (Tracked
-    upstream: [fdars-core](https://github.com/sipemu/fdars/issues).)
-    <!-- UPSTREAM:naming-docs -->
+    upstream in [sipemu/fdars#114](https://github.com/sipemu/fdars/issues/114).)
 
 ## FPCA before and after alignment
 

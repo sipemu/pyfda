@@ -172,7 +172,7 @@ year each geographic variable matters most. `fdars.regression.fosr` takes the
     a heavy penalty shrinks the fit badly without smoothing $\beta(t)$ — at
     `lambda_=1.0` R² collapses from 0.47 to 0.12 and $\beta_{\text{lat}}(t)$
     even changes sign in places, an artefact rather than a real seasonal
-    reversal. <!-- UPSTREAM:fosr-penalty --> We use `lambda_=0.01` throughout
+    reversal (reported as [sipemu/fdars#108](https://github.com/sipemu/fdars/issues/108)). We use `lambda_=0.01` throughout
     this page; see [Model comparison and lambda sensitivity](#model-comparison-and-lambda-sensitivity)
     for the full picture.
 
@@ -438,15 +438,14 @@ How much does each predictor contribute alone versus together, and what does
 and the joint model across a sweep of λ.
 
 !!! warning "`lambda_` is a no-op for a single predictor — and actively harmful for two"
-    <!-- UPSTREAM:fosr-penalty -->
     For the single-predictor fits (latitude-only, longitude-only) R² is
     *bit-identical* across every λ below — `fosr`'s roughness penalty has no
     effect at all when there is only one coefficient function to penalise.
     For the two-predictor (joint) fit, the penalty does change the result, but
     not by smoothing β(t): it shrinks overall fit quality, collapsing R² from
     0.47 at λ=0.01 to a *negative* R² (clipped to 0 in the chart, so the λ=10
-    bar is invisible) at λ=10. This is reported upstream as a likely
-    `fdars-core` `fosr` bug.
+    bar is invisible) at λ=10. Reported upstream as
+    [sipemu/fdars#108](https://github.com/sipemu/fdars/issues/108).
 
 ```python exec="1" html="1" source="above"
 import numpy as np
@@ -542,7 +541,7 @@ they capture the dominant geographic signal.
     `intercept`. Absolute R² values differ slightly from the R vignette
     because the smoothing and penalty scaling are not identical. The
     `lambda_` no-op/over-shrinkage behaviour described above is specific to
-    this `fdars-core` binding (<!-- UPSTREAM:fosr-penalty -->) and has not
+    this `fdars-core` binding ([sipemu/fdars#108](https://github.com/sipemu/fdars/issues/108)) and has not
     been checked against the R reference implementation.
 
 ## Parameters

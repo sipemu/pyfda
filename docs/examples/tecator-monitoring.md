@@ -317,10 +317,8 @@ points, [14, 15], twice and adds no new observations. Nelson's larger rule
 set contributes one more violation, Nelson5, over observations 38–43 — a
 monotone 6-point *increasing trend* in $T^2$ (0.09 → 2.98), not the
 oscillation its name might suggest.
-<!-- UPSTREAM:naming-docs -->
 Standard Western Electric/Nelson numbering calls the 6-point-trend rule
-"Nelson rule 3"; this binding's "Nelson5" label for the same pattern is worth
-flagging upstream as a naming mismatch.
+"Nelson rule 3"; fdars labels the same pattern "Nelson5".
 
 ## An EWMA chart for sustained small shifts
 

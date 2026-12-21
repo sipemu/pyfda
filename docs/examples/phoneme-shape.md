@@ -229,8 +229,7 @@ hope directly.
     data never goes below ≈0) — the same SRSF-reconstruction issue as
     `karcher_mean` on the [growth curves](growth-alignment.md). So we plot the
     pointwise mean of the registered curves `["aligned_data"]` instead, as that
-    page does. <!-- UPSTREAM:naming-docs -->
-    (Tracked upstream: [fdars-core](https://github.com/sipemu/fdars/issues).)
+    page does (tracked upstream in [sipemu/fdars#114](https://github.com/sipemu/fdars/issues/114)).
 
 ## MDS: what each distance "sees"
 

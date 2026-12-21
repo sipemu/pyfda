@@ -50,8 +50,8 @@ passing an explicit column of ones is both unnecessary and, at `lambda_=0.0`, si
 !!! warning "`lambda_` does not smooth β(t) here"
     `fdars-core`'s `fosr` penalises *across* the list of coefficient functions, not *along*
     time, so with a single predictor there is nothing for `lambda_` to penalise: β(t) is
-    bit-identical for `lambda_` from `0.0` to `100.0` (verified below).
-    <!-- UPSTREAM:fosr-penalty -->
+    bit-identical for `lambda_` from `0.0` to `100.0` (verified below; reported as
+    [sipemu/fdars#108](https://github.com/sipemu/fdars/issues/108)).
     To keep β(t) legible, the temperature curves are lightly pre-smoothed with a Fourier
     basis before fitting, instead of relying on the (ineffective) roughness penalty.
 

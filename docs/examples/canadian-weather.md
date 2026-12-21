@@ -176,7 +176,7 @@ coefficient curves.
     2-predictor fit badly — R² collapses from 0.81 (at `lambda_=0`, matching
     pointwise OLS at 0.80) to 0.47, and the winter $\beta_{\rm lat}$ value
     shrinks from about −1.1 to about −0.7.
-    <!-- UPSTREAM:fosr-penalty --> We use `lambda_=0.01` throughout this page.
+    Reported as [sipemu/fdars#108](https://github.com/sipemu/fdars/issues/108). We use `lambda_=0.01` throughout this page.
 
 ```python exec="1" html="1" source="above"
 import numpy as np
