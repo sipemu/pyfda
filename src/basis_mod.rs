@@ -511,7 +511,8 @@ pub fn smooth_basis_aic<'py>(
 /// n_folds : int, optional
 ///     Number of folds for CV criterion (default 5).
 /// lambda_ : float, optional
-///     Smoothing parameter (default 1.0).
+///     Roughness penalty applied while scoring each nbasis (default 0.0). Keep it
+///     at 0: a positive value flattens the criterion and selects the largest nbasis.
 ///
 /// Returns
 /// -------
