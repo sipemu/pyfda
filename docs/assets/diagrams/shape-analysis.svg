@@ -2,7 +2,7 @@
      aria-label="Shape Analysis: The Mean Shape in Quotient Space"
      aria-labelledby="shape-analysis-title shape-analysis-desc">
   <title id="shape-analysis-title">Shape Analysis: The Mean Shape in Quotient Space</title>
-  <desc id="shape-analysis-desc">Shows how shape_mean() computes the Karcher mean in the Fisher-Rao quotient space by factoring out timing, shift, and scale variation — curves that share the same underlying shape but differ in amplitude and phase collapse to a single sharp template, measured by shape_distance.</desc>
+  <desc id="shape-analysis-desc">Shows how shape_mean() computes the Karcher mean in the Fisher-Rao quotient space by factoring out timing and vertical offset (scale only with the "_scale" quotient) — curves that share the same underlying shape but differ in amplitude and phase collapse to a single sharp template, measured by shape_distance.</desc>
   <style>
     .ttl{font:700 17px system-ui,-apple-system,sans-serif;fill:#1a1a2e}
     .sub{font:400 12px system-ui,sans-serif;fill:#6c757d}
@@ -11,7 +11,7 @@
     .mono{font:600 12px ui-monospace,monospace}
   </style>
   <text class="ttl" x="360" y="26" text-anchor="middle">Shape Analysis: The Mean Shape in Quotient Space</text>
-  <text class="sub" x="360" y="46" text-anchor="middle">Factor out timing, shift, and scale; recover one sharp template</text>
+  <text class="sub" x="360" y="46" text-anchor="middle">Factor out timing (and vertical offset); scale only with quotient=&#8230;_scale</text>
 
   <!-- Panel 1: curves sharing a shape -->
   <rect x="24" y="70" width="196" height="188" rx="12" fill="#f8f9fa" stroke="#ced4da" stroke-width="1.5"/>

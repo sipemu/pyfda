@@ -189,15 +189,22 @@ from docs_fig import fig, render
 from fdars.alignment import bayesian_align_pair
 
 t = np.linspace(0, 1, 120)
-base = np.exp(-((t - 0.5) ** 2) / (2 * 0.10 ** 2))
+base = 10 * np.exp(-((t - 0.5) ** 2) / (2 * 0.10 ** 2))   # scaled up: sigma2 is fixed at 1 (see the note above)
 f1 = base
 f2 = np.interp(t, np.clip(t + 0.08, 0, 1), base)   # phase-shifted target
 
-ba = bayesian_align_pair(f1, f2, t, n_samples=500, burn_in=100, seed=0, step_size=0.85)
+ba = bayesian_align_pair(f1, f2, t, n_samples=500, burn_in=100, seed=0, step_size=0.3)
 f2_aligned = np.asarray(ba["f_aligned_mean"])
 gam_lo = np.asarray(ba["credible_lower"])
 gam_hi = np.asarray(ba["credible_upper"])
 gam_mean = np.asarray(ba["posterior_mean_gamma"])
+
+# the fixed-sigma2 likelihood only pulls f2 toward f1 if the curves are on a scale where
+# unit noise is informative (see the note above); check the aligned peak actually moved
+# closer to f1's than f2's original peak did
+peak_f1, peak_f2 = t[np.argmax(f1)], t[np.argmax(f2)]
+peak_aligned = t[np.argmax(f2_aligned)]
+assert abs(peak_aligned - peak_f1) < abs(peak_f2 - peak_f1), (peak_aligned, peak_f2, peak_f1)
 
 f, (a1, a2) = fig(ncols=2, figsize=(9.5, 4.0))
 a1.plot(t, f1, color="#6c757d", lw=2, label="f1 (reference)")
@@ -214,9 +221,13 @@ a2.set(title="Posterior over the warp", xlabel="t",
        ylabel="$\\gamma(t)$", aspect="equal")
 a2.legend(fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The left panel shows the aligned `f2` tracking the reference; the right panel replaces the point-estimate warp with a posterior: the band is the 95 % credible region around the posterior-mean $\gamma$. Where the band hugs the mean, the timing is well determined; where it widens (in the flat tails, where the curves carry no timing information) the data are ambiguous about how much to warp.
+The left panel shows the aligned `f2` tracking the reference (its peak moves from $t\approx0.58$ to $t\approx0.50$, next to $f_1$'s $t\approx0.50$); the right panel replaces the point-estimate warp with a posterior: the band is the 95 % credible region around the posterior-mean $\gamma$. Where the band hugs the mean, the timing is well determined; where it widens (here, in the flat tails away from the peak, where the curves carry little timing information) the data are more ambiguous about how much to warp.
+
+!!! note "Why the curves are scaled up by 10"
+    `bayesian_align_pair` fixes the noise variance $\sigma^2$ at 1 (as noted above), so the likelihood's pull depends on the absolute scale of the curves, not just their shape. On the original unit-height curves the likelihood is too weak relative to the prior and the chain barely moves away from the identity warp; rescaling (or lowering `step_size`, as here) makes the posterior actually track the data. This is a property of the fixed-$\sigma^2$ sampler, not a general recommendation to rescale your data.
 
 | Key | Description |
 |-----|-------------|

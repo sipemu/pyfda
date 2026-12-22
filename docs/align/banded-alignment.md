@@ -63,6 +63,7 @@ rng = np.random.default_rng(7)
 Xs = X[rng.choice(X.shape[0], 8, replace=False)]
 
 ref = None
+dt_by_bf, diff_by_bf, shift_by_bf = {}, {}, {}
 for bf in (None, 0.2, 0.05):
     t0 = time.perf_counter()
     r = A.karcher_mean_with_band(Xs, day, band_frac=bf)
@@ -70,19 +71,29 @@ for bf in (None, 0.2, 0.05):
     ref = r if ref is None else ref
     shift = np.abs(np.asarray(r["gammas"]) - day).max()
     diff = np.abs(np.asarray(r["mean"]) - np.asarray(ref["mean"])).max()
+    dt_by_bf[bf], diff_by_bf[bf], shift_by_bf[bf] = dt, diff, shift
     print(f"band_frac={str(bf):5s} {dt:5.2f} s   max |gamma - t| = {shift:4.1f} days   "
           f"max |mean - unbanded mean| = {diff:.3f} C")
+
+# band_frac=0.2 contains the true displacement: mean unchanged, run at least somewhat faster
+assert diff_by_bf[0.2] < 1e-6, diff_by_bf[0.2]
+assert dt_by_bf[0.2] < dt_by_bf[None], (dt_by_bf[0.2], dt_by_bf[None])
+# band_frac=0.05 is narrower than R=19 days worth of displacement: warps clip near the edge
+# and the mean moves by several degrees
+R_005 = int(np.ceil(0.05 * len(day)))
+assert shift_by_bf[0.05] >= R_005, (shift_by_bf[0.05], R_005)
+assert diff_by_bf[0.05] > 1.0, diff_by_bf[0.05]
 
 D = np.asarray(A.elastic_self_distance_matrix_with_band(Xs, day, band_frac=0.2))
 print(f"banded distance matrix {D.shape}, max asymmetry {np.abs(D - D.T).max():.1e} (upper triangle mirrored)")
 print("FDARS_FENCE_OK")
 ```
 
-With `band_frac=0.2` the mean is unchanged and the run is faster (about 1.6 times here). At 0.05 the band ($\lceil 0.05\cdot 365\rceil = 19$ days) is narrower than the largest warp: the largest displacements are cut to the band edge and the mean moves by several degrees. Note that `converged` is `False` for these runs at the default `max_iter=20`; raise `max_iter` (the Karcher iteration reports, but does not raise, non-convergence).
+With `band_frac=0.2` the mean is unchanged and the run is faster (close to twice as fast here; the exact ratio is load-dependent). At 0.05 the band ($\lceil 0.05\cdot 365\rceil = 19$ days) is narrower than the largest warp: the largest displacements are cut to about the band edge (post-hoc centring of the warps can move them slightly beyond $R$) and the mean moves by several degrees. Note that `converged` is `False` for these runs at the default `max_iter=20`; raise `max_iter` (the Karcher iteration reports, but does not raise, non-convergence).
 
 ## See also
 
-- [Elastic Optimisers & Penalties](elastic-optimisers.md) — DP, DP2, RBFGS, penalties, the λ scale, and the band under RBFGS.
+- [Elastic Optimisers & Penalties](elastic-optimisers.md) — default and legacy DP, RBFGS, penalties, the λ scale, and the band under RBFGS.
 - [Elastic Alignment](elastic-alignment.md) — the unbanded Karcher mean and the SRSF framework.
 - [Choosing an Alignment Method](choosing-a-method.md).
 

@@ -162,29 +162,30 @@
   <!-- Main diagonal (from top-left to bottom-right of grid) -->
   <line x1="296" y1="102" x2="456" y2="262" stroke="#3f51b5" stroke-width="1.8" stroke-dasharray="4 3"/>
 
-  <!-- Warp path (thick, monotone, stays inside band): 16px steps -->
-  <!-- Path: (0,0)→(1,0)→(1,1)→(2,1)→(2,2)→(3,2)→(3,3)→(4,3)→(4,5)→(5,5)→(5,6)→(6,6)→(6,7)→(7,7)→(7,9)→(8,9)→(9,9) -->
-  <path d="M296 102 h16 v16 h16 v16 h16 v16 h16 v32 h16 v16 h16 v16 h16 v16 h16 v32 h16 h16" stroke="#3f51b5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <!-- Warp path (thick, monotone, stays inside band): coprime diagonal moves (di,dj), slopes 1/2..2/1 -->
+  <!-- Cell-coordinate moves: (1,1)(2,1)(1,1)(1,2)(2,1)(1,1)(1,2)(1,1); never a pure horizontal/vertical step -->
+  <path d="M296 102 L312 118 L328 150 L344 166 L376 182 L392 214 L408 230 L440 246 L456 262" stroke="#3f51b5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
 
-  <!-- Band boundary lines: upper edge (i-j=2 → j=i-2) and lower edge (j-i=2 → j=i+2) -->
-  <!-- Upper band edge: connects (i=2,j=0) top-left corner to (i=9,j=7) bottom-right — in pixel coords: (296,134) to (408+16,262) = (296,134) to (424,262) -->
-  <path d="M296 134 L424 262" stroke="#fd7e14" stroke-width="1.4" stroke-dasharray="5 3"/>
-  <!-- Lower band edge: connects (i=0,j=2) top to (i=7,j=9) — pixel: (328,102) to (456,214+16)=(456,230) -->
+  <!-- Band boundary lines: upper edge (j-i=2, smaller i for given j, physically above the diagonal) and
+       lower edge (i-j=2, larger i for given j, physically below the diagonal) -->
+  <!-- Upper band edge: j-i=2 -> y=x-226; enters top edge (328,102), exits right edge (456,230) -->
   <path d="M328 102 L456 230" stroke="#fd7e14" stroke-width="1.4" stroke-dasharray="5 3"/>
+  <!-- Lower band edge: i-j=2 -> y=x-162; enters left edge (296,134), exits bottom edge (424,262) -->
+  <path d="M296 134 L424 262" stroke="#fd7e14" stroke-width="1.4" stroke-dasharray="5 3"/>
 
   <!-- Axis labels: positioned clearly outside the grid, within the panel -->
   <text class="sm" x="376" y="278" text-anchor="middle">j (reference curve time index)</text>
   <text class="sm" x="279" y="182" text-anchor="middle" transform="rotate(-90,279,182)">i (query curve time index)</text>
 
   <!-- Band label annotations -->
-  <!-- upper band edge label: right of grid, moved right to avoid band_frac label -->
-  <text class="sm" x="466" y="116" text-anchor="start" fill="#fd7e14">upper band edge</text>
-  <path d="M466 114 L432 116" stroke="#fd7e14" stroke-width="1"/>
+  <!-- upper band edge label: leader lands exactly on the j-i=2 line (y=x-226) at (422,196) -->
+  <text class="sm" x="466" y="150" text-anchor="start" fill="#fd7e14">upper band edge</text>
+  <path d="M463 152 L422 196" stroke="#fd7e14" stroke-width="1"/>
 
-  <!-- lower band edge label: right of grid -->
-  <text class="sm" x="462" y="218" fill="#fd7e14">lower</text>
-  <text class="sm" x="462" y="232" fill="#fd7e14">band edge</text>
-  <path d="M461 222 l-8 -8" stroke="#fd7e14" stroke-width="1"/>
+  <!-- lower band edge label: leader lands exactly on the i-j=2 line (y=x-162) at (388,226) -->
+  <text class="sm" x="466" y="246" fill="#fd7e14">lower</text>
+  <text class="sm" x="466" y="260" fill="#fd7e14">band edge</text>
+  <path d="M463 250 L388 226" stroke="#fd7e14" stroke-width="1"/>
 
   <!-- band_frac annotation: placed above grid top-right, with vertical clearance from upper-band-edge label -->
   <text class="mono" x="590" y="88" text-anchor="middle" fill="#3f51b5">band_frac &#215; m = B</text>
@@ -207,24 +208,24 @@
   <path d="M50 430 C70 430 88 430 102 408 C110 394 114 374 120 358 C124 346 128 342 132 342 C136 342 140 348 146 364 C152 380 158 406 170 426 C180 432 200 432 260 432" stroke="#3f51b5" stroke-width="2" stroke-opacity="0.7"/>
   <!-- curve 2: shifted right -->
   <path d="M90 432 C110 432 130 432 152 418 C164 408 170 390 176 370 C180 354 184 346 188 346 C192 346 196 356 202 374 C208 394 214 418 230 428 C242 432 270 432 320 432" stroke="#e8710a" stroke-width="2" stroke-opacity="0.7"/>
-  <!-- mean blurred -->
-  <path d="M50 432 C70 432 90 430 110 418 C122 408 130 390 140 368 C146 354 152 348 160 348 C166 348 172 358 180 376 C188 396 196 418 218 428 C232 432 260 432 320 432" stroke="#dc3545" stroke-width="2" stroke-dasharray="5 3"/>
-  <text class="sm" x="180" y="448" text-anchor="middle" fill="#dc3545">mean (blurred)</text>
+  <!-- mean blurred: pointwise mean of two well-separated bumps is bimodal at about half height, not a single full-height peak -->
+  <path d="M50 432 C70 432 90 426 106 412 C116 403 122 394 130 390 C136 387 140 387 146 392 C152 397 156 403 160 408 C164 403 170 395 178 390 C184 386 188 386 194 390 C204 398 212 410 224 420 C236 428 260 432 320 432" stroke="#dc3545" stroke-width="2" stroke-dasharray="5 3"/>
+  <text class="sm" x="180" y="448" text-anchor="middle" fill="#dc3545">mean (blurred, bimodal)</text>
 
   <!-- Right bottom: registered curves panel -->
   <rect x="384" y="306" width="312" height="150" rx="12" fill="#fff4ea" stroke="#fd7e14" stroke-width="1.5"/>
   <text class="lab" x="540" y="326" text-anchor="middle" fill="#fd7e14">After Banded Alignment</text>
   <line x1="402" y1="432" x2="684" y2="432" stroke="#ced4da" stroke-width="1.2"/>
-  <!-- both curves aligned, peaks near center -->
+  <!-- both curves aligned: peaks now coincide at x=492 (banded alignment removes the timing offset) -->
   <path d="M410 432 C430 432 448 430 462 408 C470 394 474 372 480 356 C484 344 488 340 492 340 C496 340 500 346 506 362 C512 380 518 406 530 426 C540 432 560 432 610 432" stroke="#3f51b5" stroke-width="2" stroke-opacity="0.7"/>
-  <path d="M430 432 C450 432 468 430 482 408 C490 394 494 372 500 356 C504 342 508 340 512 340 C516 340 520 348 526 364 C532 382 538 408 552 426 C562 432 582 432 630 432" stroke="#e8710a" stroke-width="2" stroke-opacity="0.7"/>
-  <!-- sharpened mean -->
-  <path d="M420 432 C440 432 458 430 472 408 C480 392 484 370 490 354 C494 342 498 338 502 338 C506 338 510 346 516 362 C522 380 528 408 542 426 C552 432 572 432 620 432" stroke="#dc3545" stroke-width="2.4" stroke-dasharray="5 3"/>
+  <path d="M430 432 C448 432 462 430 472 410 C478 398 482 378 486 362 C488 350 490 344 492 340 C494 344 496 350 500 364 C506 382 512 400 522 418 C532 428 548 432 610 432" stroke="#e8710a" stroke-width="2" stroke-opacity="0.7"/>
+  <!-- sharpened mean: single peak at the same x=492 as both aligned curves -->
+  <path d="M420 432 C440 432 456 430 468 410 C476 396 480 376 486 360 C488 348 490 342 492 338 C494 342 496 348 500 362 C506 380 512 400 522 418 C532 428 552 432 620 432" stroke="#dc3545" stroke-width="2.4" stroke-dasharray="5 3"/>
   <text class="sm" x="540" y="448" text-anchor="middle" fill="#dc3545">mean (sharp)</text>
 
   <!-- Arrow between bottom panels -->
   <path d="M344 382 h32" stroke="#adb5bd" stroke-width="2"/>
   <path d="M376 382 l-9 -5 v10 z" fill="#adb5bd"/>
-  <text class="sm" x="358" y="376" text-anchor="middle" fill="#fd7e14">band_frac=0.2</text>
-  <text class="sm" x="358" y="392" text-anchor="middle" fill="#fd7e14">4&#8211;6&#215; speedup</text>
+  <text class="sm" x="358" y="368" text-anchor="middle" fill="#fd7e14">band_frac=0.2</text>
+  <text class="sm" x="358" y="400" text-anchor="middle" fill="#fd7e14">O(m&#183;B) instead of O(m&#178;)</text>
 </svg>

@@ -53,6 +53,7 @@ a2.plot(t, mu, color="#e8710a", lw=2.5, label="Karcher mean")
 a2.set(title="Aligned (elastic / Fisher-Rao)", xlabel="t")
 a2.legend(fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 On the left the peaks arrive at different times, so the red cross-sectional mean is blunted and shifted -- it does not look like any single curve. On the right the Fisher-Rao alignment warps every curve onto the common Karcher mean, and the orange mean now reproduces the true peaked shape. This side-by-side is the canonical illustration of amplitude/phase separation.
@@ -94,6 +95,7 @@ On the left the peaks arrive at different times, so the red cross-sectional mean
     d_el = elastic_distance(f1, f2, t)
     assert abs(d_amp - d_el) < 1e-10, (d_amp, d_el)
     print(f"amplitude vs elastic distance: {d_amp:.6f} vs {d_el:.6f}  (|diff| = {abs(d_amp - d_el):.2e})")
+    print("FDARS_FENCE_OK")
     ```
 
 Both assertions pass: the variance reduction is strictly positive (alignment genuinely removed phase spread), and `amplitude_distance` reproduces `elastic_distance` to machine precision -- confirming they are the same quantity by construction, not merely close.
@@ -163,6 +165,7 @@ a1.set(title="Original curve $f$", xlabel="t", ylabel="f(t)")
 a2.plot(t, np.asarray(q), color="#6f42c1", lw=1.8)
 a2.set(title="SRSF representation $q$", xlabel="t", ylabel="q(t)")
 print(render(f2))
+print("FDARS_FENCE_OK")
 ```
 
 The right panel is the curve's SRSF: it emphasizes the *slopes* of $f$, crossing zero exactly where $f$ has an extremum. The tiny printed round-trip error confirms the transform is losslessly invertible once $f(0)$ is supplied, which is what lets us do all the geometry in SRSF space and map back.
@@ -314,6 +317,7 @@ ax.set(title="Cross-sectional vs. Karcher mean (shifted bumps)",
        xlabel="t", ylabel="f(t)")
 ax.legend(fontsize=9)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The blue cross-sectional mean is shorter and wider than any real bump -- averaging shifted peaks pointwise smears them out. The red Karcher mean instead keeps the true peak height and width, because it averages *shapes* after warping rather than heights at fixed times. This height loss is the single clearest symptom of ignoring phase.
@@ -351,8 +355,11 @@ ax.set(title="Robust vs. standard elastic central shape", xlabel="t", ylabel="f(
 ax.legend(fontsize=9)
 print(render(f))
 w = np.asarray(med["weights"])
+trimmed = [int(i) for i in np.flatnonzero(np.asarray(trim["weights"]) == 0)]
+assert 0 in trimmed and 1 in trimmed, trimmed  # the two planted outliers must be dropped
 print(f"<p>median weights of the two outliers: {w[0]:.3f}, {w[1]:.3f} (median of all weights {np.median(w):.3f}); "
-      f"curves trimmed: {list(np.flatnonzero(np.asarray(trim['weights']) == 0))}</p>")
+      f"curves trimmed: {trimmed}</p>")
+print("FDARS_FENCE_OK")
 ```
 
 The spike and the flipped curve pull the plain Karcher mean; the median down-weights them and the trimmed mean drops them. Both return the keys of `karcher_mean` plus `weights`; `karcher_median_with_config` and `robust_karcher_mean_with_config` take the optimiser options. Setting `trim_fraction` too high removes legitimate variation: start at 0.05–0.10.
@@ -367,8 +374,8 @@ A warping function $\gamma:[0,1]\to[0,1]$ is a monotonically increasing diffeomo
 |-----------|----------------|
 | $\gamma(t) > t$ (above diagonal) | Feature occurs **later** in the original curve; alignment looks forward |
 | $\gamma(t) < t$ (below diagonal) | Feature occurs **earlier**; alignment looks backward |
-| $\dot\gamma(t) > 1$ | Region is **stretched** -- features spread over more reference time |
-| $\dot\gamma(t) < 1$ | Region is **compressed** -- features happen faster |
+| $\dot\gamma(t) > 1$ | Region is **compressed** -- the original runs slow here, so alignment squeezes more original time into this reference interval |
+| $\dot\gamma(t) < 1$ | Region is **stretched** -- the original runs fast here, so alignment spreads it over more reference time |
 | $\dot\gamma(t) = 1$ | No timing distortion at $t$ |
 
 Plotted together, the warps fan out around the identity diagonal: a $\gamma$ bowing above the diagonal pulls features earlier, one bowing below pushes them later. Their spread *is* the phase variability that alignment separated out of the amplitude.
@@ -400,6 +407,7 @@ ax.set(title="Estimated warping functions $\\gamma_i$",
        xlabel="t", ylabel="$\\gamma(t)$", aspect="equal")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Differentiating $\gamma$ gives its **local warping speed** $\dot\gamma$, which makes the stretch/compress reading concrete.
@@ -480,6 +488,7 @@ f, ax = fig()
 ax.scatter(emb[:, 0], emb[:, 1], color="#3f51b5", s=45)
 ax.set(title="MDS of elastic distances", xlabel="MDS 1", ylabel="MDS 2")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Cross-distances between two datasets (e.g. train vs. test) come from `elastic_cross_distance_matrix`:
@@ -523,20 +532,28 @@ ax.plot(t, var_before, color="#6c757d", ls="--", lw=1.6, label="before")
 ax.plot(t, var_after, color="#3f51b5", lw=1.8, label="after")
 ax.set(title="Pointwise variance: before vs. after alignment",
        xlabel="t", ylabel="variance")
-ax.legend(fontsize=9)
+ax.legend(fontsize=9, loc="upper center", bbox_to_anchor=(0.5, -0.18), ncol=3)
 print(render(f))
 
+# mean_variance_reduction is the grid average of the pointwise post/pre ratio
+# (0 = all variance removed), NOT one minus a ratio of averages -- confirm:
+mvr = float(q["mean_variance_reduction"])
+assert abs(mvr - np.mean(var_after / var_before)) < 1e-8, mvr
+true_vr = 1.0 - var_after.mean() / var_before.mean()
+
 print()
-print(f"mean variance reduction : {float(q['mean_variance_reduction']):.4f}")
+print(f"mean pointwise var ratio (mean_variance_reduction): {mvr:.4f}")
+print(f"true variance reduction (1 - mean/mean)           : {true_vr:.4f}")
 print(f"phase / amplitude ratio : {float(q['phase_amplitude_ratio']):.4f}")
 print(f"mean warp complexity    : {float(q['mean_warp_complexity']):.4f}")
+print("FDARS_FENCE_OK")
 ```
 
-The shaded gap between the dashed (before) and solid (after) curves is the variance alignment removed, and it is largest exactly where the curves were most out of phase. The printed variance-reduction and phase/amplitude numbers put a single figure on that gap -- a compact summary of how much of the spread was timing.
+The shaded gap between the dashed (before) and solid (after) curves is the variance alignment removed, and it is largest exactly where the curves were most out of phase. `phase_amplitude_ratio` puts a single figure on that gap -- a compact summary of how much of the spread was timing.
 
 | `alignment_quality` key | Meaning |
 |-------------------------|---------|
-| `mean_variance_reduction` | Fraction of pointwise variance removed by alignment (the VR metric) |
+| `mean_variance_reduction` | Despite its name, the grid average of the pointwise post/pre variance ratio (0 = all variance removed, 1 = none); not the VR above, which is one minus a ratio of averages |
 | `total_variance` | Total variance before decomposition |
 | `amplitude_variance` / `phase_variance` | Variance attributable to amplitude / to phase |
 | `phase_amplitude_ratio` | Phase share of total variance -- high means phase-dominated |
@@ -634,6 +651,7 @@ for i, k in enumerate(names):
     ax.text(i, vrs[k], f"{vrs[k]:.0f}%", ha="center",
             va="bottom" if vrs[k] >= 0 else "top", fontsize=9)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The read is intuitive: shifted bumps align almost perfectly; the mixed case leaves *real* amplitude variance behind (not a failure); pure-amplitude data yields identity warps (VR $\approx 0$); and forcing unrelated shapes into register still "removes" about a quarter of the variance, but only by distorting the curves, so a VR well short of the phase-only cases is a signal to use [depth](../represent/depth-functions.md) or distance methods instead.
@@ -710,6 +728,7 @@ ax.set(title="Alignment degrades with more independently shifting bumps",
 for x, y in zip(bump_counts, scores):
     ax.text(x, y - 6, f"{y:.0f}%", ha="center", fontsize=9)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 With a handful of bumps alignment captures nearly all the phase spread; with many tightly packed bumps the monotonicity constraint bites. This is a property of the model, not a numerical artifact -- when features must move *independently*, a single warp cannot fully separate them.
@@ -745,6 +764,7 @@ ax.scatter(D_el[iu], D_dtw[iu], color="#3f51b5", s=22, alpha=0.7)
 ax.set(title=f"Elastic vs. DTW pairwise distances (corr = {corr:.2f})",
        xlabel="elastic distance", ylabel="DTW distance")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The two distances are clearly correlated on clean phase-shifted data (about 0.7 here). When amplitude variation is added, DTW partially absorbs it and the correlation weakens -- which is exactly why the elastic distance is preferable for downstream clustering or MDS when amplitude and phase carry distinct meaning.
@@ -790,16 +810,18 @@ a2.fill_between(t, np.asarray(pb["central_lower"]), np.asarray(pb["central_upper
                 color="#e8710a", alpha=0.25, label="central 50%")
 a2.plot(t, np.asarray(pb["median"]), color="#e8710a", lw=2.2, label="median warp")
 a2.plot([0, 1], [0, 1], color="#6c757d", ls="--", lw=1.2)
-a2.set(title=f"phase_boxplot ({len(np.asarray(pb['outlier_indices']))} outliers)",
+n_outliers = len(np.asarray(pb["outlier_indices"]))
+a2.set(title=f"phase_boxplot ({n_outliers} outlier{'s' if n_outliers != 1 else ''})",
        xlabel="t", aspect="equal")
 a2.legend(fontsize=8)
 print(render(f))
 
 print(f"mean geodesic distance of warps from identity: "
       f"{np.asarray(ws['geodesic_distances']).mean():.4f}")
+print("FDARS_FENCE_OK")
 ```
 
-Both panels summarize the *warps themselves* -- the phase variation -- against the diagonal identity. The left band shows the spread of individual $\gamma_i$ around their mean, while the right phase boxplot flags warps whose timing deviates enough to count as outliers. Warps that hug the diagonal barely reparameterize their curve; those that bow away carry large phase shifts, and the printed mean geodesic distance measures that on average.
+Both panels summarize the *warps themselves* -- the phase variation -- against the diagonal identity. The grey curves in the left panel are the individual $\gamma_i$; the thin blue band is the 95% confidence band for their *mean* warp, not the spread of the individual warps. The right phase boxplot flags warps whose timing deviates enough to count as outliers. Warps that hug the diagonal barely reparameterize their curve; those that bow away carry large phase shifts, and the printed mean geodesic distance measures that on average.
 
 | `warp_statistics` key | Description |
 |-----------------------|-------------|
@@ -862,7 +884,7 @@ print(f"Mean / max warp complexity: {complexities.mean():.4f} / {complexities.ma
 
 # --- Variance reduction ---
 q = alignment_quality(fd.data, fd.argvals, lambda_=0.1, max_iter=20)
-print(f"Variance reduction: {100 * float(q['mean_variance_reduction']):.1f}%")
+print(f"Mean pointwise var ratio: {100 * float(q['mean_variance_reduction']):.1f}%")
 print(f"Phase / amplitude ratio: {float(q['phase_amplitude_ratio']):.3f}")
 
 # --- Distance decomposition for a pair ---

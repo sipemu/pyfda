@@ -37,6 +37,7 @@ a2.plot(t, mean_srsf, color="#e8710a", lw=2.6, label="mean SRSF $\\mu_q$")
 a2.set(title="SRSF representation", xlabel="t", ylabel="q(t)")
 a2.legend(fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 On the left the raw curves are spread by phase; on the right their SRSFs (thin purple) still differ by warping, but the orange mean SRSF $\mu_q$ recovered by the TSRVF procedure is a clean, un-blurred central shape. That $\mu_q$ is the base point every curve gets transported to -- the origin of the tangent space in which linear statistics become valid.
@@ -194,12 +195,13 @@ from fdars.alignment import tsrvf_transform
 rng = np.random.default_rng(11)
 n, m = 24, 120
 t = np.linspace(0, 1, m)
-base = np.sin(2 * np.pi * t) + 0.5 * np.sin(4 * np.pi * t)
 data = np.zeros((n, m))
 for i in range(n):
+    k = rng.uniform(0.1, 0.9)   # relative weight of the 2nd harmonic -- real shape variation
+    shape_i = np.sin(2 * np.pi * t) + k * np.sin(4 * np.pi * t)
     warp = t ** rng.uniform(0.6, 1.6)
     warp = (warp - warp.min()) / np.ptp(warp)
-    data[i] = (1.0 + 0.2 * rng.standard_normal()) * np.interp(t, warp, base)
+    data[i] = np.interp(t, warp, shape_i)
 
 res = tsrvf_transform(data, t, max_iter=20, tol=1e-4)
 V = np.asarray(res["tangent_vectors"])
@@ -213,16 +215,20 @@ pc1, pc2 = Wt[0], Wt[1]
 
 f, (a1, a2) = fig(ncols=2, figsize=(9.5, 4.0))
 a1.plot(t, mu_q, color="#e8710a", lw=2.2, label="$\\mu_q$")
-a1.plot(t, pc1, color="#3f51b5", lw=1.8, label="PC1")
-a1.plot(t, pc2, color="#198754", lw=1.8, label="PC2")
-a1.set(title="Elastic PCs (tangent space)", xlabel="t", ylabel="component")
-a1.legend(fontsize=8)
+a1b = a1.twinx()
+a1b.plot(t, pc1, color="#3f51b5", lw=1.8, label="PC1")
+a1b.plot(t, pc2, color="#198754", lw=1.8, label="PC2")
+a1.set(title="Elastic PCs (tangent space)", xlabel="t", ylabel="$\\mu_q(t)$")
+a1b.set_ylabel("PC loading")
+lines = a1.get_lines() + a1b.get_lines()
+a1.legend(lines, [l.get_label() for l in lines], fontsize=8)
 
 scores = Vc @ np.vstack([pc1, pc2]).T
 a2.scatter(scores[:, 0], scores[:, 1], color="#6f42c1", s=28, alpha=0.8)
 a2.set(title=f"Scores (PC1 {var_ratio[0]*100:.0f}%, PC2 {var_ratio[1]*100:.0f}%)",
        xlabel="PC1 score", ylabel="PC2 score")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The scores are ordinary coordinates: cluster them, regress a response on them, or feed them to a Gaussian model. Because they were computed after transport to $T_{\mu_q}$, distances between scores approximate elastic distances between the original curves.
@@ -232,7 +238,7 @@ The scores are ordinary coordinates: cluster them, regress a response on them, o
 
 ### Visualizing the first mode of variation
 
-Because the tangent space is linear and the exp map is invertible, the leading elastic PC can be turned back into curves: walk along $\mu_q \pm c\,\mathrm{PC}_1$ in the tangent space, exp-map each point onto the SRSF sphere, and invert with `srsf_inverse`. The result is a family of curves that shows, in the original data domain, exactly what shape variation PC1 encodes.
+Because the tangent space is linear and the exp map is invertible, the leading elastic PC can be turned back into curves: walk along $\pm c\,\sigma\,\mathrm{PC}_1$ from the origin of the tangent space at $\mu_q$, exp-map each point onto the SRSF sphere, and invert with `srsf_inverse`. The result is a family of curves that shows, in the original data domain, exactly what shape variation PC1 encodes.
 
 ```python exec="1" html="1" source="above"
 import numpy as np
@@ -242,12 +248,13 @@ from fdars.alignment import tsrvf_transform, srsf_inverse
 rng = np.random.default_rng(11)
 n, m = 24, 120
 t = np.linspace(0, 1, m)
-base = np.sin(2 * np.pi * t) + 0.5 * np.sin(4 * np.pi * t)
 data = np.zeros((n, m))
 for i in range(n):
+    k = rng.uniform(0.1, 0.9)   # relative weight of the 2nd harmonic -- real shape variation
+    shape_i = np.sin(2 * np.pi * t) + k * np.sin(4 * np.pi * t)
     warp = t ** rng.uniform(0.6, 1.6)
     warp = (warp - warp.min()) / np.ptp(warp)
-    data[i] = (1.0 + 0.25 * rng.standard_normal()) * np.interp(t, warp, base)
+    data[i] = np.interp(t, warp, shape_i)
 
 res = tsrvf_transform(data, t, max_iter=20, tol=1e-4)
 V = np.asarray(res["tangent_vectors"])
@@ -258,6 +265,7 @@ Vc = V - V.mean(0)
 _, S, Wt = np.linalg.svd(Vc, full_matrices=False)
 pc1 = Wt[0]
 sd1 = S[0] / np.sqrt(len(V))          # score std along PC1
+var_ratio1 = (S[0]**2 / np.sum(S**2))
 
 def exp_map(v, mu_q, t):
     # exp map at the *normalised* mean SRSF (a point on the unit sphere)
@@ -267,24 +275,35 @@ def exp_map(v, mu_q, t):
         return base
     return np.cos(norm) * base + np.sin(norm) * (v / norm)
 
+curves = {}
+for c in (-1.5, 0.0, 1.5):
+    q = float(res["mean_srsf_norm"]) * exp_map(c * sd1 * pc1, mu_q, t)   # restore the scale
+    curves[c] = srsf_inverse(q, t, initial_value=iv)
+
+# PC1 here carries most of the variance, and the three reconstructions must actually
+# separate in shape -- the earlier pure-amplitude recipe left them indistinguishable
+assert var_ratio1 > 0.8, var_ratio1
+spread = np.abs(curves[1.5] - curves[-1.5]).max()
+assert spread > 0.1, spread
+
 f, ax = fig()
 for c, col in [(-1.5, "#3f51b5"), (0.0, "#e8710a"), (1.5, "#198754")]:
-    q = float(res["mean_srsf_norm"]) * exp_map(c * sd1 * pc1, mu_q, t)   # restore the scale
-    curve = srsf_inverse(q, t, initial_value=iv)
     lab = r"$\mu$" if c == 0 else fr"$\mu {'+' if c > 0 else '-'} {abs(c)}\sigma\,\mathrm{{PC}}_1$"
-    ax.plot(t, curve, color=col, lw=2.2 if c == 0 else 1.6, label=lab)
-ax.set(title="First elastic mode of variation", xlabel="t", ylabel="f(t)")
+    ax.plot(t, curves[c], color=col, lw=2.2 if c == 0 else 1.6, label=lab)
+ax.set(title=f"First elastic mode of variation (PC1: {var_ratio1*100:.0f}% of variance)",
+       xlabel="t", ylabel="f(t)")
 ax.legend(fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The three curves are $\mu$ and $\mu \pm 1.5\sigma$ along PC1, all reconstructed through the exp map. They differ mainly in amplitude here -- the dominant shape mode in this sample -- with phase already absorbed by the alignment step. Sweeping the coefficient $c$ traces a geodesic on the SRSF sphere, so this is a genuine shape interpolation rather than a naive pointwise average.
+The three curves are $\mu$ and $\mu \pm 1.5\sigma$ along PC1, all reconstructed through the exp map. Here they differ in the relative weight of the two harmonics -- the dominant *shape* mode in this sample -- with phase already absorbed by the alignment step; overall amplitude is fixed by construction (every reconstruction is rescaled by the same `mean_srsf_norm`, so this view can only ever show shape, never scale -- amplitude is carried separately in `srsf_norms`). Sweeping the coefficient $c$ traces a geodesic on the SRSF sphere, so this is a genuine shape interpolation rather than a naive pointwise average.
 
 ---
 
 ## Raw FPCA vs. TSRVF FPCA
 
-The payoff of transport is dimensionality. Standard FPCA on *unaligned* curves conflates amplitude and phase, so variance spreads across many components. TSRVF FPCA operates on aligned shapes, so the components capture amplitude variation alone -- and the cumulative-variance curve rises faster, needing fewer components for the same coverage.
+The payoff of transport is dimensionality. Standard FPCA on *unaligned* curves conflates amplitude and phase, so variance spreads across more components before it crosses a given coverage threshold. TSRVF FPCA operates on aligned shapes, so a single component already explains the dominant amplitude mode: it clears 95 % of variance with one PC here, where raw FPCA needs two (even though raw's curve catches up to 100 % by the second component, since this sample is an exactly rank-2 family, `amp * sin(2*pi*(t - shift))`, before alignment).
 
 ```python exec="1" html="1" source="above"
 import numpy as np
@@ -315,15 +334,16 @@ f, ax = fig()
 ax.plot(k, 100 * raw[:5], "o-", color="#6c757d", lw=1.8, label="Raw FPCA")
 ax.plot(k, 100 * tsrvf[:5], "o-", color="#3f51b5", lw=1.8, label="TSRVF FPCA")
 ax.set(title="Cumulative variance explained", xlabel="number of PCs",
-       ylabel="cumulative % variance", ylim=(None, 101))
+       ylabel="cumulative % variance", ylim=(0, 101))
 ax.legend(fontsize=9)
 print(render(f))
 
 print(f"PCs to reach 95%  -- raw: {int(np.searchsorted(raw, 0.95)) + 1}, "
       f"TSRVF: {int(np.searchsorted(tsrvf, 0.95)) + 1}")
+print("FDARS_FENCE_OK")
 ```
 
-TSRVF FPCA typically needs fewer components: it has already removed phase variation, leaving lower-dimensional amplitude variation behind.
+TSRVF FPCA typically needs fewer components to clear a given coverage threshold: it has already removed phase variation, leaving lower-dimensional amplitude variation behind.
 
 ---
 
@@ -370,6 +390,7 @@ ax.set(title="Curves reconstructed from TSRVF tangent vectors",
        xlabel="t", ylabel="f(t)")
 ax.legend(fontsize=9)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Reconstruction from PC scores works the same way: form a tangent vector as mean-plus-a-few-eigenvectors, exp-map it, and invert. This is what lets you *synthesize* new aligned curves from a fitted low-dimensional model.
@@ -419,6 +440,7 @@ Reconstruction from PC scores works the same way: form a tangent vector as mean-
     rel_err = np.max(np.abs(recon - mu)) / np.ptp(base)
     assert rel_err < 0.1, rel_err
     print(f"max reconstruction error vs shape / amplitude: {rel_err:.3f}  (< 0.1 required)")
+    print("FDARS_FENCE_OK")
     ```
 
 Both invariants hold: the tangent vectors are orthogonal to $\mu_q$ to machine precision (confirming they genuinely live in $T_{\mu_q}$), and the exp-map reconstruction lands on the common Karcher mean to within a small fraction of the amplitude. Together these certify that the log/exp round-trip is faithful, so PC scores computed on the $v_i$ can be safely mapped back to curves.

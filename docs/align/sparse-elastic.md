@@ -93,15 +93,26 @@ for _ in range(30):
 
 truth = mu(u)
 print("knots  mean_type   d(mean, truth)")
+sparse_d = {}
 for n_knots in (5, 9, 13):
     for mean_type in ("smooth", "polygon"):
         r = A.sparse_elastic_mean(curves, params=params, knots=np.linspace(0, 1, n_knots), mean_type=mean_type)
         mean = np.asarray(r["model"].mean_curve(u, centering=False))[0]
-        print(f"{n_knots:5d}  {mean_type:8s}   {A.elastic_distance(truth, mean, u):.3f}")
+        d = A.elastic_distance(truth, mean, u)
+        sparse_d[(n_knots, mean_type)] = d
+        print(f"{n_knots:5d}  {mean_type:8s}   {d:.3f}")
 
 dense = np.array([np.interp(u, p, c[0]) for c, p in zip(curves, params)])
-print("interpolate + Karcher mean:     ", round(A.elastic_distance(truth, np.asarray(A.karcher_mean(dense, u)["mean"]), u), 3))
-print("interpolate + pointwise mean:   ", round(A.elastic_distance(truth, dense.mean(0), u), 3))
+d_karcher = A.elastic_distance(truth, np.asarray(A.karcher_mean(dense, u)["mean"]), u)
+d_pointwise = A.elastic_distance(truth, dense.mean(0), u)
+print("interpolate + Karcher mean:     ", round(d_karcher, 3))
+print("interpolate + pointwise mean:   ", round(d_pointwise, 3))
+
+# The pointwise mean is worse than every smooth sparse mean and than interpolate + Karcher --
+# but not necessarily worse than a coarse polygon mean.
+smooth_ds = [d for (n_knots, mean_type), d in sparse_d.items() if mean_type == "smooth"]
+assert all(d_pointwise > d for d in smooth_ds), (d_pointwise, smooth_ds)
+assert d_pointwise > d_karcher, (d_pointwise, d_karcher)
 print("FDARS_FENCE_OK")
 ```
 
@@ -109,7 +120,7 @@ How to read it:
 
 - **Knots set the resolution of the mean.** Five knots cannot represent two narrow peaks; thirteen can. More knots need enough observations per knot interval across the sample, otherwise the least-squares fit becomes unstable.
 - **`"smooth"` beats `"polygon"`** for smooth underlying curves; use `"polygon"` when the curves really are polygons (digitised outlines with corners).
-- **The pointwise mean of interpolated curves is the worst**: it averages misaligned peaks. Interpolating and then aligning is competitive here, but it aligns values the interpolation invented, and it requires a common grid and $d = 1$ or a shared warp; the sparse mean works directly on the ragged points in any dimension.
+- **The pointwise mean of interpolated curves is worse than every smooth sparse mean and than interpolate + Karcher mean**: it averages misaligned peaks (a coarse *polygon* sparse mean, with too few knots to track the peaks, can be worse still). Interpolating and then taking the elastic Karcher mean is competitive here, but it aligns values the interpolation invented, and it requires a common grid and $d = 1$ or a shared warp; the sparse mean works directly on the ragged points in any dimension.
 
 ---
 

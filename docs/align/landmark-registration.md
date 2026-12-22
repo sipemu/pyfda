@@ -93,9 +93,22 @@ print(f"<p>target spurt age {tau:.2f}; max |gamma_i(target) - landmark_i| = {hit
       f"variance after/before = {np.var(R, 0).mean() / np.var(V, 0).mean():.2f}; "
       f"height of the mean peak {V.mean(0).max():.1f} -> {R.mean(0).max():.1f} cm/year "
       f"(average individual peak {np.mean(V.max(1)):.1f})</p>")
+
+# One child's matched "peak" is a small late bump, not the real spurt: its true
+# maximum velocity sits at the left edge of the window, already declining.
+chosen_vals = np.array([v[np.argmin(np.abs(t - l[0]))] for v, l in zip(V, L)])
+i_small = int(np.argmin(chosen_vals))
+true_peak_age = t[np.argmax(V[i_small])]
+assert chosen_vals[i_small] < 3.0 and true_peak_age < t[0] + 0.5, (chosen_vals[i_small], true_peak_age)
+print(f"<p>smallest matched peak: child {i_small}, height {chosen_vals[i_small]:.1f} cm/year at age "
+      f"{L[i_small][0]:.1f} (true max {V[i_small].max():.1f} cm/year at age {true_peak_age:.1f}, "
+      f"the edge of the observed window)</p>")
+print("FDARS_FENCE_OK")
 ```
 
 The unregistered mean (left) is a low, broad hump: it averages spurts that happen between ages 11 and 15. After registration the mean spurt reaches almost the average individual peak height, and the warps (right) show who matured early (below the diagonal near the target) or late (above). The sampled warps pass through their knots to better than $10^{-3}$ years (the warp is exact at the knot; the residual is linear interpolation between grid points). About half of the variance remains: the spurts differ in size and duration, which a single landmark cannot and should not remove.
+
+One child's "most prominent" peak is a small bump of only about 1.8 cm/year at age 13.7 -- its actual spurt peaks at the left edge of the 8-18 window (age 8.2) and was already declining when the data start, so no interior peak captures it. Registration still moves that small bump to the target age, which is visible in the middle panel as a low curve sitting near the baseline instead of a spurt. Always inspect what was matched -- `detect_landmarks` can only find features inside the observed window.
 
 ---
 

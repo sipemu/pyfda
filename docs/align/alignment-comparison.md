@@ -190,7 +190,7 @@ $$
 s(\gamma) \;=\; \int_0^1 \big(\ddot\gamma(t)\big)^2\,dt .
 $$
 
-A smooth diffeomorphism has small $s$; a piecewise-linear landmark warp has $\ddot\gamma$ concentrated at its kinks, so its bending energy is large — the mechanistic reason landmark and elastic warps look different in the next section.
+A smooth diffeomorphism has small $s$; a warp with corners -- a hand-rolled piecewise-linear interpolant between anchors, for instance -- has $\ddot\gamma$ concentrated at those corners, so its bending energy is large. fdars' own `landmark_register` avoids this: it builds a monotone cubic, smooth everywhere, but blind to the curve between its anchors (next section).
 
 The figure below computes all four quantities on the phase-varying dataset, each curve measured against the elastic Karcher mean.
 
@@ -235,21 +235,22 @@ d_el = np.array([elastic_distance(data[i], mu, t) for i in range(n)])
 print(f"max |amplitude_distance - elastic_distance| = {np.abs(amp - d_el).max():.2e}")
 print(f"mean phase distance d_p = {pha.mean():.4f} rad "
       f"({np.degrees(pha.mean()):.1f} deg on the warp sphere)")
+print("FDARS_FENCE_OK")
 ```
 
-The left panel shows the amplitude-phase split per curve, coloured by how much warping each needed; curves needing large warps (bright) sit high on the phase axis. The right panel confirms these elastic warps are simultaneously non-trivial (positive complexity) yet smooth (modest bending energy) — the property landmark warps lack. The printout verifies $d_a$ equals the minimized elastic distance to machine precision.
+The left panel shows the amplitude-phase split per curve, coloured by how much warping each needed; curves needing large warps (bright) sit high on the phase axis. The right panel confirms these elastic warps are non-trivial (positive complexity), but their bending energy (here 47-165) is well above a genuinely smooth reference warp (about 11 for a mild sinusoidal warp, see [Elastic Optimisers](elastic-optimisers.md)): the default DP lattice is piecewise linear, so even a well-behaved elastic warp is not smooth in this sense. Use `method="rbfgs"` with a roughness penalty when smoothness matters. The printout verifies $d_a$ equals the minimized elastic distance to machine precision.
 
 ---
 
 ## Warping functions: the mechanism differs
 
-The warps expose the fundamental difference. Elastic produces smooth diffeomorphisms; landmark produces piecewise-linear paths kinked at the landmarks; constrained is smooth *but passes through the landmark anchors*.
+The warps expose the fundamental difference. Elastic produces a smooth diffeomorphism with no anchors at all; landmark and constrained are both pinned at the landmark times, but landmark's cubic depends only on those two knots, while constrained also optimises the elastic criterion against the data in between.
 
 ```python exec="1" html="1" source="above"
 import numpy as np
 from scipy.signal import find_peaks
 from docs_fig import fig, render
-from fdars.alignment import karcher_mean, elastic_align_pair_constrained
+from fdars.alignment import karcher_mean, landmark_register, elastic_align_pair_constrained_with_config
 
 rng = np.random.default_rng(9)
 n, m = 16, 150
@@ -263,24 +264,23 @@ for i in range(n):
 # elastic warps
 gam_el = np.asarray(karcher_mean(data, t, max_iter=20)["gammas"])
 
-# landmark warps
+# landmark warps -- fdars' landmark_register, a monotone cubic through the knots
 def top_peaks(y, k, mp=0.2):
     idx, props = find_peaks(y, prominence=mp)
     return np.sort(t[idx[np.argsort(props["prominences"])[::-1][:k]]])
 L = np.array([top_peaks(r, 2) for r in data]); target = L.mean(0)
-gam_lm = np.array([np.interp(t, np.concatenate(([0.], target, [1.])),
-                             np.concatenate(([0.], L[i], [1.]))) for i in range(n)])
+gam_lm = np.asarray(landmark_register(data, t, L)["gammas"])
 
-# constrained warps
+# constrained warps -- pinned at the same anchors, RBFGS + a small penalty for smooth segments
 ref = data[0]
-gam_c = np.array([np.asarray(elastic_align_pair_constrained(
-    ref, data[i], t, target, L[i], lambda_=0.0)["gamma"]) for i in range(n)])
+gam_c = np.array([np.asarray(elastic_align_pair_constrained_with_config(
+    ref, data[i], t, target, L[i], method="rbfgs", lambda_=0.1)["gamma"]) for i in range(n)])
 
 f, axes = fig(ncols=3, figsize=(12, 3.6))
 for ax, (g, title, c) in zip(axes, [
-        (gam_el, "Elastic (smooth)", "#198754"),
-        (gam_lm, "Landmark (kinked)", "#6f42c1"),
-        (gam_c, "Constrained (smooth + anchored)", "#0dcaf0")]):
+        (gam_el, "Elastic (smooth, no anchors)", "#198754"),
+        (gam_lm, "Landmark (smooth, data-blind)", "#6f42c1"),
+        (gam_c, "Constrained (smooth, anchored)", "#0dcaf0")]):
     ax.plot(t, g.T, color=c, lw=1.0, alpha=0.6)
     ax.plot([0, 1], [0, 1], color="#6c757d", ls="--", lw=1.2)
     for x in target:
@@ -288,9 +288,10 @@ for ax, (g, title, c) in zip(axes, [
     ax.set(title=title, xlabel="t", aspect="equal")
 axes[0].set(ylabel="$\\gamma(t)$")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The landmark warps have visible corners at the landmark times (dotted verticals); the elastic and constrained warps are smooth, but only the constrained one is pinned to pass through those same times.
+All three warps look smooth here (dotted verticals mark the landmark times): elastic has no anchors, while landmark and constrained both pass exactly through them. The difference is what each does with the rest of the curve -- landmark's cubic depends only on the two landmark times (swap in a different curve with the same landmarks and `landmark_register` draws the identical warp), while constrained also fits the data between the anchors, like the elastic DP. At $\lambda=0$ with the plain DP, constrained warps can show visible kinks at the anchors; `method="rbfgs"` with a small penalty (here $\lambda=0.1$) keeps the anchors exact while smoothing the segments between them.
 
 ---
 
@@ -377,6 +378,7 @@ print(render(f))
 
 for ds in ("smooth", "features"):
     print(ds, {m: round(results[ds][m], 3) for m in methods})
+print("FDARS_FENCE_OK")
 ```
 
 The pattern mirrors the R reference: on **smooth global shifts**, elastic and constrained lead and landmark trails (broad oscillations give it few clean anchors); on **distinct features**, all three do well, with elastic and constrained excellent because the peaks are unambiguous.
@@ -397,7 +399,7 @@ base = np.exp(-((t - 0.35) ** 2) / 0.006) + 0.8 * np.exp(-((t - 0.70) ** 2) / 0.
 data = np.zeros((n, m))
 for i in range(n):
     w = t ** rng.uniform(0.7, 1.5)
-    data[i] = np.interp(t, (w - w.min()) / np.ptp(w), base)
+    data[i] = rng.uniform(0.75, 1.25) * np.interp(t, (w - w.min()) / np.ptp(w), base)  # phase + a little amplitude
 
 q = alignment_quality(data, t, lambda_=0.0, max_iter=15)
 km = karcher_mean(data, t, max_iter=20)
@@ -418,9 +420,10 @@ print(f"mean pointwise var ratio: {float(q['mean_variance_reduction']):.4f}   (k
 print(f"phase / amplitude ratio : {float(q['phase_amplitude_ratio']):.4f}")
 print(f"mean warp complexity    : {float(q['mean_warp_complexity']):.4f}")
 print(f"mean geodesic dist warps: {np.asarray(ws['geodesic_distances']).mean():.4f}")
+print("FDARS_FENCE_OK")
 ```
 
-The bar chart splits the total variation into an amplitude part (genuine shape differences) and a phase part (timing), and here the phase bar dominates -- the printed phase/amplitude ratio confirms most of the spread was timing that alignment could remove. The pointwise variance ratio (about 0.03: almost all pointwise variance is removed) and the warp complexity quantify how much was removed and how hard the warps had to work to do it.
+The bar chart splits the total variation into an amplitude part (genuine shape differences) and a phase part (timing). Both bars are visible because this sample carries a little amplitude scaling alongside the phase warp, but phase still dominates (96 %) -- the printed phase/amplitude ratio confirms most of the spread was timing that alignment could remove. The pointwise variance ratio (about 0.06: most pointwise variance is removed) and the warp complexity quantify how much was removed and how hard the warps had to work to do it.
 
 | `alignment_quality` key | Meaning |
 |-------------------------|---------|
@@ -534,12 +537,13 @@ axes[2].plot(t, el_noisy_sm.mean(0), color="#198754", lw=2.0, label="smooth then
 axes[2].set(title="C: noisy -> smooth first", xlabel="t")
 axes[2].legend(fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-Each panel isolates a regime where the method choice matters, and the sharpened orange means show the fix working in every case:
+Each panel isolates a regime where the method choice matters; the sharpened means are orange in A and B, red (raw) vs green (pre-smoothed) in C:
 
 - **A -- elastic excels on smooth warping.** Broad overlapping oscillations have no clear anchors, so landmark detection has nothing to grab; the Fisher-Rao metric captures the continuous phase change naturally.
-- **B -- elastic copes with a variable feature count.** Half the curves have one peak, half have two. Elastic makes no template assumption; a landmark method with a fixed `expected_count=2` would force a spurious second peak onto the single-peak curves.
+- **B -- elastic copes with a variable feature count, but the pointwise mean can still mix the regimes.** Half the curves have one peak, half have two. Elastic makes no template assumption; a landmark method with a fixed `expected_count=2` would force a spurious second peak onto the single-peak curves. But averaging pointwise after alignment is not free of the mixture: the orange mean here is a real peak near $t=0.37$ plus a spurious half-height bump near $t=0.82$ inherited from the two-peak half of the sample. When the feature count genuinely varies, cluster first (`elastic_dpmeans`, see [clustering without choosing k](alignment-inference.md#clustering-without-choosing-k-elastic-dp-means)) and average within clusters.
 - **C -- smooth before aligning noisy data.** The SRSF differentiates the curve, so noise drives over-warping. Pre-smoothing (here a moving average; splines or a kernel smoother work too) or a larger `lambda_` tames it.
 
 ### Scenario summary
@@ -561,7 +565,7 @@ The tables below compare the three methods examined in detail on this page. For 
 | | Warping | Automation | Cost | Smoothness | Feature control |
 |--|---------|-----------|------|-----------|-----------------|
 | **Elastic** | Smooth diffeomorphism | Fully automatic | $O(nm^2)$ | High | None |
-| **Landmark** | Piecewise-linear | Needs feature type | $O(nm+nk)$ | Low (corners) | Full |
+| **Landmark** | Monotone cubic (C1) | Needs feature type | $O(nm+nk)$ | High, but blind between knots | Full |
 | **Constrained** | Smooth with anchors | Needs feature type | $O(nm^2/k)$ | High between anchors | Partial |
 | **TSRVF** | (uses elastic) | Fully automatic | $O(nm^2)$ + PCA | High | None |
 

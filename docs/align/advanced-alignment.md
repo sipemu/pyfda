@@ -53,7 +53,7 @@ print(f"exact DP:                     distance {r['distance']:.3f}  RMS {rms:.4f
 print("FDARS_FENCE_OK")
 ```
 
-The coarse DP alone (`n_refine_steps=0`) is an order of magnitude faster than the exact DP, at about twice its distance: that is the speed option for long curves. The refinement lowers the distance with every sweep (here below the exact DP's), but each sweep is a line search over all $m$ warp values, so a few sweeps already cost about as much as the exact DP, and the cost grows quickly with $m$. Use the coarse DP when speed matters, refinement when you want to improve on the coarse warp without a full-grid DP, and `elastic_align_pair` (or a [band](banded-alignment.md)) as the reference. Returns `f_aligned`, `gamma` and `distance`.
+The coarse DP alone (`n_refine_steps=0`) is an order of magnitude faster than the exact DP, at about twice its distance: that is the speed option for long curves. The refinement lowers the distance with every sweep (here below the exact DP's), but each sweep is a line search over all $m$ warp values, so its cost grows quickly with the number of sweeps: a few sweeps (here 3) still cost noticeably less than the exact DP, but by ten sweeps the refinement costs about twice as much. Use the coarse DP when speed matters, refinement when you want to improve on the coarse warp without a full-grid DP, and `elastic_align_pair` (or a [band](banded-alignment.md)) as the reference. Returns `f_aligned`, `gamma` and `distance`.
 
 | Parameter | Description |
 |-----------|-------------|
@@ -173,9 +173,10 @@ ax.legend(fontsize=8)
 print(render(f))
 
 print(f"matched target indices {i0}..{i1}  (t = {tg[i0]:.2f}..{tg[i1]:.2f}; planted at 0.45..0.75)")
+print("FDARS_FENCE_OK")
 ```
 
-The orange sub-interval that the search selects overlaps the green planted region almost exactly, and the printed indices confirm it recovers the buried pattern despite the noise and time-warping. Crucially the match spans only a fraction of the target (see `domain_fraction`), which is what distinguishes partial matching from forcing a full-length alignment.
+The orange sub-interval that the search selects sits inside the green planted region (0.45-0.75) but is shorter: its `domain_fraction` lands right on the `min_span=0.25` floor, because a shorter window always scores at least as well as a longer one covering the same feature. The printed indices still confirm it recovers the buried pattern despite the noise and time-warping. Crucially the match spans only a fraction of the target (see `domain_fraction`), which is what distinguishes partial matching from forcing a full-length alignment.
 
 | Key | Description |
 |-----|-------------|
@@ -254,14 +255,15 @@ f, ax = fig()
 for c, a in zip(curves, alphas):
     ax.plot(t, c, color=cm.viridis(a), lw=1.4)
 ax.plot(t, f1, color="#3f51b5", lw=2.4, label="$f_1$ ($\\alpha$=0)")
-ax.plot(t, f2, color="#dc3545", lw=2.4, label="$f_2$ ($\\alpha$=1)")
+ax.plot(t, f2, color="#dc3545", lw=2.4, label="$f_2$ (unaligned)")
 ax.set(title="Elastic geodesic: smooth morph $f_1 \\to f_2$",
        xlabel="t", ylabel="f(t)")
 ax.legend(fontsize=9)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The viridis-graded intermediates start at $f_1$ and end at $f_2$ *aligned to $f_1$*: features stay at $f_1$'s times and their heights and widths change along the path. The returned `distances` grow linearly in $\alpha$, the signature of a constant-speed geodesic.
+The viridis-graded intermediates start at $f_1$ and end at $f_2\circ\gamma$ *aligned to $f_1$* (the red curve is $f_2$ before alignment, shown for reference): features stay at $f_1$'s times and their heights and widths change along the path. Because $f_2$ has an extra bump near $t=0.3$ that $f_1$ lacks, the alignment compresses it into a narrow spike near $t=0$, which the path grows into as $\alpha\to1$ — a reminder that elastic alignment pinches features that have no match on the other curve. The returned `distances` grow linearly in $\alpha$, the signature of a constant-speed geodesic.
 
 | Key | Description |
 |-----|-------------|
@@ -300,6 +302,7 @@ ax.set(title="Gaussian generative model: original vs. synthetic",
        xlabel="t", ylabel="f(t)")
 ax.legend(fontsize=9)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The orange synthetic curves occupy the same amplitude-and-timing envelope as the blue originals: the model samples amplitude and phase scores and recombines them (each sampled amplitude is composed with the inverse of a sampled alignment warp), rather than memorising individual curves.
@@ -390,6 +393,7 @@ ax.set(title="Cross-validated warp regularization", xlabel="$\\lambda$",
        ylabel="CV score (lower is better)")
 ax.legend(fontsize=9)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The orange line marks the selected $\lambda$. Treat it as a lower bound rather than an optimum: the held-out criterion of `lambda_cv` favours flexible warps, so it is **biased toward small $\lambda$** and often returns the smallest candidate. Combine it with `peak_persistence`, with the warp diagnostics on the [Elastic Alignment](elastic-alignment.md#alignment-quality-diagnostics) page, and with a look at the warps. Note also that a numeric $\lambda$ means different things on different grids and optimisers (see [the λ scale](elastic-optimisers.md#the-scale-of-lambda)).

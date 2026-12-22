@@ -70,7 +70,7 @@ print(f"pruning on vs off: identical warps = {np.array_equal(a['gamma'], b['gamm
 print("FDARS_FENCE_OK")
 ```
 
-The true distance is 0. On these sharp two-bump curves the default DP has a 40–50 % lower floor than the legacy 35-move piecewise-constant DP, at roughly 1.6 times its time per pair; RBFGS cuts the legacy floor by about 65 % (the default's by 43–46 %) and is the fastest of the three on a single pair. Doubling the grid roughly halves every floor. On smoother curves all floors are lower.
+The true distance is 0. On these sharp two-bump curves the default DP has a 40–50 % lower floor than the legacy 35-move piecewise-constant DP, at a somewhat slower time per pair (roughly 1.2–2 times here; these are single wall-clock calls, so the exact ratio is load-dependent); RBFGS cuts the legacy floor by about 65 % (the default's by 43–46 %) and is the fastest of the three on a single pair. Doubling the grid roughly halves every floor. On smoother curves all floors are lower.
 
 ---
 

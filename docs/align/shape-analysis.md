@@ -30,7 +30,7 @@ base = np.sin(2 * np.pi * t)          # common underlying shape
 data = np.zeros((n, m))
 for i in range(n):
     amp = 1.0 + 0.25 * rng.standard_normal()                 # amplitude variation
-    warp = np.clip(t + 0.13 * rng.standard_normal() * np.sin(np.pi * t), 0, 1)
+    warp = np.clip(t + 0.22 * rng.standard_normal() * np.sin(np.pi * t), 0, 1)
     data[i] = amp * np.interp(t, warp, base)                  # phase variation
 
 fd = Fdata(data, argvals=t)
@@ -47,6 +47,7 @@ a2.plot(t, mean_shape, color="#e8710a", lw=2.6, label="elastic mean shape")
 a2.set(title="Mean shape vs. cross-sectional mean", xlabel="t")
 a2.legend(fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The dashed red cross-sectional mean is a washed-out compromise -- it averages heights at fixed times across curves that peak at different times. The solid orange elastic mean shape instead recovers a crisp representative that actually resembles the individual curves, because it averages after removing phase. That contrast is the motivation for shape-space statistics.
@@ -137,6 +138,7 @@ a2.set(title=f"SRSF space: $\\|q\\|$={q_norms[0]:.3f}, "
        xlabel="t", ylabel="q(t)")
 a2.legend(fontsize=9)
 print(render(f_))
+print("FDARS_FENCE_OK")
 ```
 
 The two curves on the left have visibly different $\mathbb{L}^2$ norms; their SRSFs on the right have (to discretization error) the *same* norm — the $\sqrt{\dot\gamma}$ factor makes warping an isometry, which is precisely why the elastic metric behaves.
@@ -170,6 +172,7 @@ The two curves on the left have visibly different $\mathbb{L}^2$ norms; their SR
     print(f"SRSF distance  before warp: {d_before:.6f}")
     print(f"SRSF distance  after  warp: {d_after:.6f}")
     print(f"relative deviation (isometry error): {rel:.2e}")
+    print("FDARS_FENCE_OK")
     ```
 
 The two printed SRSF distances -- before and after applying the *same* warp to both curves -- agree to well under a percent, so warping is an isometry up to discretization. This is the property that makes shape distances well defined: reparameterizing both curves together leaves their separation unchanged.
@@ -216,7 +219,7 @@ cmap = __import__("matplotlib").cm.viridis
 for k in range(path.shape[0]):
     a1.plot(t, path[k], color=cmap(s[k]), lw=1.8)
 a1.plot(t, f1, color="#3f51b5", lw=2.8, label="$f_1$ (start)")
-a1.plot(t, f2, color="#e8710a", lw=2.8, label="$f_2$ (end)")
+a1.plot(t, f2, color="#e8710a", lw=2.8, label="$f_2$ (unaligned)")
 a1.set(title="Geodesic path in shape space", xlabel="t", ylabel="f(t)")
 a1.legend(fontsize=9)
 
@@ -226,9 +229,10 @@ a2.set(title="Cumulative geodesic arc length",
 print(render(f_))
 
 print(f"total shape geodesic distance: {darc[-1]:.4f}")
+print("FDARS_FENCE_OK")
 ```
 
-The right panel is the cleanest diagnostic: the cumulative arc length grows **linearly** in the path parameter, the signature of a constant-speed geodesic. In curve space (left) the intermediates are drawn in $f_1$'s time frame: `curve_geodesic` first aligns $f_2$ to $f_1$ and interpolates the amplitude between $f_1$ and the *aligned* $f_2\circ\gamma$, so the final curve is that aligned version (its bumps sit where $f_1$'s features are), not $f_2$ itself. The phase part of the path is carried by the returned `warps`.
+The right panel is the cleanest diagnostic: the cumulative arc length grows **linearly** in the path parameter, the signature of a constant-speed geodesic. In curve space (left) the intermediates are drawn in $f_1$'s time frame: `curve_geodesic` first aligns $f_2$ to $f_1$ and interpolates the amplitude between $f_1$ and the *aligned* $f_2\circ\gamma$ (the orange curve shown is $f_2$ before alignment, for reference), so the final curve is that aligned version (its main bump sits where $f_1$'s feature is), not $f_2$ itself. Because $f_2$ is bimodal and $f_1$ has only one bump, the alignment has nowhere to put $f_2$'s second bump: it gets compressed into a narrow spike near $t=0$, visible as the thin yellow sliver at the left edge — a reminder that elastic alignment pinches features that have no match on the other curve. The phase part of the path is carried by the returned `warps`.
 
 ### The Karcher mean as a shape average
 
@@ -355,8 +359,11 @@ a2.set(title="Shape-distance matrix (block structure)",
 f.colorbar(im, ax=a2, fraction=0.046, shrink=0.85)
 print(render(f))
 
-print(f"within-group shape distance (1 vs 5):  {d_same:.4f}")
-print(f"cross-group  shape distance (1 vs 20): {d_diff:.4f}")
+within = np.concatenate([D[:15, :15][np.triu_indices(15, 1)], D[15:, 15:][np.triu_indices(15, 1)]])
+between = D[:15, 15:].flatten()
+print(f"within-group shape distance (0 vs 5):  {d_same:.4f}")
+print(f"cross-group  shape distance (0 vs 20): {d_diff:.4f}")
+print(f"within-group block mean: {within.mean():.4f}   cross-group block mean: {between.mean():.4f}")
 
 # hierarchical clustering on the shape distances recovers the two groups
 from scipy.cluster.hierarchy import linkage, fcluster
@@ -366,9 +373,10 @@ labels = fcluster(Z, t=2, criterion="maxclust")
 group = np.array([0] * 15 + [1] * 15)
 acc = max((labels == group + 1).mean(), (labels == 2 - group).mean())
 print(f"2-cluster agreement with true groups: {acc:.0%}")
+print("FDARS_FENCE_OK")
 ```
 
-The within-group distance is small because the only within-group difference -- peak position -- is exactly the phase variation the quotient factors out, while the cross-group distance stays large because unimodal and bimodal are genuinely different shapes. The distance matrix's two dark diagonal blocks confirm it, and complete-linkage clustering recovers the groups.
+The single pair (curve 0 vs 5, vs curve 0 vs 20) is not dramatically different, but the block means are: within-group distances average less than half the cross-group ones, because the only within-group difference -- peak position -- is exactly the phase variation the quotient factors out, while the cross-group distance stays large because unimodal and bimodal are genuinely different shapes. The distance matrix's two dark diagonal blocks confirm it, and complete-linkage clustering recovers the groups.
 
 `shape_mean` returns the same keys as `karcher_mean` (`mean`, `mean_srsf`, `aligned_data`, `gammas`, `n_iter`, `converged`); pass `quotient=` to choose which nuisance to factor out.
 
@@ -415,6 +423,7 @@ print(render(f))
 
 width = float(np.trapezoid(upper - lower, t))
 print(f"mean band width (integrated): {width:.4f}")
+print("FDARS_FENCE_OK")
 ```
 
 The orange band traces where the mean shape is precisely pinned (narrow) versus uncertain (wide), and because it is built from bootstrap resamples *of aligned shapes* it measures amplitude uncertainty rather than residual phase jitter. The integrated width printed below gives a single scalar for how tightly the sample determines the mean.
@@ -514,6 +523,7 @@ ax.set(title="Curves shaded by combined elastic depth",
        xlabel="t", ylabel="f(t)")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Opacity encodes elastic depth: the darkest curve (highlighted orange) is the elastic median -- the most central shape -- while the faint outer curves are the shallowest, least typical members. Because depth is computed in the elastic space, a curve is "deep" when its *shape* is central, independent of whether its peaks arrived early or late.

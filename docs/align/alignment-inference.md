@@ -141,6 +141,7 @@ rows = "".join(
     for test, rr in res.items() for part in ("amplitude", "phase") for g in rr[part]["regions"])
 print("<table><tr><th>test</th><th>part</th><th>region</th><th>direction</th><th>min adj. p</th></tr>"
       f"{rows}</table>")
+print("FDARS_FENCE_OK")
 ```
 
 Both tests find the amplitude difference around the first peak, with group 0 *below* group 1, and the timing difference around the second peak, with group 0 *earlier* (the shaded regions in the plot are the ITP ones). The phase regions are wider than the peak itself: once the second peak is later, the displacement $\gamma(t) - t$ differs on the whole stretch of time that has to be stretched or compressed to move it, not only at the peak. The SCB also flags a sliver of amplitude around $t = 0.51$, with group 0 above; it comes from the timing difference (without the planted amplitude difference the SCB still flags slivers just before $t = 0.5$; without the timing difference it flags none): a single label-free alignment does not absorb a group-level timing difference completely, and a little of it shows up as amplitude next to the moved feature. Removing either planted difference removes the corresponding phase or amplitude regions.
@@ -290,7 +291,7 @@ print("  amplitude regions", [int(v) for v in c["amplitude"]["regions"]], "  pha
 print("FDARS_FENCE_OK")
 ```
 
-Each outlier is flagged by the box plot of its own kind: the extra bump in amplitude, the late curve in phase. New curves are classified the same way: the late curve lands in phase region 4 (outlier) and amplitude region 3 (within the whiskers), the extra-bump curve in amplitude region 4 and phase region 3 (within the whiskers), and the typical curve inside the central regions of both. The phase whiskers are long: the late curve's phase distance is about one and a half times the next largest (the extra-bump curve's), yet only a little beyond the whisker; lower `k_a` for a stricter phase fence. Give new curves the same noise level as the sample: a noise-free copy of the typical curve, whose SRSF is nearly zero in the flat tails where the sample's SRSFs are noisy, lands in phase region 3.
+Each outlier is flagged by the box plot of its own kind: the extra bump in amplitude, the late curve in phase. New curves are classified the same way: the late curve lands in phase region 4 (outlier) and amplitude region 3 (within the whiskers), the extra-bump curve in amplitude region 4 and phase region 3 (within the whiskers), and the typical curve in region 2 of both (inside the $(1-\alpha)$ region, not the 50 % region). The phase whiskers are long: the late curve's phase distance is about one and a half times the next largest (the extra-bump curve's), yet only a little beyond the whisker; lower `k_a` for a stricter phase fence. Give new curves the same noise level as the sample: a noise-free copy of the typical curve, whose SRSF is nearly zero in the flat tails where the sample's SRSFs are noisy, lands in phase region 3.
 
 **Band-depth phase box plot.** `phase_boxplot(gammas, argvals, factor=1.5)` is a different, simpler construction: it ranks the warps by **modified band depth** (López-Pintado & Romo 2009) as ordinary functions on $[0,1]$, takes the deepest as the median and the 50 % deepest as the central region, and flags warps outside the fences central band ± `factor` × its width. It works in the Euclidean geometry of $\gamma$, not the Fisher–Rao geometry of the elastic phase box plot; `phase_boxplot_classify` classifies new warps (levels 1, 3, 4).
 
@@ -346,12 +347,13 @@ for i in amp_out:
     ax.annotate(f"{i} · shape", (amp[i], pha[i]), (6, 4), textcoords="offset points", fontsize=8, color="#3f51b5")
 for i in pha_out:
     ax.scatter(amp[i], pha[i], s=70, color="#e8710a", zorder=3)
-    ax.annotate(f"{i} · timing", (amp[i], pha[i]), (6, -11), textcoords="offset points", fontsize=8, color="#e8710a")
+    ax.annotate(f"{i} · timing", (amp[i], pha[i]), (-6, 8), textcoords="offset points", fontsize=8, color="#e8710a", ha="right")
 ax.set(title="Outlier type: amplitude (shape) vs phase (timing)", xlabel="amplitude distance", ylabel="phase distance")
 ax.legend(fontsize=8)
 print(render(f))
 print(f"<p>built-in (total elastic distance) flags: {[int(i) for i in out['outlier_indices']]}; "
       f"amplitude fence: {[int(i) for i in amp_out]}; phase fence: {[int(i) for i in pha_out]}</p>")
+print("FDARS_FENCE_OK")
 ```
 
 The built-in threshold flags the shape outlier (curve 3) but not the timing outlier: curve 7 has a large phase distance but an ordinary amplitude distance, and is found only by fencing the phase distances. The phase fence also catches curve 24, an ordinary curve with the largest random shift of the sample, just above the fence: a fence on one component is a screening rule, not a test. The reference median is estimated with the outliers included, which can mask a cluster of similar outliers.
