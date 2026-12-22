@@ -7,9 +7,9 @@
 
 ## Coverage
 
-**33 of 599 public callables** have at least one curated primary-paper entry.
+**33 of 599 callables** have at least one curated primary-paper entry.
 Remaining callables have contested attribution, no single primary paper, or are pending Phase-84 human DOI-landing-page verification.
-See [AI Capability Map](ai-capability-map.md) for all 599 callables.
+See the [AI Capability Map](ai-capability-map.md) for the public callables.
 
 ## Methods by Module
 

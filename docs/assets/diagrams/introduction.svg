@@ -60,7 +60,6 @@
     <path d="M0 86 C40 44 80 96 120 40 C138 30 150 50 156 44" stroke="#0d6efd" stroke-opacity=".35" stroke-width="1.8"/>
     <path d="M0 96 C40 58 80 76 120 54 C138 46 150 66 156 58" stroke="#0d6efd" stroke-opacity=".35" stroke-width="1.8"/>
     <path d="M0 78 C40 52 80 88 120 48 C138 36 150 58 156 50" stroke="#0d6efd" stroke-width="2.6" stroke-linecap="round"/>
-    <circle cx="82" cy="72" r="3.5" fill="#fff" stroke="#0d6efd" stroke-width="2"/>
   </g>
-  <text class="sm" x="598" y="250" text-anchor="middle" fill="#6c757d">one object · many operations</text>
+  <text class="sm" x="598" y="254" text-anchor="middle" fill="#6c757d">one object · many operations</text>
 </svg>

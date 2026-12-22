@@ -606,7 +606,7 @@ def _emit_references_page(ref_data: dict, cap_data: dict, repo_root: Path) -> Pa
     lines.append("## Coverage")
     lines.append("")
     lines.append(
-        f"**{numerator} of {denominator} public callables** have at least one curated "
+        f"**{numerator} of {denominator} callables** have at least one curated "
         f"primary-paper entry."
     )
     lines.append(
@@ -614,7 +614,7 @@ def _emit_references_page(ref_data: dict, cap_data: dict, repo_root: Path) -> Pa
         "or are pending Phase-84 human DOI-landing-page verification."
     )
     lines.append(
-        f"See [AI Capability Map](ai-capability-map.md) for all {denominator} callables."
+        "See the [AI Capability Map](ai-capability-map.md) for the public callables."
     )
     lines.append("")
 

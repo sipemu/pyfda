@@ -160,8 +160,9 @@ for ax, kind in zip(axes, ["fourier", "poly", "wiener"]):
         ax.plot(t, phi[:, k], lw=1.4, label=f"$\\phi_{{{k + 1}}}$")
     ax.set(title=f'efun_type="{kind}"', xlabel="t")
 axes[0].set_ylabel(r"$\phi_k(t)$")
-axes[0].legend(fontsize=7, ncol=2, loc="best")
+axes[0].legend(fontsize=7, ncol=5, loc="upper center", bbox_to_anchor=(0.5, -0.22))
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 And here is the character each family imprints on the *sampled* curves:
@@ -180,12 +181,15 @@ for ax, kind in zip(axes.ravel(), ["fourier", "poly", "poly_high", "wiener"]):
 for ax in axes[-1]:
     ax.set_xlabel("t")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The imprint of each basis is unmistakable: `fourier` produces smooth oscillations,
 `poly` broad low-order trends, `poly_high` more localized wiggles, and `wiener`
-the rough, drifting paths of Brownian motion. Match the basis to the qualitative
-shape you expect in your real data.
+a smooth, low-frequency approximation to the drift of Brownian motion -- with
+only `n_basis=5` terms the truncated sum is still infinitely differentiable;
+raise `n_basis` (e.g. to 100) for visibly rougher, more random-walk-like paths.
+Match the basis to the qualitative shape you expect in your real data.
 
 ---
 
@@ -230,6 +234,7 @@ ax.set(xlabel="mode k", ylabel=r"$\lambda_k$",
        title="Eigenvalue decay patterns")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Because faster decay suppresses the high-frequency modes, it directly controls
@@ -252,6 +257,13 @@ a1.set(title="linear decay (rougher)", xlabel="t", ylabel="X(t)")
 a2.plot(t, exp.T, color="#198754", lw=1.2, alpha=0.8)
 a2.set(title="exponential decay (smoother)", xlabel="t")
 print(render(f))
+rough_lin = float(np.abs(np.diff(lin, n=2, axis=1)).mean())
+rough_exp = float(np.abs(np.diff(exp, n=2, axis=1)).mean())
+assert rough_lin > rough_exp, (
+    f"linear decay should look rougher than exponential decay, got "
+    f"{rough_lin:.4f} vs {rough_exp:.4f}"
+)
+print("FDARS_FENCE_OK")
 ```
 
 With the basis and seed held fixed, only the eigenvalue decay differs, yet the
@@ -316,6 +328,10 @@ ax.plot(t, mean_fn(t), color="#dc3545", lw=2.5, label=r"$\mu(t)$")
 ax.set(title="Simulated data with sinusoidal mean", xlabel="t", ylabel="X(t)")
 ax.legend()
 print(render(f))
+assert np.allclose(X_mean.mean(axis=0) - X.mean(axis=0), mean_fn(t)), (
+    "adding mean_fn afterwards should shift the sample mean by exactly mean_fn"
+)
+print("FDARS_FENCE_OK")
 ```
 
 The whole sample now fluctuates around the red mean function rather than around
@@ -351,7 +367,7 @@ clean = np.asarray(simulate(n=10, argvals=t, n_basis=5, seed=42))
 
 f, axes = fig(2, 2, figsize=(9.0, 6.0), sharex=True, sharey=True)
 panels = [("clean", clean)]
-for sd in (0.1, 0.3, 0.5):
+for sd in (0.1, 0.5, 1.5):
     panels.append((f"pointwise sd={sd}",
                    np.asarray(add_error_pointwise(clean, sd=sd, seed=123))))
 for ax, (title, Y) in zip(axes.ravel(), panels):
@@ -362,12 +378,16 @@ for ax in axes[-1]:
 for ax in axes[:, 0]:
     ax.set_ylabel("X(t)")
 print(render(f))
+assert clean.std() < 1.5, f"sd=1.5 should exceed the clean signal's own std ({clean.std():.3f}) to bury it"
+print("FDARS_FENCE_OK")
 ```
 
-As `sd` climbs from the clean panel to 0.5, the smooth underlying signal is
-progressively drowned out point-by-point: at `sd=0.5` the curves are barely
-distinguishable from noise. This panel calibrates how much pointwise error your
-downstream method must tolerate.
+As `sd` climbs from the clean panel to 1.5, the smooth underlying signal is
+progressively drowned out point-by-point: at `sd=0.5` it is visibly roughened
+but still clearly a curve, and only at `sd=1.5` -- comparable to the clean
+signal's own standard deviation -- are the curves barely distinguishable from
+noise. This panel calibrates how much pointwise error your downstream method
+must tolerate.
 
 ### Curve-Level Noise
 
@@ -389,6 +409,9 @@ a1.set(title="clean", xlabel="t", ylabel="X(t)")
 a2.plot(t, shifted.T, lw=1.0, alpha=0.8)
 a2.set(title="curve-level offset (sd=2.5)", xlabel="t")
 print(render(f))
+shape_delta = shifted - shifted.mean(axis=1, keepdims=True) - (clean - clean.mean(axis=1, keepdims=True))
+assert np.abs(shape_delta).max() < 1e-9, "curve-level noise must not change within-curve shape"
+print("FDARS_FENCE_OK")
 ```
 
 Unlike pointwise noise, the curve-level offset leaves every individual shape
@@ -425,6 +448,7 @@ for i in range(X.shape[0]):
 ax.set(title="Sparsified functional data (10-29 points per curve)",
        xlabel="t", ylabel="X(t)")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Each curve now lives on its own irregular grid with a different number of
@@ -499,7 +523,9 @@ $$
 C(s, t) = \sigma^2 \exp\!\left( -\frac{2 \sin^2(\pi |s - t| / p)}{\ell^2} \right)
 $$
 
-Generates sample paths with a repeating pattern (period $p = 1.0$ by default).
+Generates sample paths that are periodic with period $p$ equal to the length of
+the `argvals` domain -- there is no `period` parameter to set it independently,
+so on the usual $[0, 1]$ grid $p = 1.0$ and the two ends of the domain join up.
 
 The choice of kernel controls the roughness of the sample paths -- from the
 infinitely smooth Gaussian kernel to the jagged exponential (Ornstein-Uhlenbeck):
@@ -521,12 +547,15 @@ for ax, k in zip(axes.ravel(), kernels):
 for ax in axes[-1]:
     ax.set_xlabel("t")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The four kernels sample four textures: the Gaussian kernel gives glassy-smooth
 paths, the exponential (Ornstein-Uhlenbeck) kernel gives visibly jagged ones, the
-Matern sits between them, and the periodic kernel repeats its pattern along the
-domain. Pick the kernel whose roughness matches the physics you are modelling.
+Matern sits between them, and the periodic kernel is periodic with period 1
+(the domain length), so the two ends join up -- on a single `[0, 1]` draw
+nothing visibly "repeats". Pick the kernel whose roughness matches the physics
+you are modelling.
 
 ---
 
@@ -552,6 +581,13 @@ a1.set(title="length_scale = 0.05 (rough)", xlabel="t", ylabel="X(t)")
 a2.plot(t, smooth.T, color="#198754", lw=1.2, alpha=0.8)
 a2.set(title="length_scale = 0.5 (smooth)", xlabel="t")
 print(render(f))
+rough_proxy = float(np.abs(np.diff(rough, n=2, axis=1)).mean())
+smooth_proxy = float(np.abs(np.diff(smooth, n=2, axis=1)).mean())
+assert rough_proxy > smooth_proxy, (
+    f"length_scale=0.05 should look rougher than length_scale=0.5, got "
+    f"{rough_proxy:.4f} vs {smooth_proxy:.4f}"
+)
+print("FDARS_FENCE_OK")
 ```
 
 At $\ell = 0.05$ the correlation dies within a twentieth of the domain, so
@@ -632,13 +668,23 @@ a1.set(title="KL simulation (wiener / wiener)", xlabel="t", ylabel="X(t)")
 a2.plot(t, gp.T, lw=1.1, alpha=0.8)
 a2.set(title="GP simulation (exponential kernel)", xlabel="t")
 print(render(f))
+rough_kl = float(np.abs(np.diff(kl, n=2, axis=1)).mean())
+rough_gp = float(np.abs(np.diff(gp, n=2, axis=1)).mean())
+assert rough_gp > rough_kl, (
+    f"the GP (genuinely non-differentiable) should be rougher than the "
+    f"truncated KL sum, got {rough_gp:.4f} vs {rough_kl:.4f}"
+)
+print("FDARS_FENCE_OK")
 ```
 
-Both routes produce the same qualitative object -- non-differentiable,
-random-walk-like paths -- from opposite parameterizations: the KL side specifies
-Wiener eigenfunctions and eigenvalues, the GP side an Ornstein-Uhlenbeck kernel.
-When you have a target covariance, reach for the GP; when you have a target FPCA
-structure, reach for KL.
+Both routes target the same covariance structure from opposite parameterizations
+-- the KL side specifies Wiener eigenfunctions and eigenvalues, the GP side an
+Ornstein-Uhlenbeck kernel -- but they are not pixel-for-pixel equivalent: a
+truncated KL sum of `n_basis` smooth eigenfunctions is itself always smooth, so
+it stays a *low-frequency approximation* to Brownian-motion drift, while the GP
+route samples the genuinely non-differentiable OU process directly. When you
+have a target covariance (and want the real roughness), reach for the GP; when
+you have a target FPCA structure, reach for KL.
 
 ---
 
@@ -685,6 +731,7 @@ a2.plot(t, g2.T, color="#b53f3f", lw=0.8, alpha=0.4)
 a2.plot(t, mean2(t), color="#dc3545", lw=2.5, label=r"$\mu_2$")
 a2.set(title="Group 2", xlabel="t"); a2.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Now stack the two groups, cluster them without labels, and measure how well the
@@ -718,29 +765,29 @@ fd = Fdata(data, argvals=t, metadata=pd.DataFrame({"group": true_labels}))
 mu = fd.mean()
 depths = fd.depth("fraiman_muniz")
 median_idx = int(np.argmax(depths))
+median_group = int(true_labels[median_idx])
 
 # Unsupervised recovery
 result = kmeans_fd(fd.data, fd.argvals, k=2, seed=0)
 pred = np.asarray(result["cluster"])
 agreement = max((pred == true_labels).mean(), (pred != true_labels).mean())
 
-lines = [
-    f"grand-mean range : [{mu.min():.2f}, {mu.max():.2f}]",
-    f"deepest curve    : index {median_idx} (depth {depths[median_idx]:.3f})",
-    f"cluster agreement: {agreement:.0%}",
-]
-f, ax = fig(figsize=(7.0, 2.4))
-ax.axis("off")
-ax.text(0.02, 0.95, "\n".join(lines), va="top", family="monospace", fontsize=11)
-print(render(f))
+print("<pre>")
+print(f"grand-mean range : [{mu.min():.2f}, {mu.max():.2f}]")
+print(f"deepest curve    : index {median_idx} (depth {depths[median_idx]:.3f}, true group {median_group})")
+print(f"cluster agreement: {agreement:.0%}")
+print("</pre>")
+assert agreement > 0.9, f"k-means should recover the two groups almost perfectly, got {agreement:.0%}"
+print("FDARS_FENCE_OK")
 ```
 
 The high cluster agreement confirms the payoff of simulating with a known ground
 truth: because we built the two groups with a deliberate mean gap and modest
 within-group variance, unsupervised $k$-means recovers the true labels almost
-perfectly, and the depth-based median falls in the expected group. This is the
-skeleton of a power analysis -- shrink the mean gap or raise the noise until the
-agreement drops, and you have mapped the method's detection limit.
+perfectly, and the depth-based median (printed above, with its own true group
+label) falls where it should. This is the skeleton of a power analysis --
+shrink the mean gap or raise the noise until the agreement drops, and you have
+mapped the method's detection limit.
 
 ---
 

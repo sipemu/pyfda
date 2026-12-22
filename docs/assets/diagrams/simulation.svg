@@ -11,7 +11,7 @@
     .mono{font:600 12px ui-monospace,monospace}
   </style>
   <text class="ttl" x="360" y="26" text-anchor="middle">Simulation: Synthetic Curves with Known Ground Truth</text>
-  <text class="sub" x="360" y="46" text-anchor="middle">Combine basis eigenfunctions with a prescribed variance profile</text>
+  <text class="sub" x="360" y="46" text-anchor="middle">Combine basis eigenfunctions with a prescribed variance profile (or gaussian_process())</text>
 
   <!-- Panel 1: KL params -->
   <rect x="24" y="70" width="196" height="188" rx="12" fill="#f8f9fa" stroke="#ced4da" stroke-width="1.5"/>
@@ -24,9 +24,9 @@
     <path d="M0 60 C26 20 52 100 78 60 C104 20 130 100 156 60" stroke="#adb5bd" stroke-width="1.6" stroke-opacity=".7"/>
     <text class="sm" x="118" y="52" fill="#495057">φ₁ φ₂ φ₃</text>
     <g fill="#6c757d">
-      <rect x="0" y="92" width="16" height="22" rx="2"/><rect x="24" y="102" width="16" height="12" rx="2"/><rect x="48" y="107" width="16" height="7" rx="2"/>
+      <rect x="0" y="92" width="16" height="28" rx="2"/><rect x="24" y="102" width="16" height="18" rx="2"/><rect x="48" y="107" width="16" height="13" rx="2"/>
     </g>
-    <text class="sm" x="0" y="127">λ (decay)</text>
+    <text class="sm" x="0" y="134">λ (decay)</text>
   </g>
 
   <!-- Arrow 1 -->
@@ -43,7 +43,7 @@
     <rect x="0" y="32" width="136" height="24" rx="6" fill="#fff" stroke="#b6d0ff"/>
     <text class="sm" x="12" y="48">KL expansion</text>
     <rect x="0" y="64" width="136" height="24" rx="6" fill="#fff" stroke="#b6d0ff"/>
-    <text class="sm" x="12" y="80">gaussian_process</text>
+    <text class="sm" x="12" y="80">eval_type decay</text>
   </g>
 
   <!-- Arrow 2 -->
@@ -62,5 +62,5 @@
     <path d="M0 58 C40 88 80 66 120 40 C138 30 150 54 156 44" stroke="#0d6efd" stroke-opacity=".55" stroke-width="1.6"/>
     <path d="M0 108 C40 78 80 112 120 70 C138 58 150 92 156 78" stroke="#0d6efd" stroke-opacity=".55" stroke-width="1.6"/>
   </g>
-  <text class="sm" x="598" y="250" text-anchor="middle" fill="#6c757d">known mean · modes · noise</text>
+  <text class="sm" x="598" y="254" text-anchor="middle" fill="#6c757d">known mean · modes · noise</text>
 </svg>

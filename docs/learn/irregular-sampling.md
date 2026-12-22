@@ -30,11 +30,20 @@ expansion, then proceed as usual.
     natively (a list of `argvals` and a list of `X`), with methods like
     `sparsify()`, `as.fdata()`, `is.irregular()`, and irregular-aware
     `mean()` / `metric.lp()` / `int.simpson()`. The Python `fdars` bindings do
-    **not** expose that class. Instead we work with plain Python lists of
-    `(argvals_i, values_i)` pairs and reduce every task to the same move:
-    reconstruct each curve as a smooth function, evaluate all reconstructions on
-    one shared grid, and hand the resulting rectangle to `Fdata`. Everything
-    below builds that bridge explicitly in NumPy.
+    **not** expose that general-purpose class. Instead we work with plain
+    Python lists of `(argvals_i, values_i)` pairs and reduce every task to the
+    same move: reconstruct each curve as a smooth function, evaluate all
+    reconstructions on one shared grid, and hand the resulting rectangle to
+    `Fdata`. Everything below builds that bridge explicitly in NumPy.
+
+    For genuinely sparse designs -- where each curve has too few points to fit
+    its own smoother well -- `fdars.pace_fpca` takes ragged lists directly via
+    `irreg_fdata_from_lists` (building an opaque `PyIrregFdata` handle with no
+    `mean()`/metric methods of its own) and estimates the mean, covariance, and
+    FPC scores jointly across all curves by PACE (Yao, Müller & Wang, 2005,
+    cited below); see [PACE FPCA](../represent/pace-fpca.md). There is also
+    `fdars.alignment.sparse_curves_from_irreg` for registration directly on
+    ragged input.
 
 ![Working with Irregular / Sparsely Sampled Functional Data — concept diagram](../assets/diagrams/irregular-sampling.svg){ .fdars-diagram }
 
@@ -56,6 +65,7 @@ for i, col in enumerate(["#3f51b5", "#e8710a", "#198754", "#6f42c1"]):
 ax.set(title="Four curves, four different sparse grids",
        xlabel="t", ylabel="X(t)")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Each coloured curve is sampled at a different number of points, at different
@@ -137,12 +147,13 @@ for ax, (name, (prob, col)) in zip(np.atleast_1d(axes), schemes.items()):
         ax.scatter(ti, yi, s=6, color=col, alpha=0.7)
     ax.set(title=name, xlabel="t")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 A non-uniform probability lets you stress-test the parts of the domain a method
 struggles with: sparse edges expose boundary bias, a sparse middle exposes
-over-smoothing. We will lean on `dense_at_edges` later to show why extrapolation
-matters.
+over-smoothing. We will lean on the opposite, edge-sparse, case later to show
+why basis evaluation past the observed range is not true extrapolation.
 
 ---
 
@@ -170,7 +181,10 @@ y_common = nadaraya_watson(ti, yi, common_grid, bandwidth=bw)
 
 Below, one sparse noisy curve is reconstructed on a dense common grid. Note that
 `optim_bandwidth` chooses the bandwidth per curve, so sparser curves get more
-smoothing automatically:
+smoothing automatically -- pass explicit `h_min`/`h_max` bounds, though: with no
+bounds `optim_bandwidth`'s default search grid can clamp the "optimal" bandwidth
+to its own lower edge rather than finding a genuine interior minimum (see the
+[Smoothing](smoothing.md) guide for the full GCV-curve picture):
 
 ```python exec="1" html="1" source="above"
 import numpy as np
@@ -186,9 +200,17 @@ ti = np.sort(rng.uniform(0, 1, size=22))           # sparse, irregular grid
 yi = np.interp(ti, t_fine, truth) + rng.normal(0, 0.15, size=22)
 
 common = np.linspace(0, 1, 200)                     # shared target grid
-bw = optim_bandwidth(ti, yi)["h_opt"]
+bw = optim_bandwidth(ti, yi, h_min=0.02, h_max=0.5, n_grid=40)["h_opt"]
 y_nw = np.asarray(nadaraya_watson(ti, yi, common, bandwidth=bw))
 y_ll = np.asarray(local_linear(ti, yi, common, bandwidth=bw))
+
+# How well do the fits track the true peak inside the observed range?
+interior = (common > ti.min()) & (common < ti.max())
+peak = np.argmax(truth)
+err_nw_peak = abs(y_nw[peak] - truth[peak])
+err_ll_peak = abs(y_ll[peak] - truth[peak])
+assert max(err_nw_peak, err_ll_peak) < 0.4, "neither fit should miss the peak by more than 0.4"
+print(f"bandwidth h = {bw:.3f}   peak-tracking error: NW {err_nw_peak:.2f}, local linear {err_ll_peak:.2f}")
 
 f, ax = fig()
 ax.plot(t_fine, truth, color="#198754", lw=2.0, alpha=0.7, label="true signal")
@@ -199,11 +221,14 @@ ax.set(title="Sparse points reconstructed on a common grid",
        xlabel="t", ylabel="X(t)")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-Both smoothers recover the green true signal well through the interior where
-observations are dense, and the fitted values now live on the 200-point common
-grid rather than the 22 scattered observations. The two fits diverge mainly near
+Both smoothers broadly track the green true signal through the interior where
+observations are dense, though with only 22 noisy points neither nails the
+peak exactly -- both miss it by a similar margin here. The fitted values now
+live on the 200-point common grid rather than the 22 scattered observations.
+The two fits diverge mainly near
 the domain edges, where the sparse one-sided neighbourhood makes reconstruction
 hardest.
 
@@ -238,11 +263,15 @@ for i in range(truth.shape[0]):
     m = rng.integers(15, 30)                       # each curve: its own sparse grid
     ti = np.sort(rng.uniform(0, 1, size=m))
     yi = np.interp(ti, t_fine, truth[i]) + rng.normal(0, 0.12, size=m)
-    bw = optim_bandwidth(ti, yi)["h_opt"]
+    bw = optim_bandwidth(ti, yi, h_min=0.02, h_max=0.5, n_grid=40)["h_opt"]
     recon[i] = nadaraya_watson(ti, yi, common, bandwidth=bw)
 
 fd = Fdata(recon, argvals=common)                  # now a valid Fdata
 mu = np.asarray(fd.mean())                         # pointwise mean is defined again
+
+true_mean = np.interp(common, t_fine, truth.mean(axis=0))
+mean_err = np.max(np.abs(mu - true_mean))
+assert mean_err < 0.3, f"regridded pointwise mean strayed too far: {mean_err:.3f}"
 
 f, ax = fig()
 ax.plot(common, recon.T, color="#3f51b5", lw=1, alpha=0.35)
@@ -251,6 +280,7 @@ ax.set(title="20 sparse curves regridded, with their mean",
        xlabel="t", ylabel="X(t)")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 All 20 curves -- each originally on its own ragged grid -- now share the same
@@ -262,8 +292,11 @@ well-defined again. The regridding loop has rebuilt exactly the tidy structure
     A common grid finer than your typical per-curve sampling wastes nothing, but
     do not extrapolate blindly with a kernel smoother: keep the grid inside the
     range actually covered by each curve's observations, or the reconstruction
-    at the edges is a guess. A basis fit (next section) *can* extrapolate
-    sensibly, which is precisely its advantage on truly sparse data.
+    at the edges is a guess. A basis fit (next section) is **not** a safe way
+    around this either -- `fdars`'s basis evaluator just stretches its fit to
+    whatever grid you give it rather than extrapolating the learned trend (see
+    the caveat below). Keep the common grid inside the range every curve's
+    observations actually cover.
 
 ---
 
@@ -278,7 +311,9 @@ coefficients on the common grid*. The two-step pair is:
   fits a B-spline (or Fourier) expansion to the sparse observations by least
   squares.
 - `basis_to_fdata_1d(coefficients, common, n_basis, basis_type)` evaluates that
-  expansion on **any** grid -- here the shared one.
+  expansion on **any grid covering the same range it was fit on** -- here the
+  shared one. (A grid with a *different* range does not extrapolate; see the
+  caveat later in this section.)
 
 Concretely, with basis functions $\phi_1, \dots, \phi_K$ the fit solves an
 ordinary least-squares problem *on the observed grid* $t^{(i)}_1, \dots,
@@ -307,7 +342,10 @@ t_fine = np.linspace(0, 1, 200)
 truth = np.asarray(simulate(n=1, argvals=t_fine, n_basis=5, seed=7))[0]
 
 rng = np.random.default_rng(1)
-ti = np.sort(rng.uniform(0, 1, size=22))
+# Include the domain edges explicitly so the observed range exactly matches
+# the common grid's range below -- see the caveat later in this section for
+# what happens when the ranges differ.
+ti = np.sort(np.concatenate([[0.0, 1.0], rng.uniform(0, 1, size=20)]))
 yi = np.interp(ti, t_fine, truth) + rng.normal(0, 0.15, size=22)
 
 common = np.linspace(0, 1, 200)
@@ -317,6 +355,10 @@ coef, nb = fdata_to_basis_1d(yi[None, :], ti, n_basis=10, basis_type="bspline")
 # 2. evaluate the fitted expansion on the common grid
 recon = np.asarray(basis_to_fdata_1d(np.asarray(coef), common, nb, basis_type="bspline"))[0]
 
+peak = np.argmax(truth)
+peak_err = abs(np.interp(t_fine[peak], common, recon) - truth[peak])
+assert peak_err < 0.25, f"reconstruction missed the peak by {peak_err:.3f}"
+
 f, ax = fig()
 ax.plot(t_fine, truth, color="#198754", lw=2.0, alpha=0.7, label="true signal")
 ax.scatter(ti, yi, s=32, color="#6c757d", zorder=3, label="sparse observations")
@@ -325,6 +367,7 @@ ax.set(title="Basis reconstruction of a sparse curve on a common grid",
        xlabel="t", ylabel="X(t)")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 For a periodic signal, swap `basis_type="fourier"` (R's `type = "fourier"`); the
@@ -345,13 +388,20 @@ fit and evaluation calls are otherwise identical.
     return and feed them to `basis_to_fdata_1d` on the common grid -- exactly the
     two-step pattern above.
 
-### Direct fitting vs. interpolate-then-fit
+### Direct fitting vs. interpolate-then-fit: a caveat about the evaluation grid
 
-Why prefer fitting a basis *directly* to the sparse points over interpolating
-onto the common grid first? Because interpolation cannot see past the first and
-last observation. When a curve's observations do not reach the domain edges --
-common under edge-sparse sampling -- linear interpolation leaves `NaN` there,
-while a least-squares basis fit extrapolates the trend it has already learned.
+It is tempting to think a least-squares basis fit "extrapolates" past the
+observations the way linear interpolation obviously cannot. It does not.
+`fdata_to_basis_1d` / `basis_to_fdata_1d` have no notion of an absolute domain:
+the fit is defined purely by the `n_basis` functions laid over whatever grid
+you pass to `fdata_to_basis_1d`, and `basis_to_fdata_1d` maps those same
+functions onto whatever grid you pass it next -- regardless of how that
+grid's range compares to the one actually observed. Ask it to evaluate on a
+*wider* grid than the observations covered, and the fitted shape is not
+extended outward from where the data stopped; it is **stretched** to fill the
+new range, which distorts the curve even *inside* the originally observed
+span. Neither function takes the domain as an argument
+([sipemu/fdars#114](https://github.com/sipemu/fdars/issues/114)).
 
 ```python exec="1" html="1" source="above"
 import numpy as np
@@ -368,9 +418,17 @@ inner = (t > 0.12) & (t < 0.86)
 idx = np.sort(rng.choice(np.where(inner)[0], size=18, replace=False))
 ti, yi = t[idx], truth[idx]
 
-# direct basis fit: extrapolates naturally across the full domain
 coef, nb = fdata_to_basis_1d(yi[None, :], ti, n_basis=8, basis_type="bspline")
-y_direct = np.asarray(basis_to_fdata_1d(np.asarray(coef), t, nb, basis_type="bspline"))[0]
+
+# Evaluating on the FULL [0,1] grid does not extrapolate past the
+# observations -- it stretches the fit learned on [ti.min(), ti.max()] across
+# the wider grid.
+y_stretched = np.asarray(basis_to_fdata_1d(np.asarray(coef), t, nb, basis_type="bspline"))[0]
+# Evaluating on the grid it was actually fitted over gives the same numbers,
+# just relabelled -- proof that nothing was "learned" about the margins.
+t_observed_range = np.linspace(ti.min(), ti.max(), t.size)
+y_same_shape = np.asarray(basis_to_fdata_1d(np.asarray(coef), t_observed_range, nb, basis_type="bspline"))[0]
+assert np.allclose(y_stretched, y_same_shape), "stretching should reproduce the identical values"
 
 # interpolate-then-regrid: NaN outside [min(ti), max(ti)]
 y_interp = np.interp(t, ti, yi, left=np.nan, right=np.nan)
@@ -378,21 +436,32 @@ n_na = int(np.isnan(y_interp).sum())
 
 f, ax = fig()
 ax.plot(t, truth, color="#000000", lw=1.6, label="ground truth")
-ax.plot(t, y_direct, color="#3f51b5", lw=2.2, ls="--", label="direct basis fit")
+ax.plot(t, y_stretched, color="#3f51b5", lw=2.2, ls="--",
+        label="basis fit evaluated on [0,1] (stretched, not extrapolated)")
 ax.plot(t, y_interp, color="#e8710a", lw=2.0, label=f"linear interp ({n_na} NaN)")
 ax.scatter(ti, yi, s=28, color="#6c757d", zorder=3, label="observations")
 for x in (ti.min(), ti.max()):
     ax.axvline(x, color="#999999", ls=":", lw=1)
-ax.set(title="Direct fit spans the full domain; interpolation cannot",
+ax.set(title="Evaluating past the fitted range stretches, it does not extrapolate",
        xlabel="t", ylabel="X(t)")
-ax.legend()
+ax.legend(fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The dotted lines mark the observation range. Inside it both methods agree; only
-the direct fit produces values in the un-observed margins. With good domain
-coverage the distinction shrinks, but for truly sparse data direct fitting is
-the safer default.
+The dotted lines mark the observation range. The blue curve covers the full
+domain, but the assert above proves it is *identical* (point for point) to
+evaluating the same coefficients on a grid spanning only `[ti.min(), ti.max()]`
+-- there is no learned trend continuing past the margins, just the fitted
+shape remapped onto a wider axis. That shift also distorts the fit *inside*
+the observed range (compare the dashed curve to the ground truth between the
+dotted lines) because the same `n_basis` functions now have to cover more
+space. The safe pattern is to keep the common grid for regridding inside
+`[ti.min(), ti.max()]` for every curve being combined; `fdars` has no
+`rangeval` argument (yet) to pin the basis domain independently of the
+evaluation grid. Interpolation's `NaN` margins are at least an honest signal
+that no information exists there -- the stretched basis fit gives no such
+warning.
 
 ### P-spline smoothing of noisy curves
 
@@ -421,6 +490,7 @@ a0.set(title="Noisy data", xlabel="t", ylabel="X(t)")
 a1.plot(t, fitted.T, color="#6f42c1", lw=1.4, alpha=0.8)
 a1.set(title="P-spline smoothed ($\\lambda=0.01$)", xlabel="t")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 To *regrid* a P-spline fit rather than denoise in place, pull its coefficients
@@ -452,14 +522,17 @@ print("integral of c=2 :", round(float(np.trapezoid(y2, t2)), 4))
 print("L2 norm  of c=1 :", round(float(np.asarray(norm_lp_1d(y1[None, :], t1, p=2.0))[0]), 4))
 print("L2 norm  of c=2 :", round(float(np.asarray(norm_lp_1d(y2[None, :], t2, p=2.0))[0]), 4))
 print("</pre>")
+print("FDARS_FENCE_OK")
 ```
 
 **Mean estimation: basis vs. kernel.** The R vignette estimates the mean of a
 sparse sample two ways -- a basis reconstruction and a kernel smoother -- and
-reports the basis mean as far more accurate. In the Python/fdars reproduction
-the two are much closer, and the kernel mean is in fact marginally *better* here;
-see the honest RMSE numbers below. The lesson is the same either way: reconstruct
-each curve, then average on the common grid.
+reports the basis mean as more accurate. The Python/fdars reproduction agrees,
+*provided* every curve's sparse sample is forced to include the domain edges
+-- otherwise the basis-stretch caveat above silently degrades the basis-mean
+reconstruction (and the comparison stops being a fair one). See the honest
+RMSE numbers below. The lesson either way: reconstruct each curve, then
+average on the common grid.
 
 ```python exec="1" html="1" source="above"
 import numpy as np
@@ -476,7 +549,11 @@ recon_b = np.empty((50, t.size))
 recon_k = np.empty((50, t.size))
 for i in range(50):
     m = int(rng.integers(15, 31))
-    idx = np.sort(rng.choice(t.size, size=m, replace=False))
+    # Force the domain edges into every curve's sample so the common grid [0,1]
+    # matches each curve's observed range exactly (see the basis-stretch caveat
+    # above) -- otherwise the basis reconstruction below is unfairly penalized.
+    core = rng.choice(np.arange(1, t.size - 1), size=m - 2, replace=False)
+    idx = np.sort(np.concatenate([[0], core, [t.size - 1]]))
     ti, yi = t[idx], truth[i, idx]
     coef, nb = fdata_to_basis_1d(yi[None, :], ti, n_basis=10, basis_type="bspline")
     recon_b[i] = np.asarray(basis_to_fdata_1d(np.asarray(coef), t, nb, basis_type="bspline"))[0]
@@ -486,6 +563,7 @@ true_mean = truth.mean(axis=0)
 mean_b, mean_k = recon_b.mean(axis=0), recon_k.mean(axis=0)
 rmse_b = np.sqrt(np.mean((mean_b - true_mean) ** 2))
 rmse_k = np.sqrt(np.mean((mean_k - true_mean) ** 2))
+assert rmse_b < rmse_k, f"basis mean should be more accurate here: {rmse_b:.4f} vs {rmse_k:.4f}"
 
 f, ax = fig()
 ax.plot(t, true_mean, color="#000000", lw=2.2, label="true sample mean")
@@ -495,6 +573,7 @@ ax.set(title="Mean of a sparse sample: basis vs. kernel reconstruction",
        xlabel="t", ylabel="mean X(t)")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 **Distance matrix.** With curves regridded, any metric in `fdars.metric` applies.
@@ -514,11 +593,19 @@ rng = np.random.default_rng(123)
 
 recon = np.empty((5, t.size))
 for i in range(5):
-    idx = np.sort(rng.choice(t.size, size=int(rng.integers(20, 41)), replace=False))
+    m = int(rng.integers(20, 41))
+    # Include the domain edges in every curve's sample (see the basis-stretch
+    # caveat above): otherwise the common grid t=[0,1] falls outside what some
+    # curves actually observed, and the distances below mix real dissimilarity
+    # with reconstruction artefacts.
+    core = rng.choice(np.arange(1, t.size - 1), size=m - 2, replace=False)
+    idx = np.sort(np.concatenate([[0], core, [t.size - 1]]))
     coef, nb = fdata_to_basis_1d(truth[i, idx][None, :], t[idx], n_basis=10, basis_type="bspline")
     recon[i] = np.asarray(basis_to_fdata_1d(np.asarray(coef), t, nb, basis_type="bspline"))[0]
 
 D = np.asarray(lp_self_1d(recon, t, p=2.0))
+assert np.allclose(np.diag(D), 0.0), "the diagonal of a self-distance matrix must be zero"
+assert np.allclose(D, D.T), "lp_self_1d must return a symmetric matrix"
 
 f, ax = fig()
 im = ax.imshow(D, cmap="viridis")
@@ -529,6 +616,7 @@ ax.set(title="Pairwise $L^2$ distances (5 regridded curves)",
        xlabel="curve", ylabel="curve")
 f.colorbar(im, ax=ax, shrink=0.8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The matrix is symmetric with a zero diagonal (each curve is at distance 0 from
@@ -545,16 +633,16 @@ distance is only defined once every curve shares one grid.
 |---|---|---|
 | Regrids directly? | yes -- `x_new` is a free grid | via `fdata_to_basis_1d` -> `basis_to_fdata_1d` |
 | Very sparse curves | robust, `local_linear` fixes edges | needs `n_basis` below the point count |
-| Extrapolates past observations? | no -- guesses at the edges | yes -- least-squares trend continues |
+| Extrapolates past observations? | no -- neither does the other; both need the target grid inside the observed range | no -- a wider grid silently **stretches** the fit instead |
 | Derivatives afterwards | use `local_polynomial(degree=2)` | differentiate the basis fit |
 | Periodic data | any kernel | `basis_type="fourier"` |
 | Cost per curve | one GCV bandwidth search | one linear solve |
 
 A practical default: `local_linear` with a GCV bandwidth for regridding sparse,
-noisy curves that cover their domain; switch to a **B-spline basis** when
-observations do not reach the edges (so you need extrapolation) or when you want
-coefficients for a downstream model, and to a **Fourier basis** when the signal
-is periodic. Use `basis_nbasis_cv` to pick `n_basis` rather than guessing.
+noisy curves that cover their domain; switch to a **basis expansion** (B-spline,
+or **Fourier** for periodic signals) when you want coefficients for a
+downstream model, keeping the common grid inside each curve's observed range
+either way. Use `basis_nbasis_cv` to pick `n_basis` rather than guessing.
 
 ---
 
@@ -599,6 +687,9 @@ A short preprocessing checklist before regridding:
   automatic bandwidth / penalty selection.
 - [Basis Representation](../represent/basis-representation.md) -- what the
   B-spline and Fourier coefficients mean.
+- [PACE FPCA](../represent/pace-fpca.md) -- for genuinely sparse designs,
+  `fdars.pace_fpca` estimates the mean, covariance, and FPC scores directly
+  from ragged lists, without a manual regrid-then-average step.
 - [Custom Plotting](custom-plotting.md) -- visualise raw sparse points against
   the smoothed reconstruction.
 - [Introduction to fdars](introduction.md) -- the `Fdata` container the common

@@ -13,5 +13,5 @@
   <circle cx="210" cy="74" r="3" fill="#6610f2" fill-opacity=".7"/>
   <circle cx="244" cy="108" r="3" fill="#6610f2" fill-opacity=".7"/>
   <circle cx="278" cy="34" r="5.5" fill="#fff" stroke="#6610f2" stroke-width="3"/>
-  <text x="238" y="47" fill="#6610f2" font-family="system-ui,sans-serif" font-size="12" font-weight="700" opacity=".75">UCL</text>
+  <text x="238" y="47" fill="#fff" stroke="#6610f2" stroke-width="3" stroke-linejoin="round" paint-order="stroke" font-family="system-ui,sans-serif" font-size="12" font-weight="700">UCL</text>
 </svg>

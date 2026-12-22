@@ -53,7 +53,7 @@
   </g>
   <g transform="translate(520,184)">
     <line x1="0" y1="30" x2="156" y2="30" stroke="#adb5bd" stroke-width="1.1"/>
-    <path d="M0 8 C30 22 46 46 70 40 C96 33 120 8 156 20" stroke="#0d6efd" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M0 14 C30 10 60 14 90 30 C112 42 132 46 156 40" stroke="#0d6efd" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round"/>
     <text class="sm" x="0" y="60" fill="#6c757d">x''(t) acceleration</text>
   </g>
 </svg>

@@ -44,7 +44,7 @@
     <rect x="0" y="32" width="136" height="24" rx="6" fill="#fff" stroke="#b6d0ff"/>
     <text class="sm" x="12" y="48">basis expansion</text>
     <rect x="0" y="64" width="136" height="24" rx="6" fill="#fff" stroke="#b6d0ff"/>
-    <text class="sm" x="12" y="80">evaluate on common grid</text>
+    <text class="sm" x="12" y="80">eval on shared grid</text>
   </g>
 
   <!-- Arrow 2 -->
@@ -56,14 +56,14 @@
   <text class="lab" x="598" y="94" text-anchor="middle" fill="#0d6efd">Common Grid</text>
   <text class="sm" x="598" y="112" text-anchor="middle">tidy (n_obs, n_points) matrix</text>
   <g transform="translate(520,124)">
-    <line x1="0" y1="120" x2="156" y2="120" stroke="#adb5bd" stroke-width="1.2"/>
+    <line x1="0" y1="108" x2="156" y2="108" stroke="#adb5bd" stroke-width="1.2"/>
     <g stroke="#ced4da" stroke-width="1">
-      <line x1="26" y1="20" x2="26" y2="120"/><line x1="52" y1="20" x2="52" y2="120"/><line x1="78" y1="20" x2="78" y2="120"/><line x1="104" y1="20" x2="104" y2="120"/><line x1="130" y1="20" x2="130" y2="120"/>
+      <line x1="26" y1="20" x2="26" y2="108"/><line x1="52" y1="20" x2="52" y2="108"/><line x1="78" y1="20" x2="78" y2="108"/><line x1="104" y1="20" x2="104" y2="108"/><line x1="130" y1="20" x2="130" y2="108"/>
     </g>
     <path d="M0 84 C40 50 80 96 120 52 C138 40 150 58 156 52" stroke="#0d6efd" stroke-opacity=".5" stroke-width="1.8"/>
     <path d="M0 96 C40 68 80 78 120 70 C138 62 150 80 156 72" stroke="#0d6efd" stroke-width="2.6" stroke-linecap="round"/>
     <g fill="#0d6efd">
-      <circle cx="26" cy="68" r="2.4"/><circle cx="52" cy="80" r="2.4"/><circle cx="78" cy="86" r="2.4"/><circle cx="104" cy="74" r="2.4"/><circle cx="130" cy="66" r="2.4"/>
+      <circle cx="26" cy="82.6" r="2.4"/><circle cx="52" cy="76.5" r="2.4"/><circle cx="78" cy="74.2" r="2.4"/><circle cx="104" cy="72.4" r="2.4"/><circle cx="130" cy="67.9" r="2.4"/>
     </g>
   </g>
   <text class="sm" x="598" y="250" text-anchor="middle" fill="#6c757d">means · distances · depth · FPCA</text>

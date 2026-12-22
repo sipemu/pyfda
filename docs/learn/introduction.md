@@ -68,7 +68,7 @@ convenience of a NumPy-based front end.
 pip install fdars
 ```
 
-The only runtime dependency is **NumPy**.
+Runtime dependencies are **NumPy** and **pandas**.
 
 ---
 
@@ -201,6 +201,15 @@ ax.set(title="20 phase-shifted sine curves and their mean",
        xlabel="t", ylabel="X(t)")
 ax.legend()
 print(render(f))
+
+amp_mean = float(np.ptp(mu))
+amp_curves = float(np.mean([np.ptp(x) for x in X]))
+assert amp_mean < amp_curves, (
+    f"pointwise mean amplitude ({amp_mean:.3f}) should be smaller than the "
+    f"average individual curve amplitude ({amp_curves:.3f})"
+)
+print(f"<p>mean amplitude: {amp_mean:.3f}; avg. curve amplitude: {amp_curves:.3f}</p>")
+print("FDARS_FENCE_OK")
 ```
 
 Each thin blue line is one observation -- a whole curve, not a point -- and the
@@ -254,7 +263,7 @@ print(fd_first5.shape)            # (5, 100)
 # Restrict the domain to t in [0.25, 0.75]
 mask = (fd.argvals >= 0.25) & (fd.argvals <= 0.75)
 fd_range = Fdata(np.asarray(fd.data)[:, mask], argvals=fd.argvals[mask])
-print(fd_range.shape)             # (20, 50)
+print(fd_range.shape)             # (50, 50)
 ```
 
 ---
@@ -278,7 +287,10 @@ from fdars import Fdata
 from fdars.simulation import simulate
 
 t = np.linspace(0, 1, 100)
-fd = Fdata(np.asarray(simulate(n=30, argvals=t, n_basis=6, seed=42)), argvals=t)
+# simulate() is already (near) zero-mean -- add an explicit mean function so
+# centering visibly slides the family, rather than leaving both panels alike.
+X = np.asarray(simulate(n=30, argvals=t, n_basis=6, seed=42)) + 2 * np.sin(2 * np.pi * t) + 1
+fd = Fdata(X, argvals=t)
 fd_c = fd.center()
 
 f, (a1, a2) = fig(1, 2, figsize=(9.0, 3.6), sharex=True)
@@ -289,11 +301,22 @@ a2.plot(t, np.asarray(fd_c.data).T, color="#198754", lw=1, alpha=0.35)
 a2.axhline(0.0, color="#e8710a", lw=2.4)
 a2.set(title="Centered curves", xlabel="t")
 print(render(f))
+
+raw_mean_ptp = float(np.ptp(np.asarray(fd.mean())))
+centered_mean_max_abs = float(np.max(np.abs(np.asarray(fd_c.data).mean(axis=0))))
+spread_raw = np.asarray(fd.data).std(axis=0)
+spread_centered = np.asarray(fd_c.data).std(axis=0)
+assert raw_mean_ptp > 1.0, f"raw mean should swing well away from zero, got ptp={raw_mean_ptp:.3f}"
+assert centered_mean_max_abs < 1e-9, f"centered mean should be ~0 everywhere, got max|mean|={centered_mean_max_abs:.2e}"
+assert np.allclose(spread_raw, spread_centered), "centering must not change the pointwise spread"
+print(f"<p>raw mean range: {raw_mean_ptp:.3f}; centered mean max|.|: {centered_mean_max_abs:.2e}</p>")
+print("FDARS_FENCE_OK")
 ```
 
-Centering slides the whole family down so it fluctuates around zero (right), but
-the *shape* variation between curves is untouched -- the spread at each $t$ is
-identical in both panels. This is exactly what downstream methods like FPCA and
+Centering subtracts the common mean function so the family fluctuates around
+zero (right), but the *shape* variation between curves is untouched -- the
+spread at each $t$ is identical in both panels. This is exactly what downstream
+methods like FPCA and
 depth care about, which is why they operate on centered data.
 
 ### Norms
@@ -306,7 +329,7 @@ $$
 
 ```python
 l2_norms = fd.norm(p=2.0)
-print(l2_norms.shape)  # (30,) -- one norm per curve
+print(l2_norms.shape)  # (50,) -- one norm per curve
 print(f"Mean L2 norm: {l2_norms.mean():.4f}")
 ```
 
@@ -362,8 +385,9 @@ dist_dtw = dtw_self_1d(fd.data, p=2.0)
 print(dist_dtw.shape)  # (50, 50)
 ```
 
-See also: `hausdorff`, `soft_dtw`, `fourier`, `hshift`, and cross-distance
-variants.
+`fd.distance(method=...)` also accepts `"hausdorff"`, `"soft_dtw"`, `"fourier"`,
+and `"hshift"` directly; `dtw_self_1d` above is the low-level route to the same
+family, plus cross-distance variants for comparing two different samples.
 
 ### Regression
 
@@ -440,12 +464,19 @@ for k in range(3):
 ax.set(title="Functional k-means: curves colored by cluster",
        xlabel="t", ylabel="X(t)")
 print(render(f))
+
+levels = [float(np.asarray(fd.data)[labels == k].mean()) for k in range(3)]
+assert max(levels) - min(levels) > 1.0, (
+    f"clusters should separate mainly by level, got mean levels {levels}"
+)
+print(f"<p>cluster mean levels: {[round(v, 3) for v in levels]}</p>")
+print("FDARS_FENCE_OK")
 ```
 
-The three colours partition the sample into groups of similarly-shaped curves,
-and each bold cluster center summarizes its group's typical trajectory. Curves
-sharing a colour rise and fall together, showing that $k$-means has organized the
-sample by *shape* rather than by any single value.
+The three colours partition the sample into groups of curves with a similar
+level and shape, and each bold cluster center summarizes its group's typical
+trajectory. Curves sharing a colour rise and fall together, showing that
+$k$-means has organized the sample by *overall level and shape*.
 
 ### Outlier Detection
 
@@ -471,15 +502,17 @@ mag = np.abs(np.asarray(ms["magnitude"]))     # magnitude outlyingness
 shp = np.abs(np.asarray(ms["shape"]))         # shape outlyingness
 score = np.hypot(mag, shp)                     # combined MS distance
 flagged = int(np.argmax(score))
+assert flagged == len(score) - 1, f"the appended outlier (last row) should be flagged, got index {flagged}"
 print(f"# Flagged curve index {flagged} of {len(score) - 1} (the appended outlier)")
 
 f, ax = fig()
 ax.plot(t, X_out[:-1].T, color="#3f51b5", lw=1, alpha=0.4)
 ax.plot(t, X_out[flagged], color="#d81b60", lw=2.6, label="detected outlier")
-ax.set(title="Outlier detection via magnitude-shape depth",
+ax.set(title="Outlier detection via magnitude-shape outlyingness",
        xlabel="t", ylabel="X(t)")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 `outliergram` (shape outliers via MEI/MBD) and `detect_outliers_lrt` (a
@@ -502,7 +535,10 @@ t = np.linspace(0, 1, 100)
 clean = np.asarray(simulate(n=1, argvals=t, n_basis=5, seed=11))[0]
 y = clean + np.random.default_rng(0).normal(0, 0.25, size=t.size)
 
-bw = optim_bandwidth(t, y)["h_opt"]                 # GCV-chosen bandwidth
+# h_min/h_max must be passed explicitly: without them the default search grid
+# ([h0/5, 5*h0]) can clamp the GCV optimum to its own lower edge instead of
+# the true minimum (sipemu/fdars#111).
+bw = optim_bandwidth(t, y, h_min=0.02, h_max=0.3)["h_opt"]
 y_hat = np.asarray(nadaraya_watson(t, y, t, bandwidth=bw))
 
 f, ax = fig()
@@ -513,12 +549,24 @@ ax.set(title="Nadaraya-Watson smoothing with a GCV-chosen bandwidth",
        xlabel="t", ylabel="X(t)")
 ax.legend()
 print(render(f))
+
+rmse = float(np.sqrt(np.mean((y_hat - clean) ** 2)))
+assert 0.02 < bw < 0.3, f"GCV optimum should be interior to the grid, got h={bw:.4f}"
+assert rmse < 0.15, f"NW fit with the GCV bandwidth should track the true signal, got RMSE={rmse:.4f}"
+print(f"<p>GCV-chosen bandwidth: {bw:.4f}; reconstruction RMSE: {rmse:.4f}</p>")
+print("FDARS_FENCE_OK")
 ```
 
 The blue smooth threads through the grey noise and lands close to the dashed true
 signal, with none of the point-to-point jitter of the raw observations. The
 bandwidth was not guessed -- `optim_bandwidth` selected it by generalized
 cross-validation, trading fit against smoothness automatically.
+
+!!! warning "Always pass `h_min`/`h_max` explicitly"
+    Without an explicit search range, `optim_bandwidth`'s default grid can clamp
+    the "GCV-optimal" bandwidth to its own lower edge rather than the true
+    minimum (sipemu/fdars#111). The call above passes `h_min=0.02, h_max=0.3`
+    for exactly this reason.
 
 ---
 

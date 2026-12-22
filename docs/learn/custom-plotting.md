@@ -4,14 +4,18 @@ title: Custom Plotting
 
 # Custom Plotting
 
-fdars deliberately ships **no plotting layer** -- an `Fdata` object is just a
-grid (`argvals`), a `(n_obs, n_points)` data matrix, and optional metadata, so
-you draw it with plain matplotlib. That gives you full control over styling,
-but a functional sample is a *family of curves* rather than a scatter of points,
-so a few idioms recur: plotting whole curve families, colouring by metadata or
-depth, drawing mean±sd envelopes, and highlighting the functional median. This
-guide collects those recipes and mirrors the ggplot2 walkthrough from the R
-package, translating each aesthetic mapping into matplotlib.
+fdars ships a small `fdars.plot` module (`plot_fdata`, `plot_mean_band`,
+`plot_boxplot`, `plot_fpca`, `plot_alignment`, `plot_outliergram`,
+`plot_spm_chart`, `plot_tolerance_band` -- the `fdars[plot]` extra) for
+standard views; this guide shows how to build custom figures directly with
+matplotlib. An `Fdata` object is just a grid (`argvals`), a `(n_obs, n_points)`
+data matrix, and optional metadata, so drawing it by hand gives you full
+control over styling. A functional sample is a *family of curves* rather than a
+scatter of points, so a few idioms recur: plotting whole curve families,
+colouring by metadata or depth, drawing mean±sd envelopes, and highlighting the
+functional median. This guide collects those recipes and mirrors the ggplot2
+walkthrough from the R package, translating each aesthetic mapping into
+matplotlib.
 
 
 Every curve family reduces to one call -- `ax.plot(argvals, data.T)` plots each
@@ -36,6 +40,8 @@ ax.set(title="A functional sample: 30 curves and their mean",
        xlabel="t", ylabel="X(t)")
 ax.legend()
 print(render(f))
+assert fd.n_obs == 30, f"expected 30 curves, got {fd.n_obs}"
+print("FDARS_FENCE_OK")
 ```
 
 The thin blue lines are the 30 individual curves and the bold orange line is
@@ -70,9 +76,11 @@ ax.plot(fd.argvals, np.asarray(fd.data).T, lw=1, alpha=0.4)
     input. Metadata stays a separate `(n_obs, ...)` table you index into by row.
 
 !!! note "Wrap returns with `np.asarray`"
-    `Fdata` accessors and most `fdars` functions return Rust-backed sequences.
-    Wrapping with `np.asarray(...)` before `.T`, slicing, or arithmetic keeps
-    the examples robust and lets you use full NumPy indexing.
+    `fd.data`, `fd.argvals`, and `fd.mean()` already return plain
+    `numpy.ndarray`s. Wrapping with `np.asarray(...)` before `.T`, slicing, or
+    arithmetic is a harmless no-op safety net that also covers the handful of
+    return types (such as the dict results from `fdars.regression`) that are
+    not already arrays.
 
 For the group-based recipes below we reuse one two-population sample: a
 `control` group and a `treatment` group that is shifted and steepened. Attaching
@@ -115,6 +123,8 @@ ax.set(title="Curves coloured by group, with per-group means",
        xlabel="t", ylabel="X(t)")
 ax.legend()
 print(render(f))
+assert fd.n_obs == 36, f"expected 18+18=36 curves, got {fd.n_obs}"
+print("FDARS_FENCE_OK")
 ```
 
 The trick with the legend is to attach the label only to the bold group-mean
@@ -156,6 +166,7 @@ ax.set(title="Curves shaded by a continuous covariate (age)",
 sm = ScalarMappable(norm=norm, cmap=cmap)
 f.colorbar(sm, ax=ax, label="age")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The colourbar replaces the discrete legend: a reader reads a curve's covariate
@@ -204,12 +215,14 @@ ax.set(title="Mean ± 1 sd envelope per group",
        xlabel="t", ylabel="X(t)")
 ax.legend()
 print(render(f))
+assert fd.n_obs == 50, f"expected 25+25=50 curves, got {fd.n_obs}"
+print("FDARS_FENCE_OK")
 ```
 
 The two shaded bands make the group difference legible at a glance: the treatment
 mean rises above the control mean over most of the domain, and the bands widen
 where the curves spread out. A band summarizes the whole group in two lines,
-where 36 raw curves would just overplot into mud.
+where 50 raw curves would just overplot into mud.
 
 !!! tip "Bands vs. spaghetti"
     Overlaying dozens of raw curves ("spaghetti plots") hides the central
@@ -264,6 +277,7 @@ ax.set(title="Group means with 95% confidence bands",
        xlabel="t", ylabel="X(t)")
 ax.legend(loc="upper left")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Because the band is $s/\sqrt{n}$ wide, it shrinks as the sample grows -- a
@@ -311,6 +325,7 @@ for ax, name in zip(axes, names):
 axes[0].set_ylabel("X(t)")
 f.suptitle("Median with IQR and 10-90% bands", y=1.02)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Faceting the two groups into separate panels (matching R's `facet_wrap(~ group)`)
@@ -348,6 +363,8 @@ ax.plot(t, data[is_outlier].T, color="#d62728", lw=1.6, alpha=0.9)
 ax.set(title=f"Depth-based outliers highlighted ({is_outlier.sum()} flagged)",
        xlabel="t", ylabel="X(t)")
 print(render(f))
+assert 0 < is_outlier.sum() < fd.n_obs, f"expected some but not all curves flagged, got {is_outlier.sum()}"
+print("FDARS_FENCE_OK")
 ```
 
 This is a quick visual screen, not a formal test. For principled functional
@@ -389,6 +406,7 @@ ax.set(title="Three labelled curves over a grey backdrop",
        xlabel="t", ylabel="X(t)")
 ax.set_xlim(t[0], t[-1] + 0.12 * np.ptp(t))    # room for the labels
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Endpoint labels beat a legend when only a few curves matter: the eye jumps
@@ -424,6 +442,7 @@ for ax in axes[-1]:
 for ax in axes[:, 0]:
     ax.set_ylabel("X(t)")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Small multiples are the honest way to show four samples: nothing is hidden
@@ -458,6 +477,7 @@ for i in range(n):
 ax.set(title="Rainbow plot: curves coloured by index order",
        xlabel="t", ylabel="X(t)")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Ordering the curves by functional depth before colouring turns this into a
@@ -516,13 +536,15 @@ ax.set(title="Phase-plane view: value vs. velocity",
 # Let each axis autoscale independently so the loop structure stays visible.
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-Each closed loop is one curve traced through (value, velocity) space as time runs
-implicitly around it; the start markers and the direction arrow show where each
-trajectory begins and which way it turns. Curves with similar dynamics trace
-similarly-shaped loops, so the two groups separate by loop *geometry* rather than
-by their value at any single `t`.
+Each curve traces a loop through (value, velocity) space as time runs implicitly
+around it -- not a closed loop (the treatment curves are also drifting by $1.5t$),
+but roughly loop-shaped; the start markers and the direction arrow show where
+each trajectory begins and which way it turns. The treatment loops sit shifted
+right along the value axis by the added trend; on the velocity axis, dominated
+by the simulated curves' own noise, the two groups overlap heavily.
 
 !!! note "Argvals disappear on the axes"
     In a phase-plane plot `t` is no longer an axis -- it is the *parameter*
@@ -566,11 +588,14 @@ ax.fill_between(t, env_lo, env_hi, color="#4c72b0", alpha=0.35,
                 label="central 50% envelope")
 ax.plot(t, median, color="#1f2a44", lw=2.4, label="functional median")
 if len(outliers):
-    ax.plot(t, outliers.T, color="#d62728", lw=1.2, alpha=0.8)
+    ax.plot(t, outliers[0], color="#d62728", lw=1.2, alpha=0.8,
+            label="outliers (depth < 10th pct)")
+    ax.plot(t, outliers[1:].T, color="#d62728", lw=1.2, alpha=0.8)
 ax.set(title="Custom functional boxplot from depth",
        xlabel="t", ylabel="X(t)")
 ax.legend(loc="upper left")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 This is the manual construction R shows via `boxplot(fd)$median / $central /
@@ -584,7 +609,7 @@ rule and the outliergram -- reach for
 
 For dense samples, a heatmap can carry more than a spaghetti plot: each curve
 becomes a horizontal strip, `t` runs along the x-axis, and the value is a
-colour. Ordering the rows by depth (central curves at the bottom, outliers at
+colour. Ordering the rows by depth (outliers at the bottom, central curves at
 the top) turns the image into a centrality map. `ax.imshow` renders the matrix
 directly:
 
@@ -609,6 +634,7 @@ ax.set(title="Heatmap of the sample (rows ordered by depth)",
        xlabel="t", ylabel="curve rank (deep at top)")
 f.colorbar(im, ax=ax, label="X(t)")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 `extent` maps the pixel grid onto the real `argvals` axis so the x-ticks are in
@@ -652,6 +678,7 @@ ax.set(title="Peak location of each curve, coloured by group",
        xlabel="t", ylabel="X(t)")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The `zorder=3` keeps the markers above the grey curves; without it they would be
@@ -710,6 +737,7 @@ ax.axhline(0, color="#cccccc", lw=0.8, zorder=0)
 ax.axvline(0, color="#cccccc", lw=0.8, zorder=0)
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The ellipse is the standard 2-D confidence region: eigenvectors of the score
@@ -752,10 +780,11 @@ with plt.rc_context(pub_style):
         se = rows.std(axis=0, ddof=1) / np.sqrt(rows.shape[0])
         ax.fill_between(t, mu - 1.96 * se, mu + 1.96 * se, color=col, alpha=0.20)
         ax.plot(t, mu, color=col, lw=2.0, label=name)
-    ax.set(title="Group means with 95% CI  (publication style)",
+    ax.set(title="Group means with 95% CI (publication style)",
            xlabel="Time (s)", ylabel="Signal (a.u.)")
-    ax.legend(loc="lower center", ncol=2)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.18), ncol=2)
     print(render(f))
+    print("FDARS_FENCE_OK")
 ```
 
 Wrapping the styling in `rc_context` means the recipe does not leak into the
@@ -784,13 +813,14 @@ any zoom, so prefer them whenever the figure is destined for print.
 
 Most of the recipes above are one-liners once you have `argvals` and `data`.
 This small function bundles the spaghetti-plus-mean idiom so you are not
-retyping the transpose every time:
+retyping the transpose every time -- it is named `plot_spaghetti` here to avoid
+shadowing `fdars.plot.plot_fdata`, which already ships this exact view:
 
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
 
-def plot_fdata(fd, ax=None, color="#3f51b5", show_mean=True, **kw):
+def plot_spaghetti(fd, ax=None, color="#3f51b5", show_mean=True, **kw):
     """Plot every curve in an Fdata, optionally with its pointwise mean."""
     ax = ax or plt.gca()
     t = np.asarray(fd.argvals)

@@ -28,8 +28,8 @@
 
   <!-- Panel 2: method -->
   <rect x="272" y="70" width="176" height="188" rx="12" fill="#eaf1ff" stroke="#0d6efd" stroke-width="1.5"/>
-  <text class="mono" x="360" y="98" text-anchor="middle" fill="#0d6efd">nadaraya_watson()</text>
-  <text class="sm" x="360" y="118" text-anchor="middle">local averaging</text>
+  <text class="mono" x="360" y="98" text-anchor="middle" fill="#0d6efd">smooth(...)</text>
+  <text class="sm" x="360" y="118" text-anchor="middle">pick a smoother</text>
   <g transform="translate(292,132)">
     <rect x="0" y="0" width="136" height="24" rx="6" fill="#fff" stroke="#b6d0ff"/>
     <text class="sm" x="12" y="16">kernel · knn smoother</text>
@@ -48,7 +48,7 @@
   <text class="lab" x="598" y="94" text-anchor="middle" fill="#0d6efd">Smooth Curve</text>
   <text class="sm" x="598" y="112" text-anchor="middle">noise removed, signal kept</text>
   <g transform="translate(520,124)">
-    <line x1="0" y1="120" x2="156" y2="120" stroke="#adb5bd" stroke-width="1.2"/>
+    <line x1="0" y1="108" x2="156" y2="108" stroke="#adb5bd" stroke-width="1.2"/>
     <path d="M0 86 C40 62 80 44 120 38 C138 36 150 44 156 50" stroke="#0d6efd" stroke-width="3" stroke-linecap="round"/>
   </g>
   <text class="sm" x="598" y="250" text-anchor="middle" fill="#6c757d">ready for derivatives &amp; distances</text>

@@ -2,7 +2,7 @@
      aria-label="Custom Plotting: Styling a Curve Family"
      aria-labelledby="custom-plotting-title custom-plotting-desc">
   <title id="custom-plotting-title">Custom Plotting: Styling a Curve Family</title>
-  <desc id="custom-plotting-desc">Illustrates how fdars provides no built-in plotting layer — users call matplotlib directly (ax.plot) using fd.data rows, applying colour-by-metadata, mean ± sd envelopes, and median highlighting for full aesthetic control.</desc>
+  <desc id="custom-plotting-desc">Illustrates building custom figures directly with matplotlib (ax.plot) over fd.data rows — colour-by-metadata, mean ± sd envelopes, and median highlighting — for full aesthetic control; fdars.plot offers the same views ready-made.</desc>
   <style>
     .ttl{font:700 17px system-ui,-apple-system,sans-serif;fill:#1a1a2e}
     .sub{font:400 12px system-ui,sans-serif;fill:#6c757d}
@@ -11,7 +11,7 @@
     .mono{font:600 12px ui-monospace,monospace}
   </style>
   <text class="ttl" x="360" y="26" text-anchor="middle">Custom Plotting: Styling a Curve Family</text>
-  <text class="sub" x="360" y="46" text-anchor="middle">fdars ships no plotting layer -- you draw curves with plain matplotlib</text>
+  <text class="sub" x="360" y="46" text-anchor="middle">Draw curve families with plain matplotlib (or fdars.plot for ready-made views)</text>
 
   <!-- Panel 1: plain curve set -->
   <rect x="24" y="70" width="196" height="188" rx="12" fill="#f8f9fa" stroke="#ced4da" stroke-width="1.5"/>
@@ -49,7 +49,7 @@
   <!-- Panel 3: styled figure -->
   <rect x="500" y="70" width="196" height="188" rx="12" fill="#eaf1ff" stroke="#0d6efd" stroke-width="1.5"/>
   <text class="lab" x="598" y="94" text-anchor="middle" fill="#0d6efd">Styled Figure</text>
-  <text class="sm" x="598" y="112" text-anchor="middle">mean ± sd band + median</text>
+  <text class="sm" x="598" y="112" text-anchor="middle">mean ± sd band</text>
   <g transform="translate(520,124)">
     <line x1="0" y1="120" x2="156" y2="120" stroke="#adb5bd" stroke-width="1.2"/>
     <path d="M0 74 C40 46 80 84 120 48 C138 36 150 56 156 50 L156 82 C150 88 138 68 120 80 C80 116 40 78 0 106 Z" fill="#0d6efd" fill-opacity=".18"/>
@@ -57,5 +57,5 @@
     <path d="M0 114 C40 86 80 90 120 88 C138 96 150 76 156 90" stroke="#0d6efd" stroke-opacity=".3" stroke-width="1.4"/>
     <path d="M0 90 C40 60 80 84 120 62 C138 52 150 66 156 62" stroke="#0d6efd" stroke-width="2.8" stroke-linecap="round"/>
   </g>
-  <text class="sm" x="598" y="250" text-anchor="middle" fill="#6c757d">full control over aesthetics</text>
+  <text class="sm" x="598" y="254" text-anchor="middle" fill="#6c757d">full control over aesthetics</text>
 </svg>

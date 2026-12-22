@@ -48,9 +48,9 @@ The first four live in `fdars.smoothing`; the basis methods live in
 ## Loading Real Data: The Berkeley Growth Study
 
 The Berkeley Growth Study tracked the heights of 54 girls and 39 boys from age 1
-to 18. It is the canonical functional-data teaching example. fdars ships it via
-`docs_data.load_growth`; we take the girls' curves to match the classic
-analysis.
+to 18. It is the canonical functional-data teaching example. The docs load it
+with the `docs_data.load_growth` helper; we take the girls' curves to match the
+classic analysis.
 
 ```python
 import numpy as np
@@ -93,6 +93,9 @@ for ax, data, title in [(axes[0], girls, "Original"),
     ax.set(title=title, xlabel="Age (years)")
 axes[0].set_ylabel("Height (cm)")
 print(render(f))
+rmse_noise = float(np.sqrt(np.mean((noisy - girls) ** 2)))
+assert 1.5 < rmse_noise < 2.5, f"added noise should be close to SD=2 cm, got RMSE {rmse_noise:.3f}"
+print("FDARS_FENCE_OK")
 ```
 
 The left panel is smooth enough to read a growth trajectory off directly; the
@@ -170,7 +173,7 @@ y_ll = local_linear(age, y, age, bandwidth=1.5, kernel="gaussian")
 
 The interface is identical to `nadaraya_watson`. The comparison below overlays
 both kernel fits on one noisy growth curve against the clean original -- notice
-how local linear tracks the growth spurt and the endpoints a little better:
+how local linear corrects the estimate at both endpoints:
 
 ```python exec="1" html="1" source="above"
 import numpy as np
@@ -196,12 +199,17 @@ ax.set(title="Kernel smoother comparison (h = 1.5)",
        xlabel="Age (years)", ylabel="Height (cm)")
 ax.legend()
 print(render(f))
+err_nw, err_ll = np.abs(nw - girls[idx]), np.abs(ll - girls[idx])
+assert err_ll[0] < err_nw[0] / 2, (
+    f"local linear should clearly reduce left-endpoint boundary bias, got ll={err_ll[0]:.2f} nw={err_nw[0]:.2f}"
+)
+assert np.sqrt(np.mean(err_ll ** 2)) < np.sqrt(np.mean(err_nw ** 2)), "local linear should have lower overall RMSE here"
+print("FDARS_FENCE_OK")
 ```
 
 Both fits sit close to the dashed clean curve in the interior, but local linear
-hugs the original more faithfully at the two endpoints and through the steep
-growth spurt, where Nadaraya-Watson's one-sided averaging drags the estimate
-toward the neighbouring interior values.
+hugs the original more faithfully at the left endpoint, where Nadaraya-Watson's
+one-sided averaging drags the estimate toward the neighbouring interior values.
 
 ### Local polynomial regression
 
@@ -253,7 +261,10 @@ cross-validation (CV) or generalized cross-validation (GCV).
 ```python
 from fdars.smoothing import optim_bandwidth
 
-result = optim_bandwidth(age, y, criterion="gcv", kernel="gaussian")
+result = optim_bandwidth(
+    age, y, criterion="gcv", kernel="gaussian",
+    h_min=0.4, h_max=5.0,   # see the warning below -- always set these
+)
 print(f"Optimal bandwidth: {result['h_opt']:.4f}")
 print(f"GCV score:         {result['value']:.6f}")
 
@@ -263,10 +274,19 @@ y_opt = nadaraya_watson(age, y, age, bandwidth=result["h_opt"])
 `optim_bandwidth` returns a dict with `h_opt` (the selected bandwidth),
 `criterion`, and `value` (the criterion at the optimum).
 
+!!! warning "Always pass `h_min`/`h_max` explicitly"
+    Without explicit bounds, `optim_bandwidth`'s default search grid is
+    `[h0/5, 5·h0]` with `h0 = range(x)/n^0.2`. On this growth data that default
+    grid's lower edge sits *above* the true GCV/CV/AIC minimum, so the "optimal"
+    bandwidth returned is just the grid's edge, not an interior minimum
+    (sipemu/fdars#111). Always set `h_min`/`h_max` (both are required together
+    since 0.15.1) and, where practical, plot the criterion curve to confirm the
+    optimum is interior -- as the figure below does.
+
 ### Leave-one-out cross-validation
 
 ```python
-result_cv = optim_bandwidth(age, y, criterion="cv", kernel="gaussian")
+result_cv = optim_bandwidth(age, y, criterion="cv", kernel="gaussian", h_min=0.4, h_max=5.0)
 print(f"Optimal bandwidth (CV): {result_cv['h_opt']:.4f}")
 ```
 
@@ -322,12 +342,18 @@ ax.set(title="GCV as a function of bandwidth",
        xlabel="bandwidth h", ylabel="GCV score")
 ax.legend()
 print(render(f))
+assert 0.55 < opt["h_opt"] < 0.75, f"h_opt should sit near the interior minimum, got {opt['h_opt']:.3f}"
+assert scores[-1] > 5 * scores.min(), "GCV should rise sharply well past the minimum"
+print("FDARS_FENCE_OK")
 ```
 
-The curve falls steeply, bottoms out at the marked `h_opt`, then rises again --
-the signature bias-variance U. To the left of the minimum the fit chases noise
-(high variance); to the right it over-smooths (high bias). Reading the minimum
-off this curve is exactly what `optim_bandwidth` automates.
+The curve is nearly flat from `h=0.4` to about `h=1`, bottoms out at the marked
+`h_opt`, then rises steeply -- the signature bias-variance U, just flattened on
+its left side here. To the left of the minimum the fit chases noise (high
+variance); to the right it over-smooths (high bias). Reading the minimum off
+this curve is exactly what `optim_bandwidth` automates -- which is why passing
+`h_min`/`h_max` and checking that the minimum is interior (not at either grid
+edge) matters.
 
 ---
 
@@ -349,14 +375,32 @@ y_knn = knn_smoother(age, y, age, k=7)
     closely. With only 31 points here, `k` in the single digits is reasonable.
 
 `knn_gcv` picks `k` for you by generalized cross-validation, returning the
-optimal `k` and the CV error for every candidate:
+optimal `k` and the CV error for every candidate -- but on this equally-spaced
+growth grid it always returns `k=1`:
 
-```python
+```python exec="1" source="above"
+import numpy as np
+from docs_data import load_growth
 from fdars.smoothing import knn_gcv
+
+age, X, meta = load_growth()
+girls = X[(meta["sex"] == "female").values]
+y = (girls + np.random.default_rng(0).normal(0, 2.0, size=girls.shape))[0]
 
 sel = knn_gcv(age, y, max_k=20)
 print(f"Optimal k: {sel['optimal_k']}")   # dict with 'optimal_k', 'cv_errors'
+assert sel["optimal_k"] == 1, "known upstream bug: see sipemu/fdars#112"
+print("FDARS_FENCE_OK")
 ```
+
+!!! bug "`knn_gcv` is unreliable on equally-spaced grids"
+    `k=1` is **not** a valid smoothing choice here -- it is a known upstream bug
+    (sipemu/fdars#112). On a tied-distance stretch, the leave-one-out fallback
+    ends up returning the held-out value itself, which makes the "cross-validated"
+    error at `k=1` artificially zero, so GCV always picks it. Do not use
+    `knn_gcv`'s output as-is. Either pick `k` explicitly (as the `knn_smoother`
+    example above does with `k=7`) or use a bandwidth-based method such as
+    `optim_bandwidth` instead.
 
 ---
 
@@ -371,28 +415,40 @@ smooth subspace.
 ```python
 from fdars.basis import fdata_to_basis_1d, basis_to_fdata_1d
 
-coefs = fdata_to_basis_1d(fd_noisy.data, age, n_basis=12, basis_type="bspline")
+coefs, n_basis_used = fdata_to_basis_1d(fd_noisy.data, age, n_basis=12, basis_type="bspline")
 fd_basis = Fdata(
-    basis_to_fdata_1d(coefs, age, n_basis=12, basis_type="bspline"),
+    basis_to_fdata_1d(coefs, age, n_basis_used, basis_type="bspline"),
     argvals=age,
 )
 ```
+
+`fdata_to_basis_1d` returns a `(coefficients, n_basis)` tuple, not just the
+coefficient array -- unpack both and pass `n_basis` straight through to
+`basis_to_fdata_1d`.
 
 ### Automatic basis selection
 
 `basis_nbasis_cv` chooses $K$ by cross-validation over a range of candidates
 (mirroring R's `fdata2basis_cv`), supporting GCV (default), CV, AIC, and BIC:
 
-```python
+```python exec="1" source="above"
+import numpy as np
+from docs_data import load_growth
 from fdars.basis import basis_nbasis_cv
 
+age, X, meta = load_growth()
+girls = X[(meta["sex"] == "female").values]
+noisy = girls + np.random.default_rng(0).normal(0, 2.0, size=girls.shape)
+
 cv_basis = basis_nbasis_cv(
-    fd_noisy.data, age,
+    noisy, age,
     nbasis_min=5, nbasis_max=20,
     basis_type="bspline", criterion="gcv",
 )
 print(f"Optimal nbasis: {cv_basis['optimal_nbasis']}")
 # keys: 'optimal_nbasis', 'scores', 'nbasis_range', 'criterion'
+assert cv_basis["optimal_nbasis"] == 11, f"GCV should select nbasis=11 on this data, got {cv_basis['optimal_nbasis']}"
+print("FDARS_FENCE_OK")
 ```
 
 !!! tip "Choosing `n_basis`"
@@ -434,23 +490,37 @@ Selects the kernel bandwidth that minimises AIC instead of GCV. The interface is
 ```python
 from fdars.smoothing import optim_bandwidth
 
-result_aic = optim_bandwidth(age, y, criterion="aic", kernel="gaussian")
+result_aic = optim_bandwidth(age, y, criterion="aic", kernel="gaussian", h_min=0.4, h_max=5.0)
 print(f"h_opt (AIC): {result_aic['h_opt']:.4f}")
 ```
 
 **`basis_nbasis_cv(criterion="aic")` (AIC-optimal basis count)**
 
-Searches the basis-count grid and selects $K$ by AIC rather than GCV. Particularly useful for B-splines when you suspect GCV under-smooths (AIC's stronger EDF penalty pushes toward sparser representations):
+Searches the basis-count grid and selects $K$ by AIC rather than GCV. Which
+direction AIC moves relative to GCV depends on the data -- on these girls'
+growth curves AIC actually selects a *larger* `n_basis` than GCV (20 vs. 11
+above), consistent with the "slightly more complex" tendency noted above, not
+a sparser one:
 
-```python
+```python exec="1" source="above"
+import numpy as np
+from docs_data import load_growth
 from fdars.basis import basis_nbasis_cv
 
+age, X, meta = load_growth()
+girls = X[(meta["sex"] == "female").values]
+noisy = girls + np.random.default_rng(0).normal(0, 2.0, size=girls.shape)
+
 cv_aic = basis_nbasis_cv(
-    fd_noisy.data, age,
+    noisy, age,
     nbasis_min=5, nbasis_max=20,
     basis_type="bspline", criterion="aic",
 )
 print(f"Optimal n_basis (AIC): {cv_aic['optimal_nbasis']}")
+assert cv_aic["optimal_nbasis"] == 20, (
+    f"AIC should select the larger nbasis=20 on this data (vs GCV's 11 above), got {cv_aic['optimal_nbasis']}"
+)
+print("FDARS_FENCE_OK")
 ```
 
 The fence below runs all three AIC paths on a small synthetic dataset to confirm they return valid selections. No real dataset is loaded — the grid is kept tiny to protect the build.
@@ -473,9 +543,16 @@ bw_aic = optim_bandwidth(t, y, criterion="aic", n_grid=20)
 # AIC-optimal basis count
 cv_aic = basis_nbasis_cv(X, t, nbasis_min=4, nbasis_max=12, criterion="aic")
 
+assert 0 < r_aic["edf"] <= 10, f"edf should be a valid fraction of n_basis=10, got {r_aic['edf']}"
+assert bw_aic["h_opt"] > 0, "AIC-selected bandwidth should be positive"
+assert 4 <= cv_aic["optimal_nbasis"] <= 12, "AIC-selected nbasis should be within the searched range"
+
+print("<pre>")
 print(f"smooth_basis_aic  edf: {r_aic['edf']:.2f}  aic: {r_aic['aic']:.3f}")
 print(f"optim_bandwidth   h_opt (AIC): {bw_aic['h_opt']:.4f}")
-print(f"basis_nbasis_cv   optimal_nbasis (AIC): {cv_aic['optimal_nbasis']}  FDARS_FENCE_OK")
+print(f"basis_nbasis_cv   optimal_nbasis (AIC): {cv_aic['optimal_nbasis']}")
+print("</pre>")
+print("FDARS_FENCE_OK")
 ```
 
 !!! tip "GCV vs AIC in practice"
@@ -547,21 +624,32 @@ print(f"AIC: {result_auto['aic']:.2f}   BIC: {result_auto['bic']:.2f}")
 `smooth_basis_gcv` is the higher-level entry point (R's `smooth.basis.gcv`),
 supporting B-spline and Fourier bases and returning coefficients too:
 
-```python
+```python exec="1" source="above"
+import numpy as np
+from docs_data import load_growth
 from fdars.basis import smooth_basis_gcv
 
+age, X, meta = load_growth()
+girls = X[(meta["sex"] == "female").values]
+noisy = girls + np.random.default_rng(0).normal(0, 2.0, size=girls.shape)
+
 result_gcv = smooth_basis_gcv(
-    fd_noisy.data, age,
+    noisy, age,
     n_basis=25, basis_type="bspline", lfd_order=2,
 )
 fitted = result_gcv["fitted"]          # (54, 31) smoothed curves
 coeffs = result_gcv["coefficients"]    # (54, 25) basis coefficients
 print(f"EDF: {result_gcv['edf']:.2f}   GCV: {result_gcv['gcv']:.6f}")
+assert 9.0 < result_gcv["edf"] < 11.0, f"expected EDF near 10, got {result_gcv['edf']:.2f}"
+assert 5.0 < result_gcv["gcv"] < 6.0, f"expected GCV near 5.6, got {result_gcv['gcv']:.4f}"
+print("FDARS_FENCE_OK")
 ```
 
-On these girls' growth curves GCV settles on roughly 8 effective degrees of
-freedom with a GCV score near 5.7 -- closely matching the R reference
-implementation.
+On these girls' growth curves GCV settles on roughly 10 effective degrees of
+freedom with a GCV score near 5.6. (`pspline_fit_gcv` with `n_basis=25` gives a
+lower EDF of about 8.3 and a slightly better GCV of about 5.60 -- the two
+functions are not directly comparable since they parameterize the penalty
+differently.)
 
 ### The effect of the penalty $\lambda$
 
@@ -593,13 +681,23 @@ for ax, (title, fit) in zip(axes, fits):
     ax.set(title=title, xlabel="Age (years)")
 axes[0].set_ylabel("Height (cm)")
 print(render(f))
+true = girls[idx]
+rmse = lambda a: float(np.sqrt(np.mean((a - true) ** 2)))
+rmse_tiny, rmse_opt, rmse_huge = (rmse(fit) for _, fit in fits)
+slope, intercept = np.polyfit(age, fits[2][1], 1)
+huge_line_resid = float(np.max(np.abs(fits[2][1] - (slope * age + intercept))))
+assert rmse_opt < rmse_tiny, f"GCV fit should track the truth better than the tiny-penalty fit, got {rmse_opt:.3f} vs {rmse_tiny:.3f}"
+assert rmse_opt < rmse_huge, f"GCV fit should track the truth better than the huge-penalty fit, got {rmse_opt:.3f} vs {rmse_huge:.3f}"
+assert huge_line_resid < 0.5, f"huge-lambda fit should be nearly a straight line, max residual from a line fit was {huge_line_resid:.3f}"
+print("FDARS_FENCE_OK")
 ```
 
-The tiny penalty (left) leaves the fit interpolating the noise point-to-point;
-the huge penalty (right) has flattened the curve toward a straight line, erasing
-the pubertal spurt entirely. Only the GCV-selected middle panel keeps the spurt
-while suppressing the jitter -- confirming that automatic $\lambda$ selection
-lands in the sweet spot without manual tuning.
+The tiny penalty (left) leaves the fit tracking the noisy points closely,
+picking up jitter that the GCV-selected fit smooths away; the huge penalty
+(right) has flattened the curve toward a straight line, erasing the pubertal
+spurt entirely. Only the GCV-selected middle panel keeps the spurt while
+suppressing the jitter -- confirming that automatic $\lambda$ selection lands
+in the sweet spot without manual tuning.
 
 ### Fourier basis for periodic data
 
@@ -625,16 +723,19 @@ ax.scatter(np.tile(t, 3), periodic[:3].ravel(), s=12, color="#6c757d",
            alpha=0.5, label="noisy data")
 ax.plot(t, clean, color="#dc3545", lw=1.8, ls="--", label="true signal")
 for i in range(3):
-    ax.plot(t, fitted[i], lw=1.8)
+    ax.plot(t, fitted[i], lw=1.8, label="fitted (3 curves)" if i == 0 else None)
 ax.set(title=f"Fourier smoothing (GCV = {res['gcv']:.4f})", xlabel="t", ylabel="y")
 ax.legend()
 print(render(f))
+rmse_fourier = float(np.sqrt(np.mean((fitted - clean) ** 2)))
+assert rmse_fourier < 0.15, f"Fourier fit should be close to the true signal, RMSE was {rmse_fourier:.3f}"
+print("FDARS_FENCE_OK")
 ```
 
-The Fourier fits recover the dashed true signal almost exactly with only 13 basis
-functions, because sines and cosines are the natural building blocks of a periodic
-curve -- a B-spline basis would need far more functions to match the same period
-faithfully.
+The Fourier fits land close to the dashed true signal with only 13 basis
+functions, because sines and cosines are the natural building blocks of a
+periodic curve -- a B-spline basis would need far more functions to match the
+same period faithfully.
 
 ---
 
@@ -657,12 +758,12 @@ noisy = girls + np.random.default_rng(0).normal(0, 2.0, size=girls.shape)
 idx = 2
 y = noisy[idx]
 
-bw = optim_bandwidth(age, y, criterion="gcv")
+bw = optim_bandwidth(age, y, criterion="gcv", h_min=0.4, h_max=5.0)
 curves = {
     "local linear": np.asarray(local_linear(age, y, age, bandwidth=bw["h_opt"])),
     "k-NN (k=7)":   np.asarray(knn_smoother(age, y, age, k=7)),
-    "P-spline":     np.asarray(pspline_fit_gcv(noisy, age, 20, 2)["fitted"])[idx],
-    "penalized (GCV)": np.asarray(smooth_basis_gcv(noisy, age, 25)["fitted"])[idx],
+    "pspline_fit_gcv (20)":   np.asarray(pspline_fit_gcv(noisy, age, 20, 2)["fitted"])[idx],
+    "smooth_basis_gcv (25)": np.asarray(smooth_basis_gcv(noisy, age, 25)["fitted"])[idx],
 }
 
 f, ax = fig()
@@ -674,28 +775,45 @@ ax.set(title="Smoothing method comparison", xlabel="Age (years)",
        ylabel="Height (cm)")
 ax.legend(ncol=2)
 print(render(f))
+mat = np.array(list(curves.values()))
+spread = mat.std(axis=0)
+interior = (age >= 3) & (age <= 16)
+boundary = (age <= 2) | (age >= 17)
+assert spread[boundary].mean() > spread[interior].mean(), (
+    "methods should agree more in the interior than at the boundaries"
+)
+print("FDARS_FENCE_OK")
 ```
 
 We can also quantify agreement with the clean signal via mean squared error:
 
-```python
+```python exec="1" source="above"
 import numpy as np
+from docs_data import load_growth
 from fdars.smoothing import nadaraya_watson, local_linear, knn_smoother, optim_bandwidth
 from fdars.basis import smooth_basis_gcv
 
+age, X, meta = load_growth()
+girls = X[(meta["sex"] == "female").values]
+noisy = girls + np.random.default_rng(0).normal(0, 2.0, size=girls.shape)
+
 idx = 2
-y, y_true = fd_noisy.data[idx], fd_raw.data[idx]
-bw = optim_bandwidth(age, y)
+y, y_true = noisy[idx], girls[idx]
+bw = optim_bandwidth(age, y, h_min=0.4, h_max=5.0)
 
 fits = {
     "NW":       nadaraya_watson(age, y, age, bandwidth=bw["h_opt"]),
     "LocLin":   local_linear(age, y, age, bandwidth=bw["h_opt"]),
     "k-NN":     knn_smoother(age, y, age, k=7),
-    "P-spline": smooth_basis_gcv(fd_noisy.data, age, n_basis=25)["fitted"][idx],
+    "P-spline": smooth_basis_gcv(noisy, age, n_basis=25)["fitted"][idx],
 }
+mses = {}
 for name, y_hat in fits.items():
     mse = np.mean((np.asarray(y_hat) - y_true) ** 2)
+    mses[name] = mse
     print(f"{name:8s}  MSE = {mse:.4f}")
+assert all(m < 20.0 for m in mses.values()), f"all methods should fit reasonably well here, got {mses}"
+print("FDARS_FENCE_OK")
 ```
 
 ---
@@ -728,10 +846,14 @@ ax.set(title="Mean growth curve with variability band",
        xlabel="Age (years)", ylabel="Height (cm)")
 ax.legend()
 print(render(f))
+peak_age = float(age[np.argmax(sd_curve)])
+assert 10.5 <= peak_age <= 12.5, f"SD should peak around age 11-12, got {peak_age}"
+assert sd_curve.max() > sd_curve[-1], "SD should ease off from its peak by the final age"
+print("FDARS_FENCE_OK")
 ```
 
-Variability is widest through the pubertal growth spurt and narrows in late
-adolescence as the girls approach their adult heights.
+Variability peaks around age 11-12, during the pubertal growth spurt, and
+narrows slightly afterwards as the girls approach their adult heights.
 
 ---
 
