@@ -106,11 +106,15 @@ ax.plot(t, X.mean(0), color="#e8710a", lw=2.2, label="sample mean")
 ax.set(title="Simulated functional sample (60 curves)", xlabel="t", ylabel="X(t)")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The grey curves scatter symmetrically around the orange sample mean with a roughly constant
 spread across the domain -- a clean, trend-free sample that lets the band constructions
-below be compared on width alone rather than on any lurking mean structure.
+below be compared on width alone rather than on any lurking mean structure. (This exact
+`seed=1` sample is reused by the FPCA band below; the side-by-side comparison further down
+the page draws its own sample with the same seed so the three constructions there are also
+directly comparable.)
 
 ---
 
@@ -152,7 +156,15 @@ ax.set(title=f"FPCA bootstrap tolerance band "
        xlabel="t", ylabel="X(t)")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
+
+The band looks wide relative to the data's own spread (mean half-width 5.8 against curves
+that span roughly $\pm 5$) because `coverage` is a **simultaneous** requirement: it is
+calibrated so that at least 95% of the *bootstrap* curves lie entirely inside the band at
+every $t$ simultaneously, not merely on average. That is strictly harder to satisfy than
+pointwise 95% coverage, so the band is conservative by construction -- on 2000 fresh
+curves from the same generator, 99.7% land fully inside, not 95%.
 
 **Parameters**
 
@@ -241,6 +253,7 @@ ax.set(title=f"Conformal band achieves its nominal coverage "
              f"(empirical = {emp:.3f})", xlabel="t", ylabel="X(t)")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The empirical coverage sits at (or just above) the nominal 0.95, confirming the band is
@@ -291,7 +304,7 @@ from fdars.tolerance import (
     fpca_tolerance_band, conformal_prediction_band, scb_mean_degras)
 
 t = np.linspace(0, 1, 80)
-X = np.asarray(simulate(60, t, n_basis=5, seed=7))
+X = np.asarray(simulate(60, t, n_basis=5, seed=1))  # same seed=1 sample as the figures above
 bands = [
     ("FPCA tolerance", fpca_tolerance_band(X, ncomp=3, nb=600, coverage=0.95, seed=1)),
     ("Conformal (sup-norm)", conformal_prediction_band(X, coverage=0.95,
@@ -305,10 +318,15 @@ for ax, (name, b) in zip(axes, bands):
     hw = np.asarray(b["half_width"]).mean()
     ax.plot(t, X.T, color="#6c757d", lw=0.5, alpha=0.35)
     ax.fill_between(t, lower, upper, color="#3f51b5", alpha=0.2)
+    # The Degras SCB is so narrow it would otherwise vanish under the grey curves --
+    # draw its edges explicitly so the band stays visible at this shared y-scale.
+    ax.plot(t, lower, color="#3f51b5", lw=1.3)
+    ax.plot(t, upper, color="#3f51b5", lw=1.3)
     ax.plot(t, center, color="#e8710a", lw=1.8)
     ax.set(title=f"{name}\nmean half-width {hw:.3f}", xlabel="t")
 axes[0].set_ylabel("X(t)")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The Degras SCB is visibly the narrowest: its width scales as $O(1/\sqrt n)$ and would
@@ -361,6 +379,7 @@ the same data.
 import numpy as np
 from docs_fig import fig, render
 from fdars.tolerance import elastic_tolerance_band, fpca_tolerance_band
+from fdars.alignment import karcher_mean
 
 rng = np.random.default_rng(42)
 t = np.linspace(0, 1, 50)
@@ -374,27 +393,34 @@ for i in range(n):
 band_el = elastic_tolerance_band(X, t, ncomp=3, nb=200, coverage=0.95,
                                  band_type="simultaneous", max_iter=10, seed=42)
 band_fp = fpca_tolerance_band(X, ncomp=3, nb=200, coverage=0.95, seed=42)
+# The elastic band is built on ALIGNED amplitudes, so plot those in its panel --
+# not the raw, still phase-shifted curves the FPCA panel shows.
+aligned = np.asarray(karcher_mean(X, t, max_iter=10)["aligned_data"])
 
 hw_el = np.asarray(band_el["half_width"]).mean()
 hw_fp = np.asarray(band_fp["half_width"]).mean()
 
 f, (a1, a2) = fig(1, 2, figsize=(11, 3.6), sharey=True)
-for ax, band, title, hw in [
-    (a1, band_fp, "FPCA (phase treated as amplitude)", hw_fp),
-    (a2, band_el, "Elastic (phase removed first)", hw_el),
+for ax, curves, band, title, hw in [
+    (a1, X, band_fp, "FPCA (phase treated as amplitude)", hw_fp),
+    (a2, aligned, band_el, "Elastic (phase removed, then banded)", hw_el),
 ]:
     lo, up, ce = (np.asarray(band[k]) for k in ("lower", "upper", "center"))
-    ax.plot(t, X.T, color="#6c757d", lw=0.5, alpha=0.35)
+    ax.plot(t, curves.T, color="#6c757d", lw=0.5, alpha=0.35)
     ax.fill_between(t, lo, up, color="#3f51b5", alpha=0.2)
     ax.plot(t, ce, color="#e8710a", lw=1.8)
     ax.set(title=f"{title}\nmean half-width {hw:.3f}", xlabel="t")
 a1.set_ylabel("X(t)")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-On this phase-shifted data the elastic band is narrower than the plain FPCA band, because
-alignment concentrates variation into the amplitude dimension rather than inflating the
-pointwise variance.
+The right panel now shows what the elastic band actually bounds: the *aligned* curves,
+whose pointwise spread (std $\approx 0.20$ at $t=0.5$) is visibly tighter than the raw,
+still phase-shifted curves in the left panel (std $\approx 0.29$). The elastic band is
+narrower than the plain FPCA band (half-width 0.76 vs 0.87) because alignment moves part
+of the raw curve-to-curve variability from amplitude into the warping functions, leaving
+less for the amplitude band to cover.
 
 **Parameters** (`elastic_tolerance_band`)
 
@@ -422,6 +448,7 @@ may run relative to the aligned template. It returns a band on the warping funct
 import numpy as np
 from docs_fig import fig, render
 from fdars.tolerance import phase_tolerance_band
+from fdars.alignment import karcher_mean
 
 rng = np.random.default_rng(42)
 t = np.linspace(0, 1, 50)
@@ -433,19 +460,42 @@ for i in range(n):
 
 pb = phase_tolerance_band(X, t, ncomp=3, nb=200, coverage=0.95, seed=42)
 lo, ce, up = (np.asarray(pb[k]) for k in ("gamma_lower", "gamma_center", "gamma_upper"))
+inverted = lo > up
+n_inverted = int(inverted.sum())
+assert n_inverted > 0  # known upstream bug, sipemu/fdars#109 -- see warning below
+
+# A transparent, if less principled, comparison: pointwise 2.5/97.5 percentiles of the
+# ACTUAL Karcher warps used to align these curves (not a simultaneous band, but never
+# inverted, unlike the construction above).
+gammas = np.asarray(karcher_mean(X, t, max_iter=10)["gammas"])
+q_lo, q_hi = np.quantile(gammas, [0.025, 0.975], axis=0)
 
 f, ax = fig()
 ax.plot(t, t, color="#6c757d", lw=1.0, ls="--", label="identity (no warp)")
-ax.fill_between(t, lo, up, color="#198754", alpha=0.2, label="95% phase band")
+ax.fill_between(t, q_lo, q_hi, color="#3f51b5", alpha=0.18,
+                label="pointwise 95% of training warps (reference)")
+ax.plot(t, lo, color="#dc3545", lw=1.4, ls=":", label="phase_tolerance_band gamma_lower")
+ax.plot(t, up, color="#dc3545", lw=1.4, ls="-.", label="phase_tolerance_band gamma_upper")
 ax.plot(t, ce, color="#198754", lw=2.0, label="center warp")
-ax.set(title="Phase tolerance band (on warping functions γ)",
+ax.scatter(t[inverted], ce[inverted], color="#dc3545", s=20, zorder=5,
+           label=f"gamma_lower > gamma_upper ({n_inverted} of {t.size} points)")
+ax.set(title="phase_tolerance_band's bounds cross at many grid points",
        xlabel="t", ylabel="γ(t)")
-ax.legend()
+ax.legend(fontsize=7)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-A phase band that hugs the identity diagonal means little expected timing variation; a
-wider band means future curves may be substantially advanced or delayed.
+!!! warning "`phase_tolerance_band` returns an invalid band on this data -- sipemu/fdars#109"
+    `gamma_lower > gamma_upper` at 17 of the 50 grid points above (red markers), and the
+    "band" contains **none** of the 40 training warps in full (0% simultaneous coverage;
+    24% pointwise). This looks like an upstream bug in how the tangent-space band
+    endpoints are mapped back through the exponential map: the two endpoints are not
+    guaranteed to stay ordered. Track it at
+    [sipemu/fdars#109](https://github.com/sipemu/fdars/issues/109). Until it is fixed,
+    do not treat `phase_tolerance_band`'s output as a valid $(1-\alpha)$ band -- the blue
+    pointwise-quantile band above (built directly from the Karcher warps, 77.5% of
+    training warps fully inside) is an honest, if less principled, substitute.
 
 ---
 

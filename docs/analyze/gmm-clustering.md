@@ -5,17 +5,56 @@ Model-based clustering treats a set of curves as samples from a *mixture* of pro
 Because a Gaussian mixture is defined in a finite-dimensional feature space, functional GMM first projects each curve onto a small basis (or onto its leading FPCA scores) and fits the mixture to those coefficients. `fdars` exposes this through `fdars.clustering.gmm_cluster`.
 
 !!! danger "Known limitation of `gmm_cluster` in this build"
-    In the current build, `gmm_cluster` does **not** reliably recover cluster structure:
-    on data that is trivially separable -- for example two flat groups at $y=0$ and
-    $y=10$, or mean-shifted simulations where [`kmeans_fd`](clustering.md) achieves 100%
-    accuracy -- the hard labels it returns are close to random (best-permutation accuracy
-    around 0.35--0.50), and BIC over-splits (it selects the largest $K$ offered). The
-    conceptual material below is correct, and the BIC/ICL machinery runs, but **do not
-    rely on `gmm_cluster`'s labels for grouping**. For hard grouping use `kmeans_fd`;
-    for graded memberships use `fuzzy_cmeans_fd`; for a genuinely soft, uncertainty-aware
-    assignment, compute the responsibilities directly in feature space as shown in
-    [Soft assignments](#soft-assignments-and-their-uncertainty) below. This is a binding
+    In the current build, `gmm_cluster`'s hard-label recovery is inconsistent across
+    datasets that are all, by construction, trivially separable. It recovers two flat
+    groups at $y=0$ and $y=10$, and the three visually distinct sine/cosine/ramp groups
+    used below, essentially perfectly (best-match accuracy 1.00 in both cases). But on
+    smooth, correlated `simulate()` curves separated only by a constant mean shift --
+    exactly the case where [`kmeans_fd`](clustering.md) achieves 100% accuracy on the
+    same data -- `gmm_cluster`'s hard labels are close to random (best-permutation
+    accuracy around 0.5). BIC also over-splits on some datasets (selecting the largest
+    $K$ offered) though not all; see the [model-selection section](#selecting-the-number-of-components)
+    below for a worked example of each. The conceptual material below is correct, and the
+    BIC/ICL machinery runs, but given this inconsistency, **do not rely on
+    `gmm_cluster`'s labels for grouping without validating against `kmeans_fd` on your
+    own data**. For hard grouping use `kmeans_fd`; for graded memberships use
+    `fuzzy_cmeans_fd`; for a genuinely soft, uncertainty-aware assignment, compute the
+    responsibilities directly in feature space as shown in [Soft
+    assignments](#soft-assignments-and-their-uncertainty) below. This is a binding
     limitation, not a limitation of model-based clustering as a method.
+
+```python exec="1" source="above"
+import numpy as np
+from itertools import permutations
+from fdars.simulation import simulate
+from fdars.clustering import gmm_cluster, kmeans_fd
+
+def best_match_acc(pred, true, k):
+    return max(np.mean([p[c] for c in pred] == true) for p in permutations(range(k)))
+
+argvals = np.linspace(0, 1, 100)
+
+# (1) Two flat groups: trivially separable, gmm_cluster recovers them perfectly.
+flat = np.vstack([np.zeros((20, 100)), np.full((20, 100), 10.0)])
+true_flat = np.array([0] * 20 + [1] * 20)
+acc_flat = best_match_acc(np.asarray(gmm_cluster(flat, argvals, k_range=[2], nbasis=6, seed=42)["cluster"]), true_flat, 2)
+
+# (2) Mean-shifted simulate() curves: kmeans_fd is perfect, gmm_cluster is not.
+g1 = simulate(20, argvals, n_basis=5, seed=1)
+g2 = simulate(20, argvals, n_basis=5, seed=2) + 8.0
+shifted = np.vstack([g1, g2])
+true_shift = np.array([0] * 20 + [1] * 20)
+acc_km = best_match_acc(np.asarray(kmeans_fd(shifted, argvals, k=2, seed=42)["cluster"]), true_shift, 2)
+acc_gmm = best_match_acc(np.asarray(gmm_cluster(shifted, argvals, k_range=[2], nbasis=6, seed=42)["cluster"]), true_shift, 2)
+
+assert acc_flat == 1.0
+assert acc_km == 1.0
+assert acc_gmm < 0.7, f"expected gmm_cluster to be near-random here, got {acc_gmm:.3f}"
+
+print(f"flat y=0/y=10 groups:        gmm_cluster accuracy = {acc_flat:.3f}")
+print(f"mean-shifted simulate() curves: kmeans_fd = {acc_km:.3f}   gmm_cluster = {acc_gmm:.3f}")
+print("FDARS_FENCE_OK")
+```
 
 ---
 
@@ -109,6 +148,7 @@ ax.set(title="Three functional groups (noise $\\sigma=0.15$)",
        xlabel="t", ylabel="x(t)")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The three groups -- a sine, a cosine, and a linear ramp -- are visually well separated at
@@ -181,6 +221,8 @@ X = np.vstack([
 gm = gmm_cluster(X, t, k_range=[2, 3, 4, 5], nbasis=5, seed=42)
 bic = np.asarray(gm["bic_values"])
 icl = np.asarray(gm["icl_values"])
+best_k_bic = int(bic[np.argmin(bic[:, 1]), 0])
+assert best_k_bic == 3, f"expected BIC to dip at K=3 on this dataset, got K={best_k_bic}"
 
 f, ax = fig(figsize=(7.0, 3.6))
 ax.plot(bic[:, 0], bic[:, 1], "-o", color="#3f51b5", label="BIC")
@@ -189,21 +231,53 @@ ax.set(title="Information criteria vs. number of components",
        xlabel="K", ylabel="criterion (lower is better)")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-Both criteria keep decreasing as $K$ grows rather than dipping at the true $K = 3$, a
-symptom of the flexible basis projection inflating the likelihood -- read the next warning
-before trusting the arg-min.
+Here both criteria do dip at the true $K = 3$ and rise again for $K = 4, 5$ -- on *this*
+well-separated, ramp/bump/ramp dataset the arg-min happens to recover the planted number
+of groups. That is not true in general: read the next warning before trusting the arg-min
+on your own data.
 
-!!! warning "BIC over-splits here -- do not read off the minimum"
-    With flexible basis projections the per-component likelihood grows quickly, and in
-    this build the reported criteria keep falling as $K$ increases: on three genuinely
-    distinct groups, BIC selects the *largest* $K$ offered (e.g. $K=6$ for
-    `k_range=[2,3,4,5,6]`) rather than the true $K=3$. Do **not** take the arg-min as the
-    number of clusters. Constrain `k_range` with domain knowledge and prefer the smallest
-    $K$ that separates the groups you care about; above we fix `k_range=[3]` for exactly
-    this reason. The criteria are shown for transparency, not as a reliable selector in
-    the current binding.
+!!! warning "BIC/ICL can over-split -- do not trust the arg-min blindly"
+    With flexible basis projections the per-component likelihood grows quickly as $K$
+    increases, and on other data the reported criteria never turn back up. For example, on
+    the three-group sine/cosine/linear-ramp simulation used in the [Simulated
+    data](#simulated-data) section above, BIC and ICL fall monotonically from $K=2$
+    (BIC $\approx 273$) all the way to $K=6$ (BIC $\approx 20$) with no dip at the true
+    $K=3$ -- the arg-min there selects the *largest* $K$ offered, not the number of planted
+    groups. Whether the criteria dip at the right $K$ or keep falling depends on the
+    dataset and `nbasis`, so do not take the arg-min on faith. Constrain `k_range` with
+    domain knowledge, prefer the smallest $K$ that separates the groups you care about, and
+    cross-check against [`kmeans_fd`](clustering.md) with the silhouette/elbow diagnostics.
+
+```python exec="1" source="above"
+import numpy as np
+from fdars.clustering import gmm_cluster
+
+# Same three-group sine/cosine/linear-ramp simulation as the "Simulated data"
+# section above, now scored over a wider k_range to check the over-splitting
+# claim rather than just asserting it in prose.
+rng = np.random.default_rng(42)
+t = np.linspace(0, 1, 60)
+npg = 18
+X = np.vstack([
+    np.sin(2 * np.pi * t)[None, :] + 0.15 * rng.standard_normal((npg, len(t))),
+    np.cos(2 * np.pi * t)[None, :] + 0.15 * rng.standard_normal((npg, len(t))),
+    (2 * t - 1)[None, :] + 0.15 * rng.standard_normal((npg, len(t))),
+])
+
+gm = gmm_cluster(X, t, k_range=[2, 3, 4, 5, 6], nbasis=6, seed=42)
+bic = np.asarray(gm["bic_values"])
+best_k = int(bic[np.argmin(bic[:, 1]), 0])
+
+assert np.all(np.diff(bic[:, 1]) < 0), "expected BIC to keep falling, found a dip"
+assert best_k == int(bic[:, 0].max()), "expected arg-min at the largest K offered"
+
+print("BIC(K):", {int(k): round(float(v), 1) for k, v in bic})
+print(f"arg-min K = {best_k} (largest offered, true K = 3) -- confirms over-splitting here")
+print("FDARS_FENCE_OK")
+```
 
 ### Covariance structure in feature space
 
@@ -264,6 +338,7 @@ for ax, kind in zip(axes, ["full", "diagonal"]):
                                  edgecolor=cols[k], lw=1.2, alpha=1.0 - 0.35 * (s - 1)))
     ax.set(title=f"{kind} covariance", xlabel="PC1 score", ylabel="PC2 score")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Constraining $\Sigma_k$ to be diagonal removes $K\cdot d(d-1)/2$ parameters (here $3\times 1 = 3$), shrinking the BIC penalty at the cost of ignoring any tilt in the score cloud. The contrast is plain above: each group's scores here spread along a *different* rotated direction, so the full-covariance ellipses tilt to hug their clouds while the diagonal ellipses stay axis-aligned and inflate to cover the same points. On these overlapping, correlated groups that mismatch shows up both in the boundary responsibilities and in the BIC bookkeeping.
@@ -338,6 +413,7 @@ f.colorbar(sc, ax=ax, label="P(component 0)")
 ax.set(title="Soft GMM assignment in FPCA-score space",
        xlabel="PC1 score", ylabel="PC2 score")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Curves deep inside a group are coloured a saturated blue or red (responsibility near 0 or 1); the pale points along the boundary are the genuinely ambiguous curves whose posterior sits near $0.5$. A hard partition assigns those to one side and discards the fact that the assignment was a coin-flip.
@@ -383,6 +459,7 @@ X = np.vstack([
 gm = gmm_cluster(X, t, k_range=[3], nbasis=6, seed=42)
 M = np.asarray(gm["membership"])
 order = np.lexsort((M.max(1), M.argmax(1)))   # group by argmax, then by confidence
+frac_certain = float(np.mean(M.max(1) > 0.99))
 
 f, ax = fig(figsize=(7.2, 3.2))
 im = ax.imshow(M[order].T, aspect="auto", cmap="magma", vmin=0, vmax=1)
@@ -391,11 +468,16 @@ ax.set(title="Membership matrix (sorted curves)",
        xlabel="curve (sorted by hard label)", ylabel="component $k$")
 ax.set_yticks(range(M.shape[1]))
 print(render(f))
+print(f"fraction of curves with max membership > 0.99: {frac_certain:.2f}")
+print("FDARS_FENCE_OK")
 ```
 
 Each column is one curve's posterior over the three components: bright single-cell columns
-mark near-certain assignments, while columns with colour smeared across rows are the
-ambiguous curves the model cannot confidently place.
+mark near-certain assignments. On this well-separated sine/cosine/ramp data every column is
+in fact a bright single cell -- all 54 curves are assigned with membership above 0.99, so
+there is no smeared, ambiguous column to point at here. For data where components genuinely
+overlap (as in the [soft-assignment figure](#soft-assignments-and-their-uncertainty) above),
+expect columns with colour spread across several rows instead.
 
 !!! danger "Read this as an illustration of the *matrix*, not a validated grouping"
     Recall the top-of-page limitation: in this build the hard labels behind `membership`

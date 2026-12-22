@@ -36,6 +36,7 @@ ax.set(title="A fault localised near t = 0.78 (red); grey = Phase I, indigo = in
        xlabel="t", ylabel="x(t)")
 ax.legend(loc="upper left", fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Away from the shaded window the faulty curves (red) are indistinguishable from the
@@ -145,6 +146,7 @@ mask = (argvals >= lo) & (argvals <= hi)
 idx = np.where(mask)[0]
 print(f"full domain : {argvals.size} points")
 print(f"sub-domain  : {idx.size} points on [{lo}, {hi}]")
+print("FDARS_FENCE_OK")
 ```
 
 The boolean `mask` collapses the 120-point grid to just the handful of samples inside `[0.68, 0.88]`. Everything downstream -- the reference curves, the stream, and `argvals` itself -- is sliced with this *same* index set, so the Phase I model sees only the critical window and spends none of its variance budget on the quiet regions outside it.
@@ -197,12 +199,14 @@ print(f"full-domain    : {alarm_full[fault].sum()}/8 faults caught, "
       f"{alarm_full[:20].sum()}/20 false alarms")
 print(f"partial-domain : {alarm_part[fault].sum()}/8 faults caught, "
       f"{alarm_part[:20].sum()}/20 false alarms")
+print("FDARS_FENCE_OK")
 ```
 
 The full-domain chart misses every localised fault; the partial-domain chart catches all
-eight, with no false alarms on the in-control observations. The figure makes the gap
-visible: on the full domain the faulty points (red) sit comfortably below the limit,
-while on the sub-domain they jump far above it.
+eight (via $T^2$ or SPE), with no false alarms on the in-control observations. The figure
+below makes the gap visible: on the full domain neither statistic reacts to the faulty
+points, while on the sub-domain most clear the $T^2$ limit and the rest are still caught
+by SPE.
 
 ```python exec="1" html="1"
 import numpy as np
@@ -228,31 +232,44 @@ def monitor_on(index):
         eigenvalues=p1["eigenvalues"], t2_limit=p1["t2_limit"],
         spe_limit=p1["spe_limit"], new_data=stream, argvals=a,
     )
-    return np.asarray(p2["t2"]), p1["t2_limit"]
+    return np.asarray(p2["t2"]), p1["t2_limit"], np.asarray(p2["spe_alarm"])
 
-t2_full, ucl_full = monitor_on(np.arange(argvals.size))
-t2_part, ucl_part = monitor_on(idx)
+t2_full, ucl_full, spe_alarm_full = monitor_on(np.arange(argvals.size))
+t2_part, ucl_part, spe_alarm_part = monitor_on(idx)
+
+# on the sub-domain, T2 alone misses some faults that SPE alone catches
+t2_only_part = t2_part[20:28] > ucl_part
+assert t2_only_part.sum() < 8 and spe_alarm_part[20:28].sum() == 8, (
+    "expected T2 alone to miss some sub-domain faults that SPE alone catches"
+)
 
 obs = np.arange(1, len(new) + 1)
 fmask = np.zeros(len(new), bool); fmask[20:28] = True
 
 f, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.4, 3.6), sharey=False)
-for ax, t2, ucl, title in [
-    (ax1, t2_full, ucl_full, "Full domain [0, 1]"),
-    (ax2, t2_part, ucl_part, "Sub-domain [0.68, 0.88]"),
+for ax, t2, ucl, spe_alarm, title in [
+    (ax1, t2_full, ucl_full, spe_alarm_full, "Full domain [0, 1]"),
+    (ax2, t2_part, ucl_part, spe_alarm_part, "Sub-domain [0.68, 0.88]"),
 ]:
+    t2_exceeds = t2 > ucl
+    spe_only = fmask & spe_alarm & ~t2_exceeds   # caught by SPE, not by T2
+    shown_fault = fmask & ~spe_only
     ax.vlines(obs, 0, t2, color="#c7cbe0", lw=1)
     ax.scatter(obs[~fmask], t2[~fmask], s=20, color="#3f51b5", zorder=3, label="in-control")
-    ax.scatter(obs[fmask], t2[fmask], s=28, color="#dc3545", zorder=3, label="localised fault")
-    ax.axhline(ucl, color="#e8710a", ls="--", lw=1.3, label="control limit")
+    ax.scatter(obs[shown_fault], t2[shown_fault], s=28, color="#dc3545", zorder=3,
+               label="localised fault (T² alarm)")
+    ax.scatter(obs[spe_only], t2[spe_only], s=34, marker="^", color="#fd7e14", zorder=4,
+               label="localised fault (SPE-only alarm)")
+    ax.axhline(ucl, color="#e8710a", ls="--", lw=1.3, label="T² control limit")
     ax.set(title=title, xlabel="observation index", ylim=(0, None))
 ax1.set_ylabel("Hotelling $T^2$")
-ax1.legend(loc="upper left", fontsize=7)
+ax1.legend(loc="upper left", fontsize=6.5)
 f.suptitle("Same fault, two monitoring domains", y=1.02)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The two panels tell the whole story of partial-domain monitoring. On the full domain (left) the localised fault is diluted by the in-control behaviour everywhere else, so its $T^2$ barely clears -- or misses -- the limit. Restricting the chart to `[0.68, 0.88]` (right) concentrates all of the model's sensitivity on the affected window, and the same faulty observations now stand out sharply above the limit. Focusing the domain is what turns a marginal signal into a decisive alarm.
+The two panels tell the whole story of partial-domain monitoring. On the full domain (left) the localised fault is diluted by the in-control behaviour everywhere else, so its $T^2$ barely clears -- or misses -- the limit, and SPE does not pick up the slack either. Restricting the chart to `[0.68, 0.88]` (right) concentrates the model's sensitivity on the affected window: five of the eight faulty curves now clear the $T^2$ limit outright (red), and the remaining three (orange triangles) are still caught, by SPE rather than $T^2$ -- together the two statistics reach the 8/8 reported above. Focusing the domain is what turns a marginal signal into a decisive alarm; reading both charts is what turns "decisive for most" into "decisive for all".
 
 !!! tip "Where do the sub-domain bounds come from?"
     Domain knowledge (a known critical region — a curing window, a specific frequency
@@ -315,6 +332,7 @@ ax.set(title="Sliding-window scan recovers the fault location",
        xlabel="window centre  t", ylabel="faulty curves detected (of 5)")
 ax.legend(loc="upper right", fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The scan lights up precisely over $t\approx0.25\text{–}0.40$ and is silent everywhere else:
@@ -376,6 +394,7 @@ ax.legend(fontsize=8)
 n_flagged = int((np.asarray(sig[15:]) != 0).any(axis=1).sum())
 print(f"# faulty curves with a flagged PC: {n_flagged}/5; dominant fault mode: PC{worst}")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The diagnosis is unambiguous: on the located window the faulty curves pile essentially all
@@ -416,6 +435,7 @@ ax.set(title="On the located window, PC3's eigenfunction matches the fault",
        xlabel="t", ylabel="eigenfunction value")
 ax.legend(fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The dotted fault curve tracks $\phi_3$, not $\phi_1$ or $\phi_2$ — which is exactly why the
@@ -470,6 +490,7 @@ ax.set(title="SPE flags an off-model shape that $T^2$ would miss",
 ax.legend(loc="upper left", fontsize=8)
 print(ucl_info["description"])              # e.g. "SPE ~ g * chi2(h), alpha=0.05"
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The ripple leaves the $T^2$ scores near-normal but drives the SPE of the four off-model

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 480" fill="none" role="img" aria-label="Agent Skill — Full Agentic Loop" aria-labelledby="t-agskill d-agskill">
   <title id="t-agskill">Agent Skill — Full Agentic Loop</title>
-  <desc id="d-agskill">Depicts the full agentic advisor skill: install via git URL, then run a numbered step sequence — interpret diagnostics, recommend (API-key gated LLM call), re-run fdars, compare before/after — cycling until the budget is exhausted; contrasted with the Python API's recommend-only offline mode.</desc>
+  <desc id="d-agskill">Depicts the full agentic advisor skill: pip install the mcp and advisor extras, then run a numbered step sequence — interpret diagnostics, recommend (API-key gated LLM call), re-run fdars, compare before/after — cycling until the budget is exhausted; contrasted with the Python API's recommend-only offline mode.</desc>
   <style>
     .ttl{font:700 17px system-ui,-apple-system,sans-serif;fill:#1a1a2e}
     .sub{font:400 12px system-ui,sans-serif;fill:#6c757d}
@@ -11,12 +11,12 @@
 
   <!-- Title -->
   <text class="ttl" x="360" y="28" text-anchor="middle">Agent Skill — Full Agentic Loop</text>
-  <text class="sub" x="360" y="46" text-anchor="middle">git-URL install · interpret → recommend → re-run → compare · advise() optional / API-key gated</text>
+  <text class="sub" x="360" y="46" text-anchor="middle">pip install · interpret → recommend → re-run → compare · advise() optional / API-key gated</text>
 
   <!-- ===== Install banner ===== -->
   <rect x="24" y="60" width="672" height="44" rx="10" fill="#f8f9fa" stroke="#ced4da" stroke-width="1.5"/>
-  <text class="sm" x="360" y="78" text-anchor="middle">Install (git-URL until fdars 3.0 ships extras to PyPI):</text>
-  <text class="mono" x="360" y="96" text-anchor="middle" fill="#1a1a2e">pip install "fdars @ git+…"  mcp&gt;=2.0.0  anthropic&gt;=0.72.0  pydantic&gt;=2.0</text>
+  <text class="sm" x="360" y="78" text-anchor="middle">Install (published on PyPI):</text>
+  <text class="mono" x="360" y="96" text-anchor="middle" fill="#1a1a2e">pip install "fdars[mcp,advisor]"</text>
 
   <!-- ===== Agentic loop (orange, left+center) ===== -->
   <rect x="24" y="120" width="466" height="316" rx="12" fill="#fff4ea" stroke="#fd7e14" stroke-width="1.5"/>

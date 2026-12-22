@@ -95,14 +95,29 @@ rng = np.random.default_rng(42)
 n, mx, my = 20, 20, 15    # non-square predictor and response grids
 tx = np.linspace(0, 1, mx)
 ty = np.linspace(0, 1, my)
-X = np.array([np.sin(2 * np.pi * tx + rng.uniform(0, 0.3)) for _ in range(n)])
-Y = np.array([np.cos(np.pi * ty + rng.uniform(0, 0.3)) for _ in range(n)])
 
-fit = fof_regression(X, Y, tx, ty, ncomp_x=3, ncomp_y=3)
+# Predictor curves: random combinations of two basis functions, so X has exactly
+# two true degrees of freedom (scores a, b).
+a = rng.standard_normal(n)
+b = rng.standard_normal(n)
+X = np.array([a[i] * np.sin(2 * np.pi * tx) + b[i] * np.cos(4 * np.pi * tx) for i in range(n)])
+
+# Response generated from X through a known smooth coefficient surface beta(s, t),
+# built from the SAME two basis functions in s (so it is exactly identifiable from X)
+# modulated by two bump-shaped functions of t.
+f1 = 1.0 * np.exp(-6 * (ty - 0.3) ** 2)
+f2 = 0.8 * np.exp(-6 * (ty - 0.7) ** 2)
+true_beta = np.outer(f1, np.sin(2 * np.pi * tx)) + np.outer(f2, np.cos(4 * np.pi * tx))
+ds = tx[1] - tx[0]
+Y_clean = ds * X @ true_beta.T
+Y = Y_clean + rng.normal(0, 0.05 * Y_clean.std(), Y_clean.shape)
+
+fit = fof_regression(X, Y, tx, ty, ncomp_x=2, ncomp_y=2)
 print(f"beta_surface shape: {np.asarray(fit['beta_surface']).shape}  (m_y={my}, m_x={mx})")
 print(f"r_squared:          {fit['r_squared']:.4f}")
 print(f"r_squared_t range:  [{np.asarray(fit['r_squared_t']).min():.4f}, "
       f"{np.asarray(fit['r_squared_t']).max():.4f}]")
+assert fit["r_squared"] > 0.9
 print("FDARS_FENCE_OK")
 ```
 
@@ -163,8 +178,9 @@ print("FDARS_FENCE_OK")
 ## 3. Coefficient Surface: `beta_surface` heatmap
 
 The coefficient surface $\beta(s, t)$ captures how every predictor grid point $s$
-contributes to every response grid point $t$. The figure below renders the estimated
-surface as a heat map; strong off-diagonal structure indicates cross-time dependence.
+contributes to every response grid point $t$. The example below generates $Y$ from $X$
+through a **known** smooth surface so the estimate can be checked against ground truth,
+rather than reading structure into a surface fit to independent noise.
 
 ```python exec="1" html="1" source="above"
 import numpy as np
@@ -172,23 +188,41 @@ from docs_fig import fig, render
 from fdars.regression import fof_regression
 
 rng = np.random.default_rng(0)
-n, mx, my = 25, 20, 15
+n, mx, my = 60, 20, 15
 tx = np.linspace(0, 1, mx)
 ty = np.linspace(0, 1, my)
-X = np.array([rng.standard_normal() * np.sin(2 * np.pi * tx)
-              + rng.standard_normal() * np.cos(4 * np.pi * tx) for _ in range(n)])
-Y = np.array([rng.standard_normal() * np.cos(np.pi * ty) for _ in range(n)])
 
-fit = fof_regression(X, Y, tx, ty, ncomp_x=3, ncomp_y=3)
-beta = np.asarray(fit["beta_surface"])   # shape (my, mx)
+# Predictor curves: random combinations of two basis functions
+a = rng.standard_normal(n)
+b = rng.standard_normal(n)
+X = np.array([a[i] * np.sin(2 * np.pi * tx) + b[i] * np.cos(4 * np.pi * tx) for i in range(n)])
 
-f, ax = fig()
-im = ax.imshow(beta, aspect="auto", origin="lower",
-               extent=[tx[0], tx[-1], ty[0], ty[-1]], cmap="RdBu_r")
-f.colorbar(im, ax=ax, shrink=0.8)
-ax.set(title=r"Estimated coefficient surface $\beta(s,t)$",
-       xlabel="predictor grid $s$", ylabel="response grid $t$")
+# Known smooth coefficient surface: two t-localized bumps, each carrying one of the
+# s-basis functions, so the true surface is fully identifiable from X's variation.
+f1 = 1.0 * np.exp(-6 * (ty - 0.3) ** 2)
+f2 = 0.8 * np.exp(-6 * (ty - 0.7) ** 2)
+true_beta = np.outer(f1, np.sin(2 * np.pi * tx)) + np.outer(f2, np.cos(4 * np.pi * tx))
+ds = tx[1] - tx[0]
+Y_clean = ds * X @ true_beta.T
+Y = Y_clean + rng.normal(0, 0.05 * Y_clean.std(), Y_clean.shape)
+
+fit = fof_regression(X, Y, tx, ty, ncomp_x=2, ncomp_y=2)
+beta_hat = np.asarray(fit["beta_surface"])   # shape (my, mx)
+corr = np.corrcoef(beta_hat.ravel(), true_beta.ravel())[0, 1]
+
+f, axes = fig(ncols=2, figsize=(9, 3.6))
+vmax = max(np.abs(true_beta).max(), np.abs(beta_hat).max())
+for ax, surf, title in zip(axes, [true_beta, beta_hat],
+                           ["True " + r"$\beta(s,t)$", "Estimated " + r"$\hat\beta(s,t)$"]):
+    im = ax.imshow(surf, aspect="auto", origin="lower",
+                   extent=[tx[0], tx[-1], ty[0], ty[-1]], cmap="RdBu_r",
+                   vmin=-vmax, vmax=vmax)
+    ax.set(title=title, xlabel="predictor grid $s$", ylabel="response grid $t$")
+f.colorbar(im, ax=axes, shrink=0.8)
+f.suptitle(f"R² = {fit['r_squared']:.3f}, corr(true, estimated) = {corr:.3f}")
 print(render(f))
+assert fit["r_squared"] > 0.9
+assert corr > 0.9
 print("FDARS_FENCE_OK")
 ```
 
@@ -242,16 +276,28 @@ import numpy as np
 from fdars.regression import fof_cv
 
 rng = np.random.default_rng(42)
-n, mx, my = 20, 20, 15
+n, mx, my = 40, 20, 15
 tx = np.linspace(0, 1, mx)
 ty = np.linspace(0, 1, my)
-X = np.array([np.sin(2 * np.pi * tx + rng.uniform(0, 0.3)) for _ in range(n)])
-Y = np.array([np.cos(np.pi * ty + rng.uniform(0, 0.3)) for _ in range(n)])
+
+# Same construction as above: X has two true degrees of freedom, Y is generated
+# through a known smooth surface built from the same two basis functions.
+a = rng.standard_normal(n)
+b = rng.standard_normal(n)
+X = np.array([a[i] * np.sin(2 * np.pi * tx) + b[i] * np.cos(4 * np.pi * tx) for i in range(n)])
+f1 = 1.0 * np.exp(-6 * (ty - 0.3) ** 2)
+f2 = 0.8 * np.exp(-6 * (ty - 0.7) ** 2)
+true_beta = np.outer(f1, np.sin(2 * np.pi * tx)) + np.outer(f2, np.cos(4 * np.pi * tx))
+ds = tx[1] - tx[0]
+Y_clean = ds * X @ true_beta.T
+Y = Y_clean + rng.normal(0, 0.05 * Y_clean.std(), Y_clean.shape)
 
 cv = fof_cv(X, Y, tx, ty, ncomp_x_max=4, ncomp_y_max=4, n_folds=4, seed=0)
 print(f"optimal (ncomp_x, ncomp_y): {cv['optimal']}")
 print(f"min_cv_mse:                 {cv['min_cv_mse']:.4f}")
 print(f"candidates evaluated:       {len(cv['candidates'])}")
+# With real signal in both X and Y, CV should not collapse to the trivial (1, 1) pair.
+assert cv["optimal"] != (1, 1)
 print("FDARS_FENCE_OK")
 ```
 

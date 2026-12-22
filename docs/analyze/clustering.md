@@ -58,6 +58,7 @@ ax.set(title="Functional k-means: two groups colored by cluster",
        xlabel="t", ylabel="X(t)")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 **Parameters**
@@ -163,6 +164,7 @@ ax.plot(ms, avg_max, "-o", color="#6f42c1", lw=1.8)
 ax.set(title="Average maximum membership vs. fuzziness m",
        xlabel="fuzziness m", ylabel="mean of row-max membership", ylim=(0.4, 1.02))
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 At $m = 1.1$ nearly every curve is essentially hard-assigned (mean max membership close
@@ -284,6 +286,7 @@ ax.set(title="Mean silhouette vs. number of clusters (3 true groups)",
        xlabel="k", ylabel="mean silhouette")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 A complementary diagnostic is the **elbow method**: plot the total within-cluster sum of
@@ -314,6 +317,7 @@ ax.set(title="Elbow method: total within-cluster SS vs. k",
        xlabel="k", ylabel="tot_withinss")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The within-cluster scatter drops steeply from $k = 1$ to $k = 3$ and then flattens, so the
@@ -357,10 +361,13 @@ ax.set(title="Silhouette of the true labels under two metrics\n(phase-shifted gr
 for i, v in enumerate([sil_l2, sil_dtw]):
     ax.text(i, v, f"{v:.3f}", ha="center", va="bottom")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-Under DTW the two phase-shifted groups score a higher silhouette than under $L^2$,
-because DTW absorbs the timing difference. If your groups genuinely differ by *shape* and
+Under DTW the two phase-shifted groups score a slightly higher silhouette than under
+$L^2$ (0.29 vs 0.24 above -- both modest, since the 0.3 noise level keeps the groups from
+separating cleanly under either metric), because DTW absorbs the timing difference. If
+your groups genuinely differ by *shape* and
 not by *timing*, consider the [elastic clustering](elastic-clustering.md) methods, which
 separate amplitude from phase explicitly.
 
@@ -400,12 +407,13 @@ fcm = fuzzy_cmeans_fd(X, t, k=3, seed=42)
 mem = np.asarray(fcm["membership"])
 entropy = -np.sum(mem * np.log(mem + 1e-12), axis=1)
 print(f"Mean membership entropy: {entropy.mean():.3f}")
+print("FDARS_FENCE_OK")
 ```
 
-K-means recovers the three well-separated groups at essentially perfect best-match
-accuracy, and the low mean membership entropy from fuzzy c-means confirms the same: with
-clearly separated clusters almost every curve is assigned near-deterministically to a
-single group.
+K-means recovers the three groups with 94.4% best-match accuracy, and fuzzy c-means
+agrees: mean membership entropy of 0.47 out of a possible $\ln 3 \approx 1.10$ shows most
+curves are assigned fairly confidently, though not perfectly deterministically -- a few
+curves near the group boundaries still carry appreciable membership in a second cluster.
 
 ## See also
 

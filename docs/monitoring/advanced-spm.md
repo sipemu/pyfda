@@ -40,6 +40,7 @@ ax.plot(argvals, drift.T, color="#e8710a", lw=0.9, alpha=0.7)
 ax.set(title="Phase I baseline (grey), in-control Phase II (indigo), drifting stream (orange)",
        xlabel="t", ylabel="x(t)")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The in-control Phase II curves (indigo) are indistinguishable from the baseline cloud, while the drifting stream (orange) fans upward as the ramp accumulates. Crucially the *early* drift curves still sit inside the baseline envelope -- the shift only becomes obvious late -- which is exactly the situation where a memoryless chart lags and the EWMA and run-rule tools below earn their keep.
@@ -91,6 +92,7 @@ t2_ucl = t2_control_limit(ncomp=4, alpha=0.01)
 spe_ucl = spe_control_limit(np.asarray(p1["spe"]), alpha=0.01)
 print("t2 :", t2_ucl)
 print("spe:", spe_ucl)
+print("FDARS_FENCE_OK")
 ```
 
 Both return a dict with `ucl`, `alpha`, and a `description` string. In practice
@@ -129,6 +131,7 @@ a1 = arl1_t2(ev, ucl, shift=np.array([2.0, 0.0, 0.0, 0.0]),
              n_simulations=3000, seed=1)
 print(f"ARL0 (mean run to a false alarm): {a0['arl']:.1f}")
 print(f"ARL1 (delay for a 2-sigma shift on PC1): {a1['arl']:.1f}")
+print("FDARS_FENCE_OK")
 ```
 
 The gap between the two numbers is the whole point: the chart runs for on the order of a hundred observations between false alarms, yet catches a two-sigma shift on the leading component within a handful. That ratio -- large ARL$_0$, small ARL$_1$ -- is the quantitative definition of a well-tuned chart.
@@ -150,6 +153,8 @@ a0 = arl0_t2(ev, ucl, n_simulations=3000, seed=1)["arl"]
 deltas = np.linspace(0.0, 3.0, 9)
 arls = [arl1_t2(ev, ucl, np.array([d * np.sqrt(ev[0]), 0.0, 0.0, 0.0]),
                 n_simulations=3000, seed=1)["arl"] for d in deltas]
+assert arls[-1] < 10.0, "ARL1 at a 3-sigma shift should drop below 10"
+assert arls[6] < 10.0, "ARL1 near a 2-sigma shift should already be below 10"
 
 f, ax = fig()
 ax.plot(deltas, arls, "o-", color="#3f51b5", label="ARL$_1$ (shift on PC1)")
@@ -158,12 +163,14 @@ ax.set(xlabel="mean shift along PC1 (× standard deviation)", ylabel="average ru
        yscale="log", title="Operating characteristic of the $T^2$ chart")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 At zero shift the simulated ARL lands near $1/\alpha = 100$, confirming the limit hits its
-design false-alarm rate; beyond about a one-sigma shift the detection delay collapses toward
-a single observation. The flat, slow-detection shoulder at small shifts is the region the
-EWMA and run-rule charts below are built to shrink.
+design false-alarm rate; it falls below 10 observations near a two-sigma shift and
+approaches 2-3 by three sigma. The flat, slow-detection shoulder at small shifts (above 25
+observations below one sigma) is the region the EWMA and run-rule charts below are built
+to shrink.
 
 !!! note "Interpreting the pair"
     A useful design targets a fixed $\mathrm{ARL}_0$ (say 200) by tuning `alpha`, then
@@ -204,28 +211,41 @@ new = np.vstack([ok, drift])
 lam = 0.2
 ew = spm_ewma(ic, new, argvals, ncomp=4, alpha=0.01, lam=lam)
 t2_ewma = np.asarray(ew["t2"])            # EWMA-smoothed T2
-ewma_ucl = ew["t2_limit"]
+ewma_ucl = float(ew["t2_limit"])
 
 # a plain Shewhart T2 on the same stream, for contrast
 p1 = spm_phase1(ic, argvals, ncomp=4, alpha=0.01)
 scores = ((new - np.asarray(p1["mean"])) * np.asarray(p1["weights"])) @ np.asarray(p1["loadings"])
 t2_raw = np.asarray(hotelling_t2(scores, np.asarray(p1["eigenvalues"])))
+raw_ucl = float(p1["t2_limit"])
 obs = np.arange(1, len(new) + 1)
+
+ewma_alarm_at = int(obs[t2_ewma > ewma_ucl][0])
+raw_alarm_at = int(obs[t2_raw > raw_ucl][0])
+assert ewma_alarm_at < raw_alarm_at, "EWMA should alarm before the raw Shewhart chart"
 
 f, ax = fig()
 ax.plot(obs, t2_raw, "o-", ms=3, lw=0.8, color="#c7cbe0", label="Shewhart $T^2$")
 ax.plot(obs, t2_ewma, "o-", ms=4, lw=1.4, color="#3f51b5", label=f"EWMA $T^2$ ($\\lambda={lam}$)")
-ax.axhline(ewma_ucl, color="#e8710a", ls="--", lw=1.3, label="EWMA control limit")
+# the two charts share the same control limit here (spm_ewma does not
+# rescale it for the EWMA's reduced variance), so one dashed line marks both
+ax.axhline(raw_ucl, color="#e8710a", ls="--", lw=1.3, label="control limit (shared)")
 ax.axvline(30.5, color="#6c757d", ls=":", lw=1, label="drift starts")
-ax.set(title="EWMA smooths a slow drift into a clear, sustained signal",
+ax.axvline(ewma_alarm_at, color="#3f51b5", ls=":", lw=1.2,
+           label=f"EWMA alarms (obs {ewma_alarm_at})")
+ax.axvline(raw_alarm_at, color="#6c757d", ls="-.", lw=1.2,
+           label=f"Shewhart alarms (obs {raw_alarm_at})")
+ax.set(title="EWMA crosses the limit sooner than the raw Shewhart chart",
        xlabel="observation index", ylabel="$T^2$")
 ax.legend(loc="upper left", fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The Shewhart trace (grey) wanders around the drift without a decisive crossing; the
-EWMA trace (indigo) ramps up smoothly once the drift begins and, once it clears the limit
-(around observation 38), stays above it for the rest of the run.
+The EWMA trace (indigo) ramps up smoothly once the drift begins and clears the limit at
+observation 38, seven observations before the raw Shewhart chart (grey) makes its own,
+later but still decisive, crossing at observation 45 once the ramp has grown large enough
+on its own. Both charts eventually catch the fault; the EWMA's advantage is the head start.
 
 | Parameter | Type | Description |
 |---|---|---|
@@ -289,6 +309,7 @@ print("Western Electric violations:")
 for v in we:
     print(f"  {v['rule']:>4}  at indices {v['indices']}")
 print(f"Nelson rules fired: {sorted({v['rule'] for v in ns})}")
+print("FDARS_FENCE_OK")
 ```
 
 The rules fire on the drift block even before any single point makes a dramatic limit crossing: a run of consecutive points above the centre line trips the zone and run rules first (here only WE1-WE4 fire, the four rules Nelson's set shares with Western Electric; no trend rule). That is the value of run rules -- they convert a *pattern* of mildly elevated points into an alarm, buying detection time on gradual faults.
@@ -330,12 +351,18 @@ ax.set(xlabel="observation index", ylabel="$T^2$",
        title="Nelson run rules flag the drift as a sustained pattern")
 ax.legend(loc="upper left", fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The red points cluster in the drift block, where a lengthening run of consecutive above-centre
+Most red points cluster in the drift block, where a lengthening run of consecutive above-centre
 values trips the zone and run rules well before the raw statistic would have crossed a
 hard limit -- the run-rule layer detects the drift as an emerging *pattern* rather than
-waiting for a single decisive spike.
+waiting for a single decisive spike. One isolated WE1 violation fires at observation 10,
+before the drift starts: $T^2$ is bounded below and right-skewed ($\chi^2$-like), not the
+symmetric, roughly Gaussian statistic the Western Electric zones were designed for, so an
+occasional in-control point still lands in the outer zone. Apply the rules to a
+near-symmetric score (e.g. a single EWMA-smoothed component) if isolated false positives
+like this one matter for your use case.
 
 | Parameter | Type | Description |
 |---|---|---|
@@ -392,6 +419,7 @@ ax.text(0.97, 0.95, f"total $T^2$ = {c.sum():.1f}", transform=ax.transAxes,
         ha="right", va="top", fontsize=9,
         bbox=dict(boxstyle="round", fc="#f4f4fb", ec="#c7cbe0"))
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Red bars mark components flagged as significant contributors — these localise the fault
@@ -478,6 +506,7 @@ hit = np.flatnonzero(np.asarray(m["scan_alarm"])[20:]) + 20
 print("\nmost extreme window of the dipped curves the scan flags (grid indices):")
 for i in hit:
     print(f"  curve {i}: width {m['scan_width'][i]:>2}, points {m['scan_start'][i]}-{m['scan_end'][i]}")
+print("FDARS_FENCE_OK")
 ```
 
 The scan chart flags 8 of the 10 dipped curves, SPE 2 and the sup chart none: a 2-sigma
@@ -526,6 +555,7 @@ ax.set(xlabel="t", ylabel="standardised residual $z(t)$",
 ax.set_ylim(-4.5, 6.0)
 ax.legend(loc="upper center", ncol=2, fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 `spm_local_monitor` returns, per new curve, `sup_stat`, `sup_limit`, `sup_alarm` and

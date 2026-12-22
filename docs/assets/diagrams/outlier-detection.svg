@@ -68,7 +68,7 @@
 
   <!-- Scale annotation -->
   <line x1="540" y1="68" x2="540" y2="130" stroke="#7B2D8E" stroke-width="1" stroke-dasharray="3,2"/>
-  <text class="sm" x="548" y="100" font-size="10" style="fill:#7B2D8E">3&#215;</text>
+  <text class="sm" x="566" y="95" font-size="10" style="fill:#7B2D8E">3&#215;</text>
 
   <text class="sm" x="496" y="194" text-anchor="middle" font-size="10" style="fill:#555">Same shape, larger swings</text>
 
@@ -78,13 +78,13 @@
   <text class="lab" x="300" y="238" text-anchor="middle" font-size="12.5" style="fill:#555">Detection Methods</text>
 
   <rect x="10" y="248" width="185" height="24" rx="4" fill="#FFF3E0" stroke="#E6A020" stroke-width="0.8"/>
-  <text class="lab" x="102" y="264" text-anchor="middle" font-size="10" style="fill:#B37700">depth() &#8594; low depth = outlier</text>
+  <text class="lab" x="102" y="264" text-anchor="middle" style="font-size:9.3px;fill:#B37700">depth + MAD fence &#8594; outlier</text>
 
   <rect x="205" y="248" width="185" height="24" rx="4" fill="#F0FAF0" stroke="#2E8B57" stroke-width="0.8"/>
   <text class="lab" x="297" y="264" text-anchor="middle" font-size="10" style="fill:#2E8B57">detect_outliers_lrt() &#8594; LRT</text>
 
   <rect x="400" y="248" width="185" height="24" rx="4" fill="#F3E8FF" stroke="#7B2D8E" stroke-width="0.8"/>
-  <text class="lab" x="492" y="264" text-anchor="middle" font-size="10" style="fill:#7B2D8E">magnitude_shape() &#8594; M-S plane</text>
+  <text class="lab" x="492" y="264" text-anchor="middle" style="font-size:9.3px;fill:#7B2D8E">magnitude_shape() &#8594; M-S plane</text>
 
   </g>
 </svg>

@@ -60,6 +60,7 @@ ax.set(title="Periodogram: power vs. candidate period",
        xlabel="candidate period", ylabel="spectral power $I(f)$")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The dominant spike sits at the true period; the smaller companion at $1.25$ is the second
@@ -257,6 +258,7 @@ ax.set(title="detect_multiple_periods: residual peeling recovers both cycles",
        xlabel="candidate period", ylabel="spectral power $I(f)$")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The two dashed lines sit on (or, for the longer period, within one FFT bin of) the two
@@ -313,19 +315,30 @@ per = np.asarray(ls["periods"])
 pw = np.asarray(ls["power"])
 keep = (per > 1.0) & (per < 8.0)
 
+# `power` uses the classical Lomb-Scargle normalisation: under the pure-noise
+# null it is Exp(1)-distributed, i.e. mean approx 1 (NOT bounded to [0, 1]) --
+# exactly what the false-alarm-probability formula above assumes. Check that
+# directly against a noise-only series before trusting the FAP formula.
+noise_only = rng.normal(0, 0.4, (6, 600))
+null_power = np.asarray(lomb_scargle_fdata(noise_only, t)["power"])
+assert 0.8 < null_power.mean() < 1.2, f"expected null power mean ~1, got {null_power.mean():.2f}"
+
 f, ax = fig(figsize=(7.4, 3.6))
 ax.plot(per[keep], pw[keep], color="#6f42c1", lw=1.5)
 ax.axvline(ls["peak_period"], color="#e8710a", ls="--", lw=1.5,
            label=f"peak $T$ = {ls['peak_period']:.2f}  (FAP {ls['false_alarm_probability']:.1e})")
 ax.set(title="Lomb–Scargle periodogram",
-       xlabel="candidate period", ylabel="normalised power $P_{LS}$")
+       xlabel="candidate period", ylabel="power $P_{LS}$ (mean $\\approx$1 under noise)")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The periodogram shows a single dominant spike at the peak period, and its very small
-false-alarm probability marks that peak as a genuine cycle rather than a noise artefact --
-a principled significance test to accompany the visual peak.
+The periodogram shows a single dominant spike at the peak period -- reaching into the
+hundreds here, which is expected under this normalisation for a clear signal over 600
+points, not a bounded "percentage" scale -- and its very small false-alarm probability
+marks that peak as a genuine cycle rather than a noise artefact, a principled significance
+test to accompany the visual peak.
 
 !!! note "Uniform grids too"
     `fdars` samples functional data on a common grid, so Lomb–Scargle here mostly serves as a
@@ -373,24 +386,39 @@ prof = np.asarray(mp["profile"])
 prim_pts = mp["primary_period"]
 print(f"primary period: {prim_pts * dt:.2f} time units  (true 3.0)")
 
-f, (a0, a1) = fig(2, 1, figsize=(7.8, 4.6), sharex=False)
+# prof[i] is indexed by WINDOW START, same units as t -- plot both panels
+# against that shared time axis (not a bare window index) so the discord
+# lines up visually with the injected bump.
+t_prof = t[:len(prof)]
+discord_idx = int(np.argmax(prof))
+# Windows that overlap the injected bump [360, 400) at all: window i covers
+# samples [i, i+w), so it overlaps whenever i is in [360-w+1, 399].
+overlap_lo, overlap_hi = max(0, 360 - w + 1), min(len(prof) - 1, 399)
+
+f, (a0, a1) = fig(2, 1, figsize=(7.8, 4.6), sharex=True)
 a0.plot(t, X[0], color="#3f51b5", lw=0.9)
 a0.axvspan(t[360], t[399], color="#dc3545", alpha=0.15)
 a0.set(ylabel="signal", title="Matrix profile of a periodic curve with one discord")
-a1.plot(prof, color="#198754", lw=1.0)
-a1.axvline(int(np.argmax(prof)), color="#dc3545", ls="--", lw=1.4,
-           label=f"discord at window {int(np.argmax(prof))}")
-a1.set(xlabel="window index $i$", ylabel="MP[$i$]")
-a1.legend()
+a1.plot(t_prof, prof, color="#198754", lw=1.0)
+a1.axvspan(t_prof[overlap_lo], t_prof[overlap_hi], color="#dc3545", alpha=0.12,
+           label="windows overlapping the bump")
+a1.axvline(t_prof[discord_idx], color="#dc3545", ls="--", lw=1.4,
+           label=f"discord at t={t_prof[discord_idx]:.1f} (window starts just before the bump)")
+a1.set(xlabel="t (window start)", ylabel="MP[$i$]")
+a1.legend(fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The matrix profile stays low across the periodic body — every window there has a close
-repeat one period away — and spikes sharply at the injected discord (shaded), where no
-window elsewhere matches. That tall spike, well above the periodic baseline, is exactly
-how the matrix profile localises anomalies, while the recovered `primary_period` confirms
-the underlying cycle. It is a robust, largely parameter-free companion to spectral period
-detection.
+repeat one period away — and spikes in the band of windows overlapping the injected bump.
+The marked discord is the window that starts just before the bump and partly covers it,
+not a window centred on it; a second, almost-equally-tall peak appears a little later, from
+windows that start just *after* the bump and still partly overlap it on their other side —
+both are the same anomaly seen from two neighbouring windows, not two separate discords.
+That elevated region, well above the periodic baseline, is exactly how the matrix profile
+localises anomalies, while the recovered `primary_period` confirms the underlying cycle. It
+is a robust, largely parameter-free companion to spectral period detection.
 
 ---
 
@@ -434,6 +462,11 @@ d = ssa_fdata(X, window_length=120, n_components=6)
 trend = np.asarray(d["trend"])
 seasonal = np.asarray(d["seasonal"])
 contrib = np.asarray(d["contributions"])
+# Component 0 carries the trend; components 1-2 are the oscillatory pair
+# (nearly equal shares); together three components matter, not two.
+assert contrib[0] > 0.5
+assert abs(contrib[1] - contrib[2]) < 0.02
+assert contrib[3:].sum() < 0.02
 
 f, (a0, a1) = fig(1, 2, figsize=(8.6, 3.4))
 a0.plot(t, X[0], color="#6c757d", lw=0.7, label="signal")
@@ -445,10 +478,13 @@ a1.bar(np.arange(contrib.size), contrib, color="#3f51b5")
 a1.set(xlabel="component", ylabel="variance share",
        title="Singular-value contributions")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The two leading components recover the trend and the oscillation; their singular-value shares show
-how much variance each explains — a scree-style diagnostic for how many components to retain.
+The leading component (share ≈0.70) recovers the trend; components 1 and 2 (≈0.15 each) form the
+oscillatory pair that reconstructs the fast sine -- three non-trivial components in total, not two.
+The singular-value shares show how much variance each explains — a scree-style diagnostic for how
+many components to retain.
 
 ---
 
@@ -550,7 +586,13 @@ for ax, (name, y, color) in zip(axes, rows):
 axes[0].set_title("STL decomposition of a seasonal curve")
 axes[-1].set_xlabel("t")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
+
+The recovered trend bends down slightly after $t \approx 10.5$ even though the true trend
+$0.15t$ keeps rising linearly -- a Loess end effect: the trend smoother has fewer
+neighbouring points to use near the right edge of the series, so its estimate there is
+less reliable than in the interior.
 
 **Parameters**
 
@@ -616,8 +658,10 @@ print(f"Seasonal strength (spectral): {strength_spec:.3f}")
 
 **Returns** a `float` -- the seasonal strength.
 
-Scanning the candidate period reveals sharp peaks at the true period and its harmonics,
-which is exactly how period-detection methods locate the dominant cycle.
+Scanning the candidate period reveals sharp peaks at the true period and its integer
+multiples (a sinusoid of period $T$ is also exactly periodic at $2T, 3T, \dots$), which is
+exactly how period-detection methods locate candidate cycles -- disambiguating the
+fundamental from its multiples is a separate step (see below).
 
 ```python exec="1" html="1"
 import numpy as np
@@ -629,21 +673,30 @@ t = np.linspace(0, 12, 400)
 X = (1.5 * np.sin(2 * np.pi * t / 2.0))[None, :] + rng.normal(0, 0.2, (8, 400))
 
 periods = np.linspace(0.75, 4.5, 60)
-strength = [float(seasonal_strength(X, t, period=float(p), method="variance"))
-            for p in periods]
+strength = np.array([float(seasonal_strength(X, t, period=float(p), method="variance"))
+                      for p in periods])
+near_true = strength[np.abs(periods - 2.0) < 0.1].max()
+near_double = strength[np.abs(periods - 4.0) < 0.1].max()
+assert near_true > 0.9 and near_double > 0.9, (near_true, near_double)
 
 f, ax = fig(figsize=(7.4, 3.6))
 ax.plot(periods, strength, color="#3f51b5", lw=1.8)
 ax.axvline(2.0, color="#e8710a", ls="--", lw=1.4, label="true period = 2.0")
+ax.axvline(4.0, color="#6c757d", ls=":", lw=1.2, label="sub-harmonic 2x = 4.0")
 ax.set(title="Seasonal strength vs. candidate period",
        xlabel="candidate period", ylabel="seasonal strength")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-Seasonal strength peaks sharply at the true period of 2.0 and decays for mismatched
-candidates, so scanning the period axis and taking the arg-max is itself a viable
-period-detection strategy that doubles as a confidence diagnostic.
+Seasonal strength peaks sharply at the true period of 2.0, but an almost equally tall peak
+appears at 4.0 — twice the true period, i.e. a sub-harmonic, not a harmonic (a sinusoid
+with period $T$ is also perfectly periodic with period $2T, 3T, \dots$, so the "variance"
+strength cannot tell $T$ from its multiples). Reading off the arg-max alone would pick
+whichever of these happens to be tallest; use the *smallest* clearly-dominant peak as the
+fundamental period, and cross-check with a spectral method such as `estimate_period_fft`
+when candidates this close in height appear.
 
 ---
 
@@ -674,6 +727,10 @@ X_det = X - A @ np.linalg.lstsq(A, X, rcond=None)[0]
 p_det = sazed(X_det[None, :], t)["period"]
 s_det = seasonal_strength(X_det[None, :], t, period=2.5, method="variance")
 print(f"Detrended    -> period={p_det:.3f} (true 2.5), strength={s_det:.3f}")
+
+assert s_raw < 0.05, f"expected near-zero strength under the trend, got {s_raw:.3f}"
+assert abs(p_det - 2.5) < 0.1 and s_det > 0.5, (p_det, s_det)
+print("FDARS_FENCE_OK")
 ```
 
 With the trend in place the period estimate is badly off and the strength near zero; after
@@ -719,10 +776,15 @@ a1.axvline(20, color="#dc3545", ls="--", lw=1.4, label="cessation")
 a1.set(xlabel="t", ylabel="seasonal strength", ylim=(0, 1.02))
 a1.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The strength curve stays high while the sinusoid is present and drops sharply once the
-signal becomes noise -- a direct read-out of *when* seasonality is active.
+signal becomes noise -- a direct read-out of *when* seasonality is active. The drop
+actually begins at $t \approx 15$, about half a `window_size` (10) before the true
+cessation at $t = 20$: once the sliding window starts to straddle the boundary it mixes
+seasonal and noise samples together, so the local estimate anticipates the change by
+roughly half a window.
 
 ---
 
@@ -748,6 +810,7 @@ for name, X in signals.items():
     r = classify_seasonality(X[None, :], t, period=2.0)
     print(f"{name:15s} -> {r['classification']:20s} "
           f"strength={r['seasonal_strength']:.2f}  seasonal={r['is_seasonal']}")
+print("FDARS_FENCE_OK")
 ```
 
 The returned dictionary also carries `timing_variability`, `has_stable_timing`, and

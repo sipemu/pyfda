@@ -61,6 +61,8 @@ ax.set(title="Clean vs. contaminated responses",
        xlabel="clean y", ylabel="contaminated y")
 ax.legend()
 print(render(f))
+assert is_out.sum() == int(0.15 * n)
+print("FDARS_FENCE_OK")
 ```
 
 The 15% of points lifted above the diagonal are the contamination the robust methods must
@@ -110,6 +112,10 @@ ax.set(title="Coefficient estimates under 15% response contamination (scaled)",
        xlabel="t", ylabel=r"$\beta(t)$ (unit max)")
 ax.legend()
 print(render(f))
+assert np.corrcoef(beta_true, scaled(l1["beta_t"]))[0, 1] > 0.9
+assert np.corrcoef(beta_true, scaled(hub["beta_t"]))[0, 1] > 0.9
+assert np.corrcoef(beta_true, scaled(ols["beta_t"]))[0, 1] < 0.5
+print("FDARS_FENCE_OK")
 ```
 
 ```python exec="1" source="above"
@@ -146,6 +152,7 @@ assert c["L1"] > 0.9 and c["Huber"] > 0.9, c        # robust methods recover bet
 assert c["OLS"] < 0.6, c                            # OLS collapses under contamination
 assert min(c["L1"], c["Huber"]) - c["OLS"] > 0.3, c # clear robustness gap
 print("validation OK: L1/Huber corr > 0.9 while OLS collapses (< 0.6)")
+print("FDARS_FENCE_OK")
 ```
 
 The printed correlations tell the story: OLS's estimate barely resembles the truth, while L1
@@ -307,6 +314,9 @@ ax.set(title="Reconstructed Huber IRLS weights",
        xlabel="observation", ylabel="weight")
 ax.legend()
 print(render(f))
+assert w[is_out].mean() < 0.2
+assert w[~is_out].mean() > 0.8
+print("FDARS_FENCE_OK")
 ```
 
 Clean observations cluster near weight 1; the outliers collapse toward 0, which is exactly why
@@ -403,6 +413,11 @@ for (name, fit), ax in zip(fits, axes):
     ax.set(title=name, xlabel="true (clean) y", ylabel="predicted")
 f.suptitle("Observed vs. predicted on clean points (trained on contaminated data)", y=1.03)
 print(render(f))
+mse = {name: np.mean((np.asarray(fit["fitted_values"])[clean_idx] - y_clean[clean_idx]) ** 2)
+       for name, fit in fits}
+assert mse["OLS"] > 5 * mse["L1"]
+assert mse["OLS"] > 5 * mse["Huber"]
+print("FDARS_FENCE_OK")
 ```
 
 The OLS panel is visibly tilted and offset — its predictions on clean points are
@@ -440,18 +455,21 @@ a0.set(title="Loss functions ρ(r)", xlabel="residual r", ylabel="ρ(r)", ylim=(
 a0.legend()
 
 a1.plot(r, w_ols, color="#dc3545", lw=2, label="OLS")
-a1.plot(r, w_l1, color="#3f51b5", lw=2, label="L1")
+a1.plot(r, np.clip(w_l1, 0, 1.1), color="#3f51b5", lw=2, label="L1 (unbounded at r→0, clipped)")
 a1.plot(r, w_hub, color="#198754", lw=2, label="Huber")
 a1.axvspan(-k, k, color="#198754", alpha=0.08)
 a1.set(title="IRLS weights w(r)", xlabel="residual r", ylabel="w(r)", ylim=(0, 1.1))
-a1.legend()
+a1.legend(fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 OLS grows quadratically forever and weights every point equally, so a single large
 residual dominates the fit; Huber switches to a linear tail outside the shaded band
-$|r|\le k$ and caps its weight there; L1 is linear everywhere and its weight decays
-like $1/|r|$, the most aggressive down-weighting of the three.
+$|r|\le k$ and caps its weight there; L1 is linear everywhere and its weight $1/|r|$
+blows up as $r\to0$ (the plot clips it at the axis limit rather than showing the
+spike) and decays thereafter, the most aggressive down-weighting of the three away
+from zero.
 
 ---
 

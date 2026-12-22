@@ -51,66 +51,70 @@
 
   <!-- ===== Arrow 1 → 2 ===== -->
   <line x1="216" y1="165" x2="252" y2="165" stroke="#adb5bd" stroke-width="1.4" marker-end="url(#arrEC)"/>
-  <text class="mono" x="234" y="155" text-anchor="middle" fill="#495057" font-size="9">elastic_self</text>
-  <text class="mono" x="234" y="167" text-anchor="middle" fill="#495057" font-size="9">_distance</text>
-  <text class="mono" x="234" y="179" text-anchor="middle" fill="#495057" font-size="9">_matrix()</text>
 
   <!-- ===== Panel 2: Distance step ===== -->
   <rect x="256" y="60" width="198" height="210" rx="12" fill="#fff4ea" stroke="#fd7e14" stroke-width="1.5"/>
   <text class="lab" x="355" y="80" text-anchor="middle" fill="#B37700">Elastic Distance</text>
   <text class="sm" x="355" y="96" text-anchor="middle">amplitude (SRVF / Fisher-Rao)</text>
+  <text class="mono" x="355" y="112" text-anchor="middle" fill="#B37700" font-size="9">elastic_self_distance_matrix()</text>
 
-  <!-- Distance matrix heatmap (6x6, two blocks) -->
-  <g transform="translate(280,108)">
-    <!-- Row 0 (cluster 1) -->
-    <rect x="0" y="0" width="20" height="20" rx="2" fill="#c8daf5"/>
-    <rect x="20" y="0" width="20" height="20" rx="2" fill="#c8daf5"/>
-    <rect x="40" y="0" width="20" height="20" rx="2" fill="#c8daf5"/>
-    <rect x="60" y="0" width="20" height="20" rx="2" fill="#f5c8c8"/>
-    <rect x="80" y="0" width="20" height="20" rx="2" fill="#f5c8c8"/>
-    <rect x="100" y="0" width="20" height="20" rx="2" fill="#f5c8c8"/>
+  <!-- Distance matrix heatmap (6x6, two blocks; cell=16, centered in the panel,
+       small enough to leave room for the legend row and the hierarchical_cut
+       call below without colliding with the arrow-2-to-3 label at x=472) -->
+  <g transform="translate(307,116)">
+    <!-- Row 0 -->
+    <rect x="0" y="0" width="16" height="16" rx="2" fill="#c8daf5"/>
+    <rect x="16" y="0" width="16" height="16" rx="2" fill="#c8daf5"/>
+    <rect x="32" y="0" width="16" height="16" rx="2" fill="#c8daf5"/>
+    <rect x="48" y="0" width="16" height="16" rx="2" fill="#f5c8c8"/>
+    <rect x="64" y="0" width="16" height="16" rx="2" fill="#f5c8c8"/>
+    <rect x="80" y="0" width="16" height="16" rx="2" fill="#f5c8c8"/>
     <!-- Row 1 -->
-    <rect x="0" y="20" width="20" height="20" rx="2" fill="#c8daf5"/>
-    <rect x="20" y="20" width="20" height="20" rx="2" fill="#c8daf5"/>
-    <rect x="40" y="20" width="20" height="20" rx="2" fill="#c8daf5"/>
-    <rect x="60" y="20" width="20" height="20" rx="2" fill="#f5c8c8"/>
-    <rect x="80" y="20" width="20" height="20" rx="2" fill="#f5c8c8"/>
-    <rect x="100" y="20" width="20" height="20" rx="2" fill="#f5c8c8"/>
+    <rect x="0" y="16" width="16" height="16" rx="2" fill="#c8daf5"/>
+    <rect x="16" y="16" width="16" height="16" rx="2" fill="#c8daf5"/>
+    <rect x="32" y="16" width="16" height="16" rx="2" fill="#c8daf5"/>
+    <rect x="48" y="16" width="16" height="16" rx="2" fill="#f5c8c8"/>
+    <rect x="64" y="16" width="16" height="16" rx="2" fill="#f5c8c8"/>
+    <rect x="80" y="16" width="16" height="16" rx="2" fill="#f5c8c8"/>
     <!-- Row 2 -->
-    <rect x="0" y="40" width="20" height="20" rx="2" fill="#c8daf5"/>
-    <rect x="20" y="40" width="20" height="20" rx="2" fill="#c8daf5"/>
-    <rect x="40" y="40" width="20" height="20" rx="2" fill="#c8daf5"/>
-    <rect x="60" y="40" width="20" height="20" rx="2" fill="#f5c8c8"/>
-    <rect x="80" y="40" width="20" height="20" rx="2" fill="#f5c8c8"/>
-    <rect x="100" y="40" width="20" height="20" rx="2" fill="#f5c8c8"/>
-    <!-- Row 3 (cluster 2) -->
-    <rect x="0" y="60" width="20" height="20" rx="2" fill="#f5c8c8"/>
-    <rect x="20" y="60" width="20" height="20" rx="2" fill="#f5c8c8"/>
-    <rect x="40" y="60" width="20" height="20" rx="2" fill="#f5c8c8"/>
-    <rect x="60" y="60" width="20" height="20" rx="2" fill="#f5e0c8"/>
-    <rect x="80" y="60" width="20" height="20" rx="2" fill="#f5e0c8"/>
-    <rect x="100" y="60" width="20" height="20" rx="2" fill="#f5e0c8"/>
+    <rect x="0" y="32" width="16" height="16" rx="2" fill="#c8daf5"/>
+    <rect x="16" y="32" width="16" height="16" rx="2" fill="#c8daf5"/>
+    <rect x="32" y="32" width="16" height="16" rx="2" fill="#c8daf5"/>
+    <rect x="48" y="32" width="16" height="16" rx="2" fill="#f5c8c8"/>
+    <rect x="64" y="32" width="16" height="16" rx="2" fill="#f5c8c8"/>
+    <rect x="80" y="32" width="16" height="16" rx="2" fill="#f5c8c8"/>
+    <!-- Row 3 -->
+    <rect x="0" y="48" width="16" height="16" rx="2" fill="#f5c8c8"/>
+    <rect x="16" y="48" width="16" height="16" rx="2" fill="#f5c8c8"/>
+    <rect x="32" y="48" width="16" height="16" rx="2" fill="#f5c8c8"/>
+    <rect x="48" y="48" width="16" height="16" rx="2" fill="#f5e0c8"/>
+    <rect x="64" y="48" width="16" height="16" rx="2" fill="#f5e0c8"/>
+    <rect x="80" y="48" width="16" height="16" rx="2" fill="#f5e0c8"/>
     <!-- Row 4 -->
-    <rect x="0" y="80" width="20" height="20" rx="2" fill="#f5c8c8"/>
-    <rect x="20" y="80" width="20" height="20" rx="2" fill="#f5c8c8"/>
-    <rect x="40" y="80" width="20" height="20" rx="2" fill="#f5c8c8"/>
-    <rect x="60" y="80" width="20" height="20" rx="2" fill="#f5e0c8"/>
-    <rect x="80" y="80" width="20" height="20" rx="2" fill="#f5e0c8"/>
-    <rect x="100" y="80" width="20" height="20" rx="2" fill="#f5e0c8"/>
+    <rect x="0" y="64" width="16" height="16" rx="2" fill="#f5c8c8"/>
+    <rect x="16" y="64" width="16" height="16" rx="2" fill="#f5c8c8"/>
+    <rect x="32" y="64" width="16" height="16" rx="2" fill="#f5c8c8"/>
+    <rect x="48" y="64" width="16" height="16" rx="2" fill="#f5e0c8"/>
+    <rect x="64" y="64" width="16" height="16" rx="2" fill="#f5e0c8"/>
+    <rect x="80" y="64" width="16" height="16" rx="2" fill="#f5e0c8"/>
     <!-- Row 5 -->
-    <rect x="0" y="100" width="20" height="20" rx="2" fill="#f5c8c8"/>
-    <rect x="20" y="100" width="20" height="20" rx="2" fill="#f5c8c8"/>
-    <rect x="40" y="100" width="20" height="20" rx="2" fill="#f5c8c8"/>
-    <rect x="60" y="100" width="20" height="20" rx="2" fill="#f5e0c8"/>
-    <rect x="80" y="100" width="20" height="20" rx="2" fill="#f5e0c8"/>
-    <rect x="100" y="100" width="20" height="20" rx="2" fill="#f5e0c8"/>
-    <!-- Legend -->
-    <text class="sm" x="60" y="136" text-anchor="middle" font-size="9" fill="#3f51b5">small d</text>
-    <text class="sm" x="60" y="148" text-anchor="middle" font-size="9" fill="#e8710a">large d</text>
+    <rect x="0" y="80" width="16" height="16" rx="2" fill="#f5c8c8"/>
+    <rect x="16" y="80" width="16" height="16" rx="2" fill="#f5c8c8"/>
+    <rect x="32" y="80" width="16" height="16" rx="2" fill="#f5c8c8"/>
+    <rect x="48" y="80" width="16" height="16" rx="2" fill="#f5e0c8"/>
+    <rect x="64" y="80" width="16" height="16" rx="2" fill="#f5e0c8"/>
+    <rect x="80" y="80" width="16" height="16" rx="2" fill="#f5e0c8"/>
   </g>
 
-  <text class="mono" x="355" y="245" text-anchor="middle" fill="#B37700" font-size="10">hierarchical_cut(D, k=2)</text>
-  <text class="sm" x="355" y="260" text-anchor="middle">phase-invariant distance</text>
+  <!-- Legend: a single compact row directly under the grid, fully inside the
+       panel and well clear of the arrow-2-to-3 label (centered at x=472) -->
+  <rect x="306" y="226" width="10" height="10" rx="2" fill="#c8daf5"/>
+  <text class="sm" x="319" y="235" font-size="8.5" fill="#3f51b5">small d</text>
+  <rect x="368" y="226" width="10" height="10" rx="2" fill="#f5c8c8"/>
+  <text class="sm" x="381" y="235" font-size="8.5" fill="#e8710a">large d</text>
+
+  <text class="mono" x="355" y="250" text-anchor="middle" fill="#B37700" font-size="10">hierarchical_cut(D, k=2)</text>
+  <text class="sm" x="355" y="263" text-anchor="middle">phase-invariant distance</text>
 
   <!-- ===== Arrow 2 → 3 ===== -->
   <line x1="454" y1="165" x2="490" y2="165" stroke="#adb5bd" stroke-width="1.4" marker-end="url(#arrEC)"/>

@@ -294,6 +294,13 @@ print(f"chosen bandwidth {sel['bandwidth']:.3f}")
 print("FDARS_FENCE_OK")
 ```
 
+Here the mean tuning width keeps falling across the whole candidate grid, so the
+selector lands on the largest candidate (the grid edge, 0.282) rather than an
+interior minimum — on this small, fairly homogeneous curve set, weighting the
+calibration curves almost uniformly predicts the held-out tuning curves best. If
+your own data shows the same pattern, pass a wider `bandwidth_candidates` to check
+whether an even larger bandwidth keeps helping.
+
 ## Using a known template
 
 If a template is available from earlier, independent data, `partial_conformal_fit_with_template(calibration, argvals, template, ...)` skips the split: every curve passed is used for calibration. The template must not be estimated from those calibration curves, otherwise exchangeability, and with it the guarantee, is lost. `band_scale="training_sd"` and `"training_residual_sd"` are unavailable here, since there are no training curves.

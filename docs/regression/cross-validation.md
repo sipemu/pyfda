@@ -38,11 +38,17 @@ ax.set(title="5-fold CV error vs. number of components",
        xlabel="number of components k", ylabel="CV MSE")
 ax.legend()
 print(render(f))
+print(f"k={list(k)}  cv_errors={[round(e, 4) for e in err]}  optimal_k={cv['optimal_k']}")
+print("FDARS_FENCE_OK")
 ```
 
-The curve has the classic U-shape: too few components under-fit (high bias), too many
-over-fit (high variance). The minimum marks the sweet spot — often an *elbow* rather than
-a sharp valley.
+Here the curve drops steeply from $k=1$ to $k=2$ and then flattens into a shallow
+elbow, bottoming out at $k=3$ by a margin smaller than the fold-to-fold noise —
+not the sharp, symmetric U-shape sometimes sketched in textbooks. Too few
+components still under-fit (high bias), and too many would over-fit (high
+variance) given enough of them, but on a plateau like this, picking the single
+minimum is less informative than the one-standard-error rule covered below:
+several small $k$ give essentially the same honest error.
 
 ## Concepts
 
@@ -122,6 +128,7 @@ to see the model's true generalization, not its optimistic training fit.
 
 ```python exec="1" html="1"
 import numpy as np
+import matplotlib.pyplot as plt
 from docs_fig import fig, render
 from fdars.simulation import simulate
 from fdars.regression import fregre_cv
@@ -138,13 +145,19 @@ folds = np.asarray(cv["fold_assignments"])
 r2_oof = 1 - np.sum((y - oof) ** 2) / np.sum((y - y.mean()) ** 2)
 
 f, ax = fig()
-sc = ax.scatter(y, oof, c=folds, cmap="viridis", s=36, alpha=0.9)
+n_folds = int(folds.max()) + 1
+fold_colors = plt.get_cmap("tab10")(np.linspace(0, 1, 10))[:n_folds]
+for j in range(n_folds):
+    sel = folds == j
+    ax.scatter(y[sel], oof[sel], color=fold_colors[j], s=36, alpha=0.9, label=f"fold {j}")
 lim = [min(y.min(), oof.min()), max(y.max(), oof.max())]
 ax.plot(lim, lim, color="#6c757d", ls="--", lw=1.5)
 ax.set(title=f"Out-of-fold predictions (OOF R² = {r2_oof:.2f})",
        xlabel="observed y", ylabel="out-of-fold prediction")
-f.colorbar(sc, ax=ax, label="fold")
+ax.legend(fontsize=8, title="fold (discrete)")
 print(render(f))
+print(f"n_folds={n_folds}  OOF R2={r2_oof:.3f}")
+print("FDARS_FENCE_OK")
 ```
 
 Each point is coloured by the fold that predicted it, so no point was used to fit
@@ -265,6 +278,7 @@ ax.set(title="Out-of-fold predictions on shared 5-fold split",
        xlabel="observed y", ylabel="OOF prediction")
 ax.legend(fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Using one fold split for all methods removes split-to-split noise from the
@@ -305,8 +319,11 @@ mean_pred = preds.mean(0)
 sd_pred = preds.std(0)
 
 f, ax = fig()
-sc = ax.scatter(y, mean_pred, c=sd_pred, cmap="viridis", s=44)
-ax.errorbar(y, mean_pred, yerr=sd_pred, fmt="none",
+# Marker size also scales with SD, since on this axis range (observed y spans
+# ~3.3) the error bars themselves (SD 0.03-0.16) are only a few pixels tall.
+sizes = 24 + 400 * sd_pred
+sc = ax.scatter(y, mean_pred, c=sd_pred, cmap="viridis", s=sizes)
+ax.errorbar(y, mean_pred, yerr=sd_pred, fmt="none", capsize=2,
             ecolor="#adb5bd", alpha=0.6, lw=0.8)
 lim = [y.min(), y.max()]
 ax.plot(lim, lim, color="#6c757d", ls="--", lw=1.5)
@@ -314,12 +331,17 @@ ax.set(title=f"Repeated CV: mean OOF ± SD (mean SD = {sd_pred.mean():.3f})",
        xlabel="observed y", ylabel="mean out-of-fold prediction")
 f.colorbar(sc, ax=ax, label="prediction SD")
 print(render(f))
+print(f"SD range: {sd_pred.min():.3f} - {sd_pred.max():.3f} (mean {sd_pred.mean():.3f})")
+print("FDARS_FENCE_OK")
 ```
 
-The error bars and colour both encode each observation's spread across the 15
-repetitions: most points are pinned down tightly, but a handful of high-SD points
-(brighter, longer bars) are the fragile ones whose prediction flips with the shuffle
-— exactly the observations to scrutinise before trusting the model on them.
+Colour and marker size both encode each observation's spread across the 15
+repetitions (the error bars themselves are only a few pixels tall here, since
+the SDs of 0.03-0.16 are small relative to the ±1.5-ish range of `y` — bars
+are capped so they stay visible rather than vanishing to a point). Most points
+are pinned down tightly, but a handful of high-SD points (brighter, larger
+markers) are the fragile ones whose prediction flips with the shuffle —
+exactly the observations to scrutinise before trusting the model on them.
 
 To compare fold splits directly, plotting the per-fold CV error across many repeated
 splits reveals how much of the reported error is genuine signal versus split-to-split
@@ -363,6 +385,8 @@ ax.set(title="Per-fold CV error across 30 repeated 5-fold splits",
 ax.set_xticks([])
 ax.legend(fontsize=8)
 print(render(f))
+print(f"grand mean fold MSE = {overall.mean():.4f}")
+print("FDARS_FENCE_OK")
 ```
 
 Within each repetition the folds scatter widely (the boxes), yet the per-split means

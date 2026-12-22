@@ -74,6 +74,13 @@ null = np.asarray(res["null_distribution"])
 thr = float(res["threshold"])
 flagged = np.where(np.asarray(res["outliers"]))[0]
 
+# The null is bimodal: most bootstrap replicates miss the outlier (small max
+# distance), but some resample it into the reference and inflate M (large
+# max distance) -- the masking the warning below describes.
+n_low, n_high = int(np.sum(null < 10)), int(np.sum(null >= 10))
+assert n_low > 50 and n_high > 50
+assert thr > 25  # threshold sits on the inflated, outlier-contaminated mode
+
 f, (a0, a1) = fig(1, 2, figsize=(11.0, 3.8))
 for i, xi in enumerate(X):
     a0.plot(t, xi, color="#dc3545" if i in flagged else "#6c757d",
@@ -86,7 +93,16 @@ a1.set(title="Bootstrap null distribution of max distance",
        xlabel="max distance from robust centre", ylabel="count")
 a1.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
+
+The null distribution is **bimodal**: most bootstrap replicates never resample the
+magnitude outlier, giving a small max distance (cluster below 5); a minority resample it
+into the reference and inflate $M$ to 28-31 (cluster at the far right). The threshold
+sits on top of that second mode -- detection is marginal precisely because of the
+masking described below. The x-axis is also not the $L^2$ integral of the formula above:
+the binding sums squared differences over the 100 grid points without the $1/m$ (or
+$\Delta t$) factor, so a uniform $+3$ shift gives $3\sqrt{100}=30$, not $3$.
 
 **Parameters**
 
@@ -157,6 +173,7 @@ a1.axvline(cutoff, color="#dc3545", ls="--", lw=1.6,
 a1.set(title="Fraiman-Muniz depth distribution", xlabel="depth", ylabel="count")
 a1.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The fence catches both the injected outliers: curve `0` (the level-shifted magnitude
@@ -251,26 +268,47 @@ X = np.asarray(simulate(40, t, n_basis=5, seed=42))
 X[0] += 6.0        # magnitude outlier
 X[1] = -X[1]       # shape outlier (reversed)
 X[2] *= 2.5        # amplitude outlier
+injected = [0, 1, 2]
 
 og = outliergram(X, factor=1.5)
 mei, mbd, flag = (np.asarray(og[k]) for k in ("mei", "mbd", "outliers"))
+# Only the amplitude outlier is caught here -- see the discussion below.
+assert flag[2] and not flag[0] and not flag[1]
 
 f, (a0, a1) = fig(1, 2, figsize=(11.0, 3.8))
+is_injected = np.isin(np.arange(len(X)), injected)
 for i, xi in enumerate(X):
-    a0.plot(t, xi, color="#dc3545" if flag[i] else "#6c757d",
-            lw=1.4 if flag[i] else 0.7, alpha=0.9 if flag[i] else 0.35)
-a0.set(title="Curves (outliers in red)", xlabel="t", ylabel="X(t)")
+    if flag[i]:
+        a0.plot(t, xi, color="#dc3545", lw=1.6, alpha=0.9)
+    elif is_injected[i]:
+        a0.plot(t, xi, color="#e8710a", lw=1.4, ls="--", alpha=0.9)
+    else:
+        a0.plot(t, xi, color="#6c757d", lw=0.7, alpha=0.35)
+a0.set(title="Curves (red = flagged, dashed orange = injected but not flagged)",
+       xlabel="t", ylabel="X(t)")
 
-a1.scatter(mei[~flag], mbd[~flag], s=22, color="#3f51b5", label="normal")
-a1.scatter(mei[flag], mbd[flag], s=55, color="#dc3545", label="outlier")
+other = ~flag & ~is_injected
+a1.scatter(mei[other], mbd[other], s=22, color="#3f51b5", label="normal")
+a1.scatter(mei[is_injected & ~flag], mbd[is_injected & ~flag], s=60, marker="x",
+           color="#e8710a", label="injected, not flagged")
+a1.scatter(mei[flag], mbd[flag], s=55, color="#dc3545", label="flagged")
 a1.set(title="Outliergram (MEI vs MBD)", xlabel="MEI", ylabel="MBD")
-a1.legend()
+a1.legend(fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The red curves in the left panel are exactly the points the outliergram isolates on the
-right: shape outliers fall away from the parabolic MEI--MBD band that the bulk of the
-sample traces out, so a departure in the scatter plot corresponds to an atypical curve.
+Only the amplitude-scaled curve (index 2, the "x" and then recoloured as a flagged red
+point) is flagged: its band depth is well below what its epigraph index predicts, so it
+falls under the parabola. The two other injected curves are *not* flagged, and the
+scatter shows why. The magnitude outlier (index 0) sits in the MEI $\approx 0$ corner --
+a curve shifted straight up never crosses the others, so it never departs from the
+parabola; the outliergram is a shape detector and correctly leaves pure magnitude shifts
+alone. The shape outlier (index 1, the full sign flip) lands mid-cloud at MEI $\approx
+0.53$: negating this particular (roughly mean-zero) basis still produces a curve whose
+crossing pattern with the rest of the sample looks unremarkable, so this detector misses
+it too. Corroborate with the magnitude-shape plot or the LRT above for the other two
+outlier types.
 
 !!! tip "Choosing the factor"
     A factor of 1.5 (the default) mirrors the classic boxplot rule. Increase it to 2.0 or 3.0 if you want to be more conservative and only flag extreme shape departures.
@@ -314,6 +352,18 @@ scatter tells you *why* a curve is outlying, not just *that* it is. The two stat
 be combined into a Mahalanobis-type distance whose null is approximately $\chi^2$, giving
 a principled cutoff, but here we threshold each axis directly.
 
+!!! warning "The current binding does not return literal Dai–Genton MO/VO"
+    Probing `magnitude_shape` against `fdars.depth.modified_band_1d` shows that
+    `magnitude` is exactly $1 - \mathrm{MBD}(X_i)$: a bounded, depth-based score in
+    $[0,1]$, not the unbounded mean directional outlyingness the formulas above define.
+    One consequence is visible below: `magnitude` saturates quickly (a curve shifted by 3
+    scores 0.91, shifted by 5 or more scores 0.95, the maximum observed), while normal
+    curves already range up to 0.86 -- so the axis barely separates a large shift from
+    the bulk. `shape` is likewise a bounded quantity rather than the unbounded VO
+    integral. Track upstream: [sipemu/fdars#114](https://github.com/sipemu/fdars/issues/114).
+    Treat the theory above as the textbook method the function is *named* after, not a
+    literal description of its current return values.
+
 ```python
 from fdars.outliers import magnitude_shape
 
@@ -356,28 +406,40 @@ from fdars.outliers import magnitude_shape
 t = np.linspace(0, 1, 100)
 X = np.asarray(simulate(40, t, n_basis=5, seed=42))
 X[0] += 7.0        # magnitude outlier
-X[1] = -X[1]       # shape outlier
+X[1] = -X[1]       # shape outlier (sign flip)
+injected = (0, 1)
 
 ms = magnitude_shape(X)
 mag, shp = np.asarray(ms["magnitude"]), np.asarray(ms["shape"])
 flag = (mag > np.percentile(mag, 95)) | (shp > np.percentile(shp, 95))
+# curve 0 is flagged on BOTH axes here; curve 1 is not flagged at all -- see prose below.
+assert flag[0] and not flag[1]
 
 f, ax = fig(figsize=(6.6, 4.2))
 ax.scatter(mag[~flag], shp[~flag], s=26, color="#3f51b5", label="normal")
 ax.scatter(mag[flag], shp[flag], s=60, color="#dc3545", label="flagged")
-for i in (0, 1):
-    ax.annotate(f"curve {i}", (mag[i], shp[i]), fontsize=9,
-                color="#dc3545", xytext=(6, 4), textcoords="offset points")
+for i in injected:
+    marker = "flagged" if flag[i] else "not flagged"
+    ax.annotate(f"curve {i} ({marker})", (mag[i], shp[i]), fontsize=9,
+                color="#dc3545" if flag[i] else "#e8710a", xytext=(6, 4),
+                textcoords="offset points")
 ax.set(title="Magnitude-shape outlyingness",
        xlabel="magnitude outlyingness", ylabel="shape outlyingness")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The two axes separate two failure modes: points far to the right are *magnitude* outliers
-(shifted up or down as a whole), while points high up the vertical axis are *shape*
-outliers (atypical curvature at a normal level), and a curve extreme on either axis is
-flagged.
+Neither injected curve behaves as the textbook picture promises. The $+7$ magnitude
+shift (curve 0) is flagged on *both* axes -- it has the largest magnitude score **and**
+the single largest shape score in the sample (1.97) -- because a strong level shift also
+strongly disturbs this implementation's shape score. The sign-flipped curve (curve 1) is
+**not** flagged at all: its magnitude (0.57) sits inside the normal range (0.48-0.86),
+and its shape score (1.12) is below the sample median -- flipping the sign of this
+roughly mean-zero sinusoidal basis keeps the curve well inside the cloud for this
+detector. With this binding (see the warning above), "far right = magnitude, high up =
+shape" does not hold -- corroborate with the outliergram or LRT above before trusting a
+quadrant reading of this plot.
 
 ---
 
@@ -413,6 +475,7 @@ for ax, (title, inject) in zip(axes, cases):
     ax.legend(loc="upper right")
 axes[0].set_ylabel("X(t)")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The magnitude outlier stands off vertically (LRT territory), the shape outlier tracks the
@@ -452,6 +515,7 @@ ms = magnitude_shape(X)
 mag, shp = np.asarray(ms["magnitude"]), np.asarray(ms["shape"])
 print("Top |magnitude| idx :", np.argsort(np.abs(mag))[-3:][::-1].tolist())
 print("Top |shape| idx     :", np.argsort(np.abs(shp))[-3:][::-1].tolist())
+print("FDARS_FENCE_OK")
 ```
 
 The three detectors flag overlapping but distinct index sets: LRT and the magnitude ranking
@@ -473,10 +537,7 @@ read together.
 
 The R article closes with a bar chart contrasting the per-curve outlierness assigned by
 each method. Here is the Python analogue: for the same contaminated sample we normalise
-each detector's score to $[0,1]$ and place the three side by side. The three injected
-curves (indices 0–2) should light up, but *which* method scores them highest reveals the
-division of labour — the magnitude distance peaks on the shifted curve, `shape` (VO) on
-the inverted curve, and both flag the amplitude curve to a degree.
+each detector's score to $[0,1]$ by min-max scaling and place the three side by side.
 
 !!! note "The LRT binding returns flags, not per-curve distances"
     `detect_outliers_lrt_with_dist` exposes `outliers`, `threshold`, and
@@ -509,6 +570,10 @@ scores = {
     "Outliergram (|MEI-0.5|)": unit(np.abs(np.asarray(og["mei"]) - 0.5)),
     "MS shape (VO)": unit(ms["shape"]),
 }
+# Min-max scaling means the single most extreme curve always lands at 1.0 --
+# here that is curve 0 (the +3 magnitude shift) for all three scores.
+for name, s in scores.items():
+    assert np.argmax(s) == 0
 
 f, ax = fig(figsize=(9.5, 3.8))
 idx = np.arange(len(X)); w = 0.27
@@ -519,12 +584,18 @@ ax.set(title="Per-curve outlierness by method (curves 0-2 are the injected outli
        xlabel="curve index", ylabel="normalised score")
 ax.legend(fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The grouped bars over the shaded region (curves 0--2) show each method spiking on the
-anomaly it is designed to catch: the magnitude score peaks on curve 0, the outliergram
-score on the shape-inverted curve 1, and the MS shape score on the amplitude-scaled curve
-2 -- a compact confirmation that the three diagnostics are complementary.
+All three bars peak on curve 0 (the magnitude shift), not one-per-method as the R
+article's figure suggests: min-max scaling always sends the single most extreme curve to
+1.0, and a $+3$ level shift is simply the largest departure under every one of these raw
+quantities ($L^1$-to-median, $|\mathrm{MEI}-0.5|$, and the `magnitude_shape` shape score).
+The shape-inverted curve 1 and the amplitude-scaled curve 2 both score far lower on every
+axis here. To see a method separate by *which* anomaly it targets rather than by *how
+large* it is, use a robust per-method cutoff (the MAD fence, the outliergram's own
+boundary, or a percentile threshold) and compare *flags*, as the examples above and the
+v6.0 detectors below do, rather than comparing raw min-max-scaled magnitudes.
 
 ## Functional-outlier detectors (v6.0)
 
@@ -638,25 +709,34 @@ import numpy as np
 from fdars.simulation import simulate
 from fdars.outliers import tvdmss, muod, sequential_transform_outliers, depthgram
 
-rng = np.random.default_rng(3)
 t = np.linspace(0, 1, 60)
 X = np.asarray(simulate(n=30, argvals=t, n_basis=4, seed=3))
-X[0] += 3.0   # magnitude outlier
-X[1] = -X[1]  # shape outlier
+X[0] += 8.0                                      # magnitude outlier
+X[1] = 3.0 * np.sign(np.sin(2 * np.pi * 4 * t))  # square-wave shape outlier
 
 r_tv = tvdmss(X)
 r_mu = muod(X)
 r_st = sequential_transform_outliers(X, transforms=["t0", "d1"])
 r_dg = depthgram(X)
 
-print(f"tvdmss    magnitude_outliers={r_tv['magnitude_outliers']}")
-print(f"muod      magnitude_outliers={r_mu['magnitude_outliers']}")
+print(f"tvdmss    magnitude_outliers={r_tv['magnitude_outliers']} shape_outliers={r_tv['shape_outliers']}")
+print(f"muod      magnitude_outliers={r_mu['magnitude_outliers']} shape_outliers={r_mu['shape_outliers']} amplitude_outliers={r_mu['amplitude_outliers']}")
 print(f"seq_trans union_outliers={r_st['union_outliers']}")
-print(f"depthgram magnitude_outliers={r_dg['magnitude_outliers']}")
+print(f"depthgram magnitude_outliers={r_dg['magnitude_outliers']} shape_outliers={r_dg['shape_outliers']}")
 print("FDARS_FENCE_OK")
 ```
 
-The four detectors return overlapping but not identical flag sets, confirming that they screen different aspects of functional outlyingness. `tvdmss` and `depthgram` are particularly sensitive to magnitude shifts; `sequential_transform_outliers` catches shape anomalies through the derivative transforms (`"d1"`, `"d2"`); `muod` separates magnitude, shape, and amplitude outlyingness into independent axes.
+With a large enough magnitude shift ($+8$), `tvdmss`, `muod`, `sequential_transform_outliers`,
+and `depthgram` all catch curve 0 on their magnitude axis. The square-wave shape outlier
+(curve 1) is caught by `depthgram` -- on *both* its magnitude and its shape axis -- but
+missed by `muod`'s shape axis and by `sequential_transform_outliers`'s value/first-derivative
+transforms (`"t0"`, `"d1"`): the jump discontinuities of a square wave do not register as
+outlying band depth at this grid resolution for either of those two. `muod`'s amplitude
+axis flags a different, non-injected curve (10), not either injected outlier. The
+practical lesson: these four detectors are not interchangeable, and which axis (magnitude,
+shape, or amplitude) catches a given anomaly varies by detector -- run more than one and
+check which axis each one actually flags, rather than assuming a single pass catches
+everything.
 
 ## Elastic conformal anomaly detection
 

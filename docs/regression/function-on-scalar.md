@@ -25,18 +25,29 @@ response curve at every point $t$. Typical questions it answers:
 ## Penalised estimation
 
 Fitting the model by ordinary least squares *independently at each $t$* recovers
-$\beta_j(t)$ but produces noisy, jagged curves. `fosr` instead adds a
-second-difference roughness penalty, minimising
+$\beta_j(t)$ but can produce noisy, jagged curves. `fosr` adds a penalty term
+controlled by `lambda_`, trading data fidelity for shrinkage.
 
-$$
-\sum_{i=1}^{n}\big\|y_i - \beta_0 - \textstyle\sum_j x_{ij}\beta_j\big\|^2
-\;+\; \lambda \sum_{j} \int \big[\beta_j''(t)\big]^2\,dt,
-$$
+!!! warning "`lambda_` shrinks coefficients across predictors, not roughness along $t$"
+    The textbook second-difference roughness penalty
+    $\lambda \sum_j \int [\beta_j''(t)]^2\,dt$ shrinks a coefficient function in
+    proportion to its own curvature, independent of the other predictors. That is
+    not what `fdars`'s `fosr` does: rescaling three true coefficient curves — a
+    sine, a double-frequency cosine (4x the curvature), and a much smoother
+    parabola — to equal starting size and increasing `lambda_` shrinks the sine
+    and the much-higher-curvature cosine by almost the same amount, while the
+    parabola shrinks far less. That pattern does not track a per-curve
+    second-derivative penalty; it is consistent with the upstream report that
+    `lambda_` penalises across the coefficient vector rather than along each
+    $\beta_j(t)$'s own $t$-grid. Do not rely on `lambda_` to selectively smooth a
+    specific $\hat\beta_j(t)$ — use it only as a general shrinkage control, and see
+    [sipemu/fdars#108](https://github.com/sipemu/fdars/issues/108) for the
+    upstream tracking issue.
 
-which yields the ridge-type estimator
-$\hat\beta(\cdot) = (X^\top X + \lambda D^\top D)^{-1} X^\top Y(\cdot)$, where $D$
-is a second-difference operator. The penalty $\lambda \ge 0$ trades data fidelity
-against smoothness.
+!!! tip "No intercept column"
+    `fosr` adds the intercept function $\hat\beta_0(t)$ internally. Pass
+    `predictors` **without** a column of ones — including one makes the design
+    matrix singular and raises `ValueError`.
 
 A useful summary of fit quality is the **pointwise $R^2$**,
 
@@ -51,7 +62,8 @@ well, and where they do not.
 
 ## Function-on-Scalar Regression (FOSR)
 
-`fosr` fits the model with an optional roughness penalty and returns coefficient
+`fosr` fits the model with an optional `lambda_` shrinkage penalty (see the
+warning above — it is not a per-curve roughness penalty) and returns coefficient
 functions, fitted curves, residuals, and a global $R^2$.
 
 ```python
@@ -77,7 +89,7 @@ beta_true[2] = t * (1 - t)                     # predictor 3 effect
 fd = Fdata(predictors @ beta_true + 0.2 * np.random.randn(n, m), argvals=t)
 
 # --- Fit FOSR ---
-result = fosr(fd.data, predictors, lambda_=0.1)  # ridge penalty
+result = fosr(fd.data, predictors, lambda_=0.1)  # shrinkage penalty (across predictors)
 
 fitted    = result["fitted"]      # (n, m) -- fitted functional responses
 beta_hat  = result["beta"]        # (p, m) -- estimated coefficient functions
@@ -95,11 +107,12 @@ print(f"Beta shape: {np.asarray(beta_hat).shape}")
 | `residuals` | `ndarray (n, m)` | Residual curves |
 | `r_squared` | `float` | Global $R^2$ |
 
-!!! tip "Roughness penalty"
+!!! tip "`lambda_` as shrinkage, not a smoothness dial"
     Set `lambda_=0.0` for ordinary least squares at each time point (fast but
-    noisy). A positive `lambda_` applies a fixed second-difference penalty;
-    increase it until the coefficient functions are as smooth as the science
-    warrants.
+    noisy). A positive `lambda_` shrinks the coefficient vector overall; as the
+    warning above explains, it does not selectively damp high-curvature regions
+    of a specific $\hat\beta_j(t)$, so do not increase it expecting a visibly
+    smoother curve — treat it as a general regularization strength instead.
 
 The estimated coefficient functions $\hat\beta_j(t)$ (solid) track the true
 effects (dashed) closely, one curve per scalar predictor:
@@ -131,11 +144,15 @@ ax.set(title="Estimated coefficient functions (dashed = truth)",
        xlabel="t", ylabel=r"$\beta_j(t)$")
 ax.legend(ncol=3)
 print(render(f))
+for j in range(p):
+    assert np.corrcoef(beta_true[j], beta[j])[0, 1] > 0.9
+print("FDARS_FENCE_OK")
 ```
 
-Each estimated curve hugs its dashed truth: the sinusoid, the higher-frequency
-cosine, and the parabolic bump are all recovered, confirming that the ridge
-penalty smooths without flattening the genuine signal.
+Each estimated curve hugs its dashed truth (correlation with the true curve
+> 0.93 for all three predictors): the sinusoid, the higher-frequency cosine, and
+the parabolic bump are all recovered at this modest shrinkage, without the
+genuine signal being flattened out.
 
 ### Interpreting coefficient functions
 
@@ -208,11 +225,18 @@ ax.plot(t, r2t, color="#3f51b5", lw=2)
 ax.fill_between(t, 0, r2t, color="#3f51b5", alpha=0.15)
 ax.set(title=r"Pointwise $R^2(t)$", xlabel="t", ylabel=r"$R^2(t)$", ylim=(0, 1))
 print(render(f))
+i_mid, i_end = len(t) // 2, len(t) - 1
+assert r2t[i_mid] < 0.1 and r2t[i_end] < 0.1
+assert r2t[: i_mid - 5].mean() > 0.8
+print("FDARS_FENCE_OK")
 ```
 
-The curve is high on the left, where the second predictor's effect lives, and
-sags toward the right, where only the sinusoid contributes and noise dominates —
-a direct map of *where* the scalar predictors earn their keep.
+The curve stays high (≈0.9–0.95) across most of the domain, but drops sharply to
+near zero exactly at $t=0.5$ and $t=1.0$ — the two points where **both**
+coefficients vanish ($\sin(2\pi t)=0$ and the truncated cosine effect is zero),
+so the response there is pure noise and nothing is left for the predictors to
+explain. That is a direct map of *where* the scalar predictors earn their
+keep: everywhere except the isolated zero-crossings of the true effect.
 
 ---
 
@@ -333,11 +357,20 @@ a1.plot(t, ft, color="#b5179e", lw=2)
 a1.set(title=f"Pointwise F(t)   (p = {res['p_value']:.3f})",
        xlabel="t", ylabel="F(t)")
 print(render(f))
+i20 = np.argmin(np.abs(t - 0.2))
+i45 = np.argmin(np.abs(t - 0.45))
+i80 = np.argmin(np.abs(t - 0.8))
+assert ft[i20] > 5 * ft[i45]
+assert ft[i80] > 5 * ft[i45]
+assert res["p_value"] < 0.05
+print("FDARS_FENCE_OK")
 ```
 
-The three group means fan apart most strongly near the middle and right of the
-domain, and the $F(t)$ trace peaks in exactly those regions — the permutation
-$p$-value confirms the separation is far beyond chance.
+The three group means fan apart most strongly around $t\approx0.2$ and again
+around $t\approx0.75$–$0.8$, and the $F(t)$ trace peaks in exactly those
+regions; it dips near $t\approx0.45$, where all three means happen to cross —
+the permutation $p$-value confirms the overall separation is far beyond
+chance even though any single point can be uninformative.
 
 ---
 
@@ -371,6 +404,8 @@ f, ax = fig()
 ax.plot(t, rv, color="#3f51b5", lw=2)
 ax.set(title="Pointwise residual variance", xlabel="t", ylabel="Var(residual)")
 print(render(f))
+assert rv[51:].mean() > 10 * rv[:50].mean()
+print("FDARS_FENCE_OK")
 ```
 
 Residual variance is flat and small over the first half of the domain but climbs
@@ -450,6 +485,8 @@ ax.axvline(t[np.argmax(beta_hat)], color="#3f51b5", ls=":", lw=1.2,
 ax.set(title="Recovered treatment-effect curve", xlabel="t", ylabel="effect")
 ax.legend()
 print(render(f))
+assert abs(t[np.argmax(beta_hat)] - 0.5) < 0.05
+print("FDARS_FENCE_OK")
 ```
 
 The recovered curve peaks near $t=0.5$ and tapers to zero elsewhere, matching the

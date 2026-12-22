@@ -100,13 +100,15 @@ from fdars.scoring import (
 
 wl, X, meta = load_tecator()
 # X: 240 spectra × 100 wavelength channels, values in [2, 5.5] (positive — safe for all metrics)
-# Use 12 held-out curves as y_true; predict each with the training-set mean (baseline)
+# Use 12 held-out curves as y_true; predict each with the *training-set* mean (the other
+# 228 spectra -- the held-out curves themselves must not leak into the baseline).
 rng = np.random.default_rng(42)
 idx = rng.choice(len(X), size=12, replace=False)
 y_true = X[idx]
+X_train = np.delete(X, idx, axis=0)
 
-# Baseline: predict the overall mean for every curve (deliberately uninformative)
-mean_curve = np.asarray(ff.mean_1d(X))
+# Baseline: predict the training-set mean for every held-out curve
+mean_curve = np.asarray(ff.mean_1d(X_train))
 y_pred = np.tile(mean_curve, (12, 1))
 
 mae = functional_mae(y_true, y_pred, wl)
@@ -114,12 +116,22 @@ mse = functional_mse(y_true, y_pred, wl)
 ev  = functional_explained_variance(y_true, y_pred, wl)
 
 print(f"Dataset:              Tecator NIR spectra (n=12, m={X.shape[1]})")
-print(f"Baseline predictor:   cross-sectional mean (worst-case uninformative)")
+print(f"Baseline predictor:   cross-sectional mean of the other 228 training spectra")
 print(f"functional_mae:       {mae:.4f}  (integrated absolute error)")
 print(f"functional_mse:       {mse:.4f}  (integrated squared error)")
-print(f"explained_variance:   {ev:.4f}  (1 = perfect; 0 = mean-level)")
+print(f"explained_variance:   {ev:.4f}  (1 = perfect; 0 = no better than each")
+print(f"                      curve's own constant level)")
 print(f"FDARS_FENCE_OK")
 ```
+
+The baseline still explains 96% of the variance despite never looking at the individual
+spectrum: by the `functional_explained_variance` formula above, each curve's residual
+variance is measured *about its own mean* ($\bar\varepsilon_i$), so EV compares the
+cross-sectional mean against each curve's own constant level, not against the population
+mean. Tecator spectra differ mainly by an overall absorbance level, and most of each
+curve's own variation around its own mean is shape that the cross-sectional mean already
+captures -- so this baseline is not "worst-case uninformative" for EV's purposes, only
+uninformative about which spectrum you are looking at.
 
 ## Metric comparison
 

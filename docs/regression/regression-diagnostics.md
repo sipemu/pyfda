@@ -65,10 +65,17 @@ ax.set(title="Influence plot: Cook's distance vs. leverage",
        xlabel="leverage", ylabel="Cook's distance")
 ax.legend()
 print(render(f))
+assert 5 in flag
+assert cook[5] > 1.0
+print("FDARS_FENCE_OK")
 ```
 
 The injected point (index 5) jumps out as high Cook's distance — it moves the fit far more
-than a typical observation.
+than a typical observation. A second point (index 22) also crosses the `4/n` cutoff, but for
+a different reason: its leverage is much higher (an unusual FPC-score profile) while its
+Cook's distance is more modest, illustrating the influence/leverage distinction discussed
+below — a high-leverage point that is not badly fit is a weaker influence case than a
+moderate-leverage point with a large residual.
 
 ## Concepts
 
@@ -168,6 +175,9 @@ for i in big:
 ax.set(title="Studentized residual vs. leverage",
        xlabel="leverage", ylabel="studentized residual")
 print(render(f))
+assert list(big) == [5]
+assert sr[5] > 4
+print("FDARS_FENCE_OK")
 ```
 
 Most points sit in the central band between the dotted $\pm 2$ lines, marking a well-behaved
@@ -239,6 +249,8 @@ ax.set(title="Variance inflation factor per FPC component",
        xlabel="component", ylabel="VIF")
 ax.legend()
 print(render(f))
+assert np.allclose(scores, 1.0, atol=0.05)
+print("FDARS_FENCE_OK")
 ```
 
 Every bar rests at 1: the orthogonal FPC scores show no collinearity, exactly as expected
@@ -254,6 +266,13 @@ instability you *do* see comes from individual observations, not from the design
 | `n_severe` | `int` | Count with VIF $> 10$ |
 
 ## Residual diagnostics
+
+!!! note "These plots use a clean fit, not the contaminated one above"
+    The influence plot and the studentized-residual plot above use data with the injected
+    outlier at index 5 (studentized residual ≈ 5). The three residual plots below (residuals
+    vs. fitted, Q-Q, scale-location) regenerate the data **without** that injection, so do not
+    expect to see point 5 stand out here — these are a well-behaved fit's diagnostics, shown
+    to illustrate what "no violation" looks like.
 
 The classic residual plots need only the fitted values and residuals of the linear model,
 which we reconstruct from the fitted FPC coefficients. Three views expose different
@@ -302,6 +321,8 @@ ax.set(title="Residuals vs fitted (point size = leverage)",
        xlabel="fitted values", ylabel="residual")
 ax.legend()
 print(render(f))
+assert np.abs(np.polyval(coef, fitted)).max() < 0.1
+print("FDARS_FENCE_OK")
 ```
 
 The trend line hugs zero and the spread is even across the fitted range: no obvious
@@ -339,6 +360,8 @@ ax.plot(lim, lim, color="#dc3545", lw=1.2)
 ax.set(title="Normal Q-Q plot of residuals",
        xlabel="theoretical quantiles", ylabel="sample quantiles")
 print(render(f))
+assert np.corrcoef(theo, rs)[0, 1] > 0.98
+print("FDARS_FENCE_OK")
 ```
 
 Points track the diagonal, so the Gaussian-error assumption holds — parametric prediction
@@ -372,9 +395,16 @@ ax.plot(fitted[order], np.polyval(coef, fitted[order]), color="#dc3545", lw=1.2)
 ax.set(title="Scale-location plot",
        xlabel="fitted values", ylabel=r"$\sqrt{|\mathrm{residual}|}$")
 print(render(f))
+trend = np.polyval(coef, fitted[order])
+assert trend.max() - trend.min() < 0.3
+print("FDARS_FENCE_OK")
 ```
 
-The smoother stays flat, confirming roughly constant variance (homoscedasticity).
+The smoother is not perfectly flat — it arches from about 0.37 up to 0.50 near the middle
+of the fitted range and back down to 0.23 at the right, driven by a handful of points at
+the sparse right end — but the swing is modest (well under the scale of the values
+themselves) and shows no systematic funnel shape, so the constant-variance assumption is
+not seriously in question here.
 
 !!! note "Residuals are reconstructed, not returned"
     The `fdars.explain` diagnostics return leverage, Cook's distance and studentized
@@ -424,6 +454,8 @@ ax.bar([labels[i] for i in order], vals[order], color="#4a90d9", alpha=0.8)
 ax.set(title=f"Permutation importance (baseline MSE = {imp['baseline_metric']:.3f})",
        xlabel="component", ylabel="MSE increase when shuffled")
 print(render(f))
+assert np.all(vals >= -1e-9)
+print("FDARS_FENCE_OK")
 ```
 
 The bars rank the components by how much shuffling each inflates the error — the tallest is
@@ -465,6 +497,8 @@ ax.set(title="Conditional vs unconditional permutation importance",
        xlabel="component", ylabel="importance")
 ax.legend()
 print(render(f))
+assert np.corrcoef(cond, uncond)[0, 1] > 0.99
+print("FDARS_FENCE_OK")
 ```
 
 The two sets of bars line up: with orthogonal scores there is no spurious importance to
@@ -503,9 +537,11 @@ ax.set(title=f"Score depth distribution (beta depth = {rd['beta_depth']:.3f})",
        xlabel="score depth", ylabel="count")
 ax.legend()
 print(render(f))
+assert 0.2 < rd["beta_depth"] < 0.5
+print("FDARS_FENCE_OK")
 ```
 
-A beta depth of ~0.34 (out of a maximum 0.5) puts the coefficient vector comfortably inside
+A beta depth of ~0.31 (out of a maximum 0.5) puts the coefficient vector comfortably inside
 the bootstrap cloud — the fit is robust to resampling. Observations with low score depth are
 the ones sitting near the edge of the score distribution.
 
@@ -551,6 +587,10 @@ ax.fill_between(t, 0, cv, color="#c0392b", alpha=0.12)
 ax.set(title=f"Coefficient of variation of beta(t) (mean CV = {cv.mean():.2f})",
        xlabel="t", ylabel="CV")
 print(render(f))
+i0 = np.argmin(np.abs(t - 0.0))
+i_mid = np.argmin(np.abs(t - 0.25))
+assert cv[i0] > 3 * cv[i_mid]  # CV near the zero-crossing dwarfs CV mid-domain
+print("FDARS_FENCE_OK")
 ```
 
 The CV spikes near where $\beta(t) = \sin(2\pi t)$ crosses zero (around $t\approx 0$, $0.5$

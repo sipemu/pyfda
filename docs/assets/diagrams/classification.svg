@@ -52,14 +52,14 @@
   <g transform="translate(520,122)">
     <line x1="0" y1="120" x2="156" y2="120" stroke="#adb5bd" stroke-width="1.2"/>
     <line x1="0" y1="120" x2="0" y2="6" stroke="#adb5bd" stroke-width="1.2"/>
-    <line x1="14" y1="14" x2="150" y2="112" stroke="#dc3545" stroke-width="2" stroke-dasharray="5 3"/>
-    <circle cx="34" cy="30" r="4" fill="#0d6efd"/>
-    <circle cx="52" cy="46" r="4" fill="#0d6efd"/>
-    <circle cx="40" cy="60" r="4" fill="#0d6efd"/>
-    <circle cx="70" cy="38" r="4" fill="#0d6efd"/>
-    <circle cx="104" cy="88" r="4" fill="#dc3545"/>
-    <circle cx="120" cy="72" r="4" fill="#dc3545"/>
-    <circle cx="128" cy="96" r="4" fill="#dc3545"/>
-    <circle cx="108" cy="104" r="4" fill="#dc3545"/>
+    <line x1="112" y1="10" x2="44" y2="118" stroke="#dc3545" stroke-width="2" stroke-dasharray="5 3"/>
+    <circle cx="26" cy="24" r="4" fill="#0d6efd"/>
+    <circle cx="46" cy="34" r="4" fill="#0d6efd"/>
+    <circle cx="34" cy="56" r="4" fill="#0d6efd"/>
+    <circle cx="54" cy="48" r="4" fill="#0d6efd"/>
+    <circle cx="100" cy="70" r="4" fill="#dc3545"/>
+    <circle cx="122" cy="78" r="4" fill="#dc3545"/>
+    <circle cx="108" cy="100" r="4" fill="#dc3545"/>
+    <circle cx="128" cy="92" r="4" fill="#dc3545"/>
   </g>
 </svg>

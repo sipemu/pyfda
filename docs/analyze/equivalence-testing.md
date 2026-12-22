@@ -51,33 +51,43 @@ from fdars.simulation import simulate
 from fdars.tolerance import equivalence_test
 
 t = np.linspace(0, 1, 100)
-delta = 1.5
-base = np.asarray(simulate(40, t, n_basis=5, seed=10))
+delta = 2.0
+# Split ONE sample in half so the two groups share the same generating process --
+# two independent `simulate(...)` calls already differ by ~0.7 in sup-norm before any
+# shift is added, which silently inflates or deflates every T below.
+pool = np.asarray(simulate(80, t, n_basis=5, seed=10))
+base, other_half = pool[:40], pool[40:]
 
-cases = [
-    ("Equivalent", np.asarray(simulate(40, t, n_basis=5, seed=20)) + 0.3),
-    ("Not equivalent", np.asarray(simulate(40, t, n_basis=5, seed=20)) + 5.0),
-]
+cases = [other_half + 0.3, other_half + 5.0]
 
 f, axes = fig(1, 2, figsize=(11.0, 3.8), sharey=True)
 m_a = base.mean(0)
-for ax, (name, other) in zip(axes, cases):
+for ax, other in zip(axes, cases):
     m_b = other.mean(0)
     res = equivalence_test(base, other, delta=delta, nb=500, seed=42)
+    # Title reports the ACTUAL verdict -- never a hard-coded case name.
+    verdict = "Equivalent" if res["equivalent"] else "Not equivalent"
     ax.fill_between(t, m_a - delta, m_a + delta, color="#3f51b5", alpha=0.15,
                     label=f"mean A ± δ ({delta})")
     ax.plot(t, m_a, color="#3f51b5", lw=2.0, label="mean A")
     ax.plot(t, m_b, color="#e8710a", lw=2.0, label="mean B")
-    ax.set(title=f"{name}  (T = {res['test_statistic']:.2f})", xlabel="t")
+    ax.set(title=f"{verdict}  (T = {res['test_statistic']:.2f}, "
+                 f"p = {res['p_value']:.3f})", xlabel="t")
 axes[0].set_ylabel("X(t)")
-axes[0].legend(loc="lower left")
+axes[0].legend(loc="upper left", fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-In the left panel mean B stays comfortably inside the shaded $\pm\delta$ corridor around
-mean A, so the sup-norm $T$ is small and equivalence is plausible; in the right panel the
-5-unit shift pushes mean B far outside the corridor, driving $T$ well past $\delta$ and
-ruling equivalence out.
+In the left panel the two groups come from the same generating process plus a small
+$+0.3$ offset; mean B stays inside the shaded $\pm\delta$ corridor around mean A for the
+whole domain, so the sup-norm $T$ is small and the test declares equivalence. In the
+right panel the $+5$ shift pushes mean B far outside the corridor, driving $T$ well past
+$\delta$ and ruling equivalence out. Both panel titles report the solver's own verdict,
+not an assumed label -- with two *independently* simulated groups (different seeds, no
+common pool) the raw means can differ by more than $\delta$ even with no shift at all,
+so always check `result["equivalent"]` rather than trusting how "similar" two curves
+look by eye.
 
 ---
 
@@ -171,6 +181,7 @@ fd_d = Fdata(np.asarray(simulate(40, argvals, n_basis=5, seed=20)) + 5.0, argval
 
 r2 = equivalence_test(fd_c.data, fd_d.data, delta=delta, alpha=0.05, nb=2000, seed=42)
 print(f"Case 2 — Equivalent: {r2['equivalent']}  p={r2['p_value']:.4f}")
+print("FDARS_FENCE_OK")
 ```
 
 Case 1's near-identical means sit well inside the margin and are declared equivalent with
@@ -226,10 +237,15 @@ ax.set(title="Decision as a function of the equivalence margin δ",
        yticklabels=["No", "Yes"])
 ax.legend(loc="center right")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The step from "No" to "Yes" marks the smallest margin under which these two groups are
 declared equivalent -- a compact summary of how much difference the data can tolerate.
+Here the flip happens at $\delta \approx 0.75$, well above the groups' actual mean
+offset of $0.3$: that gap between the true shift and the decision threshold *is* the
+simultaneous confidence band's half-width -- the sampling-uncertainty margin the warning
+above describes, not slack in the test.
 
 ---
 
@@ -237,8 +253,9 @@ declared equivalent -- a compact summary of how much difference the data can tol
 
 Fixing $\delta$ and instead sweeping the *actual* vertical offset between the two groups
 shows the test doing its job: the observed sup-norm statistic $T$ should rise roughly
-linearly with the shift, and equivalence should hold only while $T$ stays below the
-margin.
+linearly with the shift, and equivalence requires more than $T < \delta$ -- the full
+test is $T + c_\alpha\hat\sigma < \delta$, so the verdict flips to "not equivalent" to
+the *left* of where $T$ itself crosses the margin.
 
 ```python exec="1" html="1" source="above"
 import numpy as np
@@ -247,9 +264,11 @@ from fdars.simulation import simulate
 from fdars.tolerance import equivalence_test
 
 t = np.linspace(0, 1, 80)
-delta = 1.0
-base = np.asarray(simulate(40, t, n_basis=5, seed=10))
-other0 = np.asarray(simulate(40, t, n_basis=5, seed=20))
+delta = 2.0
+# One pool split in half (see the note on independent samples above): the only
+# difference between the groups is then the shift this fence applies deliberately.
+pool = np.asarray(simulate(80, t, n_basis=5, seed=10))
+base, other0 = pool[:40], pool[40:]
 
 shifts = np.linspace(0.0, 2.5, 14)
 stats, decided = [], []
@@ -258,6 +277,7 @@ for s in shifts:
     stats.append(r["test_statistic"])
     decided.append(r["equivalent"])
 stats = np.asarray(stats); decided = np.asarray(decided)
+assert decided.any() and not decided.all()  # the sweep must show both verdicts
 
 f, ax = fig(figsize=(7.4, 3.8))
 ax.plot(shifts, stats, "-o", color="#3f51b5", lw=1.6, ms=4, label="sup-norm T")
@@ -267,11 +287,15 @@ ax.scatter(shifts[decided], stats[decided], color="#198754", zorder=4, s=55,
 ax.set(title="Test statistic vs. true group shift", xlabel="applied shift", ylabel="T")
 ax.legend(loc="upper left")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The statistic climbs almost linearly with the imposed shift, and the green markers -- the
-runs declared equivalent -- sit exactly where $T$ dips below the dashed margin, confirming
-the decision rule behaves monotonically in the underlying difference.
+The statistic climbs with the imposed shift, and the green markers -- the runs declared
+equivalent -- stop well **before** $T$ reaches the dashed margin: here the verdict flips
+to "not equivalent" once the shift passes about 0.6, where $T \approx 1$, not where $T$
+approaches $\delta = 2$. That gap between "$T$ crosses $\delta$" and "equivalence is
+declared" is exactly the bootstrap margin $c_\alpha\hat\sigma$ from the TOST definition
+above -- the test is conservative by design, not just a bare threshold on $T$.
 
 ---
 
@@ -286,32 +310,43 @@ the corridor makes the geometry of the decision explicit.
 import numpy as np
 from docs_fig import fig, render
 from fdars.simulation import simulate
+from fdars.tolerance import equivalence_test
 
 t = np.linspace(0, 1, 100)
-delta = 1.0
-rng = np.random.default_rng(3)
-A = np.asarray(simulate(40, t, n_basis=5, seed=10))
-B = np.asarray(simulate(40, t, n_basis=5, seed=20)) + 0.35
+delta = 2.0
+# Same pool-split construction as above: a genuinely small (+0.35) difference, not
+# two independent samples that already differ before any shift is applied.
+pool = np.asarray(simulate(80, t, n_basis=5, seed=10))
+A, B = pool[:40], pool[40:] + 0.35
+
+res = equivalence_test(A, B, delta=delta, nb=1000, seed=42)
+assert res["equivalent"]  # the hand-drawn illustrative band below must agree
 
 diff = A.mean(0) - B.mean(0)
 se = np.sqrt(A.var(0, ddof=1) / A.shape[0] + B.var(0, ddof=1) / B.shape[0])
-band = 2.5 * se                                   # simultaneous-style half-width
+band = 2.5 * se   # illustrative pointwise band, NOT the test's own bootstrap SCB
 
 f, ax = fig(figsize=(7.4, 3.8))
 ax.axhspan(-delta, delta, color="#198754", alpha=0.12, label=f"±δ corridor ({delta})")
 ax.fill_between(t, diff - band, diff + band, color="#3f51b5", alpha=0.25,
-                label="confidence band")
+                label="illustrative ±2.5·SE band")
 ax.plot(t, diff, color="#3f51b5", lw=2.0, label="mean difference")
 ax.axhline(0, color="0.5", lw=0.8)
-ax.set(title="Mean difference and its band vs. the ±δ corridor", xlabel="t",
+ax.set(title=f"Mean difference and its band vs. the ±δ corridor "
+             f"(equivalent={res['equivalent']})", xlabel="t",
        ylabel="μ₁(t) − μ₂(t)")
 ax.legend(loc="upper right", fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Here the shaded band stays inside the green corridor across the whole domain, so the
-sup-norm never reaches $\delta$ and equivalence is declared; a band that poked above
-$+\delta$ or below $-\delta$ at *any* $t$ would flip the verdict to non-equivalent.
+sup-norm never reaches $\delta$ and `equivalence_test` agrees: `equivalent=True`. The
+band drawn here is an illustrative pointwise $\pm 2.5\cdot\mathrm{SE}$, not the test's
+own bootstrap simultaneous confidence band (the binding does not expose that band
+directly) -- but the geometry is the same idea: a band that poked above $+\delta$ or
+below $-\delta$ at *any* $t$ would flip the verdict to non-equivalent, which is exactly
+what the uncorrected, independently-simulated groups earlier on this page did.
 
 ---
 
@@ -336,6 +371,7 @@ res = equivalence_test_one_sample(X, mu0, delta=0.5, alpha=0.05, nb=1000, seed=4
 print(f"Equivalent to reference: {res['equivalent']}")
 print(f"Sup-norm |mean - mu0|:   {res['test_statistic']:.4f}")
 print(f"p-value:                 {res['p_value']:.4f}")
+print("FDARS_FENCE_OK")
 ```
 
 **Parameters** (`equivalence_test_one_sample`)
@@ -378,12 +414,17 @@ ax.fill_between(t, mu0 - delta, mu0 + delta, color="#198754", alpha=0.12,
                 label=f"μ₀ ± δ ({delta})")
 ax.plot(t, mu0, color="#198754", lw=2.0, label="reference μ₀")
 ax.plot(t, xbar, color="#e8710a", lw=2.0, label="sample mean")
+# The max-deviation gap can be a couple of pixels tall at this scale -- a thin vlines
+# segment alone is easy to miss, so mark its endpoints explicitly.
 ax.vlines(t[i_max], min(xbar[i_max], mu0[i_max]), max(xbar[i_max], mu0[i_max]),
           color="#dc3545", lw=2.2, label=f"sup-norm T = {res['test_statistic']:.2f}")
+ax.scatter([t[i_max], t[i_max]], [xbar[i_max], mu0[i_max]], color="#dc3545", s=28,
+           zorder=5)
 ax.set(title=f"One-sample equivalence to μ₀ (equivalent={res['equivalent']})",
        xlabel="t", ylabel="X(t)")
 ax.legend(loc="upper right", fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The sample mean hugs the reference and the red segment -- the point of maximum

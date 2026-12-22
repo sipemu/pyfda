@@ -190,6 +190,9 @@ a1.plot(lim, lim, color="#6c757d", ls="--", lw=1.5)
 a1.set(title="Observed vs fitted", xlabel="observed y", ylabel="fitted y")
 a1.legend(fontsize=8)
 print(render(f))
+assert el["r_squared"] > 0.5
+assert lm["r_squared"] < 0.3
+print("FDARS_FENCE_OK")
 ```
 
 Standard FPC regression explains almost none of the response, while elastic
@@ -218,17 +221,23 @@ t = np.linspace(0, 1, m)
 def template(s):
     return np.sin(2 * np.pi * s) + 0.3 * np.sin(6 * np.pi * s)
 
+# Milder warps (narrower Beta a,b range) and less observation noise than the
+# regression example above: this panel is about showing the SRVF/alignment
+# mechanism clearly, and extreme warps blow up the velocity q(t) near the
+# domain boundary, swamping the plot without changing the teaching point.
 X = np.zeros((n, m))
 for i in range(n):
-    a, b = rng.uniform(0.5, 2.0, size=2)
+    a, b = rng.uniform(0.6, 1.8, size=2)
     gamma = beta_dist.cdf(t, a, b)
     delta = rng.normal(0, 0.4)
     X[i] = (1 + 0.2 * delta) * np.interp(gamma, t, template(t)) \
-           + 0.1 * rng.standard_normal(m)
+           + 0.03 * rng.standard_normal(m)
 
 q = np.array([np.asarray(srsf_transform(X[i], t)) for i in range(n)])
 km = karcher_mean(X, t, lambda_=0.01)          # Fisher-Rao Karcher mean + alignment
 aligned = np.asarray(km["aligned_data"])
+mean = np.asarray(km["mean"])
+pointwise_mean = aligned.mean(axis=0)
 
 f, (a0, a1, a2) = fig(1, 3, figsize=(13, 4))
 a0.plot(t, X[:20].T, color="#3f51b5", lw=0.7, alpha=0.5)
@@ -236,15 +245,28 @@ a0.set(title="Raw curves  X(t)", xlabel="t")
 a1.plot(t, q[:20].T, color="#8e24aa", lw=0.7, alpha=0.5)
 a1.set(title=r"SRVF domain  q(t)", xlabel="t")
 a2.plot(t, aligned[:20].T, color="#198754", lw=0.7, alpha=0.5)
-a2.plot(t, np.asarray(km["mean"]), color="#111", lw=2.2, label="Karcher mean")
+a2.plot(t, mean, color="#111", lw=2.2, label="Karcher mean (SRSF-domain mean)")
+a2.plot(t, pointwise_mean, color="#dc3545", lw=1.4, ls="--",
+        label="pointwise mean of aligned curves")
 a2.set(title="Aligned curves (phase removed)", xlabel="t")
-a2.legend(fontsize=8)
+a2.legend(fontsize=7)
 print(render(f))
+gap = np.abs(pointwise_mean - mean).max()
+print(f"max |pointwise mean - Karcher mean| = {gap:.3f}")
+assert gap < 0.15
+print("FDARS_FENCE_OK")
 ```
 
-After Fisher–Rao alignment the curves overlap tightly around the Karcher mean;
-the remaining vertical spread is exactly the amplitude signal $\delta_i$ that
-the response cares about.
+The SRVF panel $q(t)$ still has a much larger dynamic range than $X(t)$ itself — that
+is expected, since $q$ is built from the curve's *velocity* and this template has a
+fast $\sin(6\pi t)$ component, so differentiation amplifies high-frequency content
+regardless of alignment. The payoff of the Fisher–Rao machinery shows up in the third
+panel instead: after alignment the curves overlap tightly, and the remaining vertical
+spread is exactly the amplitude signal $\delta_i$ that the response cares about. The
+Karcher mean (solid black) is the SRSF-domain mean, not the plain pointwise average of
+the aligned curves (dashed red) — the two are close but not identical by construction,
+and the small gap printed above quantifies that difference honestly rather than hiding
+it behind `fill_between`-style averaging.
 
 ---
 
@@ -294,6 +316,9 @@ a1.scatter(np.abs(delta), d_amp, s=30, c="#198754", alpha=0.8)
 a1.set(title=r"Amplitude distance vs. $|\delta_i|$",
        xlabel=r"$|\delta_i|$ (true amplitude signal)", ylabel=r"amplitude distance $d_a$")
 print(render(f))
+assert np.all(d_amp >= 0) and np.all(d_phase >= 0)
+assert abs(np.corrcoef(np.abs(delta), d_amp)[0, 1]) < 0.5  # weak proxy, as the prose says
+print("FDARS_FENCE_OK")
 ```
 
 The right panel is a caution, not a victory lap: with only a 20% amplitude
@@ -423,6 +448,9 @@ a1.set(title=r"Estimated warping functions $\hat\gamma_i$",
        xlabel="t", ylabel=r"$\gamma_i(t)$")
 a1.legend(fontsize=8)
 print(render(f))
+assert np.abs(beta).max() > 0
+assert np.abs(gammas - t[None, :]).max() > 0.05  # warps deviate meaningfully from identity
+print("FDARS_FENCE_OK")
 ```
 
 The left panel shows the recovered coefficient function on the *aligned* time axis, where the
@@ -562,6 +590,9 @@ ax.set(title="Elastic PCR: R² vs. number of components",
        xlabel="components K", ylabel=r"$R^2$", ylim=(0, 1))
 ax.legend(fontsize=8)
 print(render(f))
+assert r2_aligned[-1] > 3 * r2_vert[-1]
+assert r2_aligned[-1] > 2 * r2_std
+print("FDARS_FENCE_OK")
 ```
 
 With enough components, PCR on the aligned curves recovers the amplitude signal
@@ -620,6 +651,8 @@ for i, v in enumerate(r2s):
     ax.text(i, v + 0.01, f"{v:.2f}", ha="center", fontsize=10)
 ax.set(title="R² by alignment strategy", ylabel=r"$R^2$", ylim=(0, 1))
 print(render(f))
+assert r_std < r_align < r_elastic
+print("FDARS_FENCE_OK")
 ```
 
 The bars rise from left to right: the phase-blind `fregre_lm` explains the least variance,

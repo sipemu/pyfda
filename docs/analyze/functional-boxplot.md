@@ -141,12 +141,18 @@ out_idx = bp["outliers"]
 
 f, ax = fig(figsize=(10.0, 4.2))
 
-# All curves faint
+# All curves faint; label only the first flagged curve so the legend gets one entry.
+out_set = set(out_idx)
+labelled_outlier = False
 for i, xi in enumerate(X_sub):
-    color = "#dc3545" if i in out_idx else "#adb5bd"
-    lw    = 1.8       if i in out_idx else 0.6
-    alpha = 0.9       if i in out_idx else 0.35
-    ax.plot(day_sub, xi, color=color, lw=lw, alpha=alpha)
+    color = "#dc3545" if i in out_set else "#adb5bd"
+    lw    = 1.8       if i in out_set else 0.6
+    alpha = 0.9       if i in out_set else 0.35
+    label = None
+    if i in out_set and not labelled_outlier:
+        label = f"outliers ({len(out_idx)})"
+        labelled_outlier = True
+    ax.plot(day_sub, xi, color=color, lw=lw, alpha=alpha, label=label)
 
 # 50 % central region shaded
 ax.fill_between(day_sub, cl, cu, color="#3f51b5", alpha=0.18, label="50 % central region")
@@ -173,8 +179,11 @@ else:
 
 !!! tip "Interpreting the result"
     Stations flagged as outliers exceed the fence at at least one point in the
-    year. For Canadian temperatures this typically picks out arctic stations
-    (very cold winters) or Pacific-coast stations (unusually mild winters).
+    year. For Canadian temperatures this can pick out arctic stations (very
+    cold winters) or Pacific-coast stations (unusually mild winters); here, at
+    the default `factor=1.5`, all six flagged stations (Schefferville,
+    Churchill, Yellowknife, Iqaluit, Inuvik, Resolute) are northern/arctic --
+    none of the mild Pacific-coast stations cross the fence on this data.
     Increase `factor` to 2.0 to suppress borderline cases; decrease it to
     flag more.
 

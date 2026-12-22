@@ -107,8 +107,8 @@
   <text class="sm" x="612" y="411" text-anchor="middle">parameter_delta</text>
   <text class="sm" x="612" y="425" text-anchor="middle">no retry</text>
 
-  <!-- Loop-back arrow: compare → propose (bottom path) -->
-  <path d="M630 218 Q630 310 360 322 Q200 322 97 322 Q20 322 20 218 Q20 218 20 168" stroke="#fd7e14" stroke-width="2" fill="none" stroke-dasharray="6 3" marker-end="url(#arrorange)"/>
+  <!-- Loop-back arrow: compare → propose (bottom path, routed right of and below the Goodhart box to avoid crossing its text) -->
+  <path d="M630 218 C662 224, 712 226, 712 260 L712 312 Q712 322 692 322 L360 322 Q200 322 97 322 Q20 322 20 218 Q20 218 20 168" stroke="#fd7e14" stroke-width="2" fill="none" stroke-dasharray="6 3" marker-end="url(#arrorange)"/>
   <text class="sm" x="340" y="318" text-anchor="middle" fill="#fd7e14">iterate (if no stop reason)</text>
 
   <!-- Oscillation-revisit note (before re-run, separate from guard) -->

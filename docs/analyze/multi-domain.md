@@ -209,7 +209,11 @@ data = np.array([
 # subject_ids: 0-based, int64, length n_total
 subject_ids = np.repeat(np.arange(n_subj, dtype=np.int64), n_visits)
 
-flmm = dense_flmm(data, subject_ids, ncomp=2)
+# The tight default tol=1e-10 does not converge within max_iter=50 on this small
+# dataset (see the convergence note below); loosen tol so the example's own fit
+# actually converges, rather than silently showing an unconverged result.
+flmm = dense_flmm(data, subject_ids, ncomp=2, max_iter=200, tol=1e-4)
+assert flmm["converged"], "expected this example to converge with the loosened tolerance"
 print(f"n_subjects:  {flmm['n_subjects']}")
 print(f"converged:   {flmm['converged']}")
 print(f"n_iter:      {flmm['n_iter']}")
@@ -331,8 +335,8 @@ mfd = multi_fdata_from_components(data_list, argvals_list)
 # mfd.n_components -> number of functional variables
 ```
 
-!!! info "PyMultiFunData is a standalone container in fdars-core 0.48"
-    As of fdars-core 0.48, `PyMultiFunData` is a **standalone** data container only.
+!!! info "PyMultiFunData is a standalone container in fdars-core 0.49.1"
+    As of fdars-core 0.49.1, `PyMultiFunData` is a **standalone** data container only.
     No function in `fdars.famm` or `fdars.spm` accepts a `PyMultiFunData` handle as
     input — `dense_flmm` and `multi_famm` both take plain numpy arrays (or lists of
     arrays). Use `PyMultiFunData` for inspection (`mfd.n_obs`, `mfd.n_components`) or

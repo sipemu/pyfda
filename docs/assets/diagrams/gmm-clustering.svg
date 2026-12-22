@@ -65,14 +65,14 @@
   <!-- Output 2: Model selection -->
   <rect x="254" y="306" width="210" height="80" rx="8" fill="#F0FAF0" stroke="#2E8B57" stroke-width="1.5"/>
   <text class="lab" x="359" y="330" text-anchor="middle" font-size="14" style="fill:#2E8B57">Model Selection</text>
-  <text class="sm" x="274" y="350" font-size="12" style="fill:#555">BIC selects best K</text>
-  <text class="sm" x="274" y="368" font-size="12" style="fill:#555">Full / diag / spherical cov</text>
+  <text class="sm" x="274" y="350" font-size="12" style="fill:#555">BIC / ICL scored per K</text>
+  <text class="sm" x="274" y="368" font-size="12" style="fill:#555">can over-split (see page)</text>
 
   <!-- Output 3: Cluster means -->
   <rect x="484" y="306" width="220" height="80" rx="8" fill="#E8F0FE" stroke="#4A90D9" stroke-width="1.5"/>
   <text class="lab" x="594" y="330" text-anchor="middle" font-size="14" style="fill:#2C5F8A">Cluster Centroids</text>
   <text class="sm" x="504" y="350" font-size="12" style="fill:#555">Mean curve per cluster</text>
-  <text class="sm" x="504" y="368" font-size="12" style="fill:#555">predict() for new curves</text>
+  <text class="sm" x="504" y="368" font-size="12" style="fill:#555">no predict() for new curves</text>
 
   <!-- ===== Bottom bar: vs k-means ===== -->
   <line x1="16" y1="406" x2="704" y2="406" stroke="#eee" stroke-width="1.5"/>
@@ -82,10 +82,10 @@
   <text class="sm" x="134" y="465" text-anchor="middle" font-size="12" style="fill:#B37700">Soft assignment + uncertainty</text>
 
   <rect x="254" y="446" width="220" height="28" rx="6" fill="#FFF3E0" stroke="#E6A020" stroke-width="1.2"/>
-  <text class="sm" x="364" y="465" text-anchor="middle" font-size="12" style="fill:#B37700">Flexible covariance shapes</text>
+  <text class="sm" x="364" y="465" text-anchor="middle" font-size="12" style="fill:#B37700">Full covariance only (Python)</text>
 
   <rect x="484" y="446" width="220" height="28" rx="6" fill="#FFF3E0" stroke="#E6A020" stroke-width="1.2"/>
-  <text class="sm" x="594" y="465" text-anchor="middle" font-size="12" style="fill:#B37700">Automatic K via BIC/ICL</text>
+  <text class="sm" x="594" y="465" text-anchor="middle" font-size="12" style="fill:#B37700">BIC / ICL shown, not reliable</text>
 
   <defs>
     <marker id="arrGMM" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">

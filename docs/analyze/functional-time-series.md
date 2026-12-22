@@ -98,17 +98,29 @@ from fdars.fts import ftsm, ftsm_forecast, stationarity_test
 from docs_fig import fast
 
 rng = np.random.default_rng(42)
-n, m = 20, 30       # non-square: n != m (transposition guard)
+n, m = 25, 30       # non-square: n != m (transposition guard)
 t = np.linspace(0, 1, m)
-data = np.array([np.sin(2 * np.pi * t + rng.uniform(0, 0.5)) +
-                 0.1 * rng.standard_normal(m) for _ in range(n)])
+
+# An i.i.d. random phase per curve gives scores with no real time dependence
+# (every ar_models order comes back 0, i.e. a mean forecast). To show a
+# genuine AR fit, drive the curve AMPLITUDE by an AR(1) process across time
+# instead -- that is real functional-time-series dependence.
+phi_true = 0.8
+amp = np.zeros(n)
+amp[0] = rng.normal(0, 0.3)
+for k in range(1, n):
+    amp[k] = phi_true * amp[k - 1] + rng.normal(0, 0.2)
+data = np.array([(1 + amp[k]) * np.sin(2 * np.pi * t) +
+                 0.05 * rng.standard_normal(m) for k in range(n)])
 
 fit = ftsm(data, t, ncomp=3)
 fc  = ftsm_forecast(data, t, h=3, ncomp=3)
 st  = stationarity_test(data, t, n_perm=fast(999, 19), seed=42)
+assert fit["ar_models"][0]["order"] >= 1, "expected the leading component to pick up the AR(1) amplitude"
 
 print(f"ncomp:          {fit['ncomp']}")
 print(f"ar_models orders: {[m_['order'] for m_ in fit['ar_models']]}  (per component)")
+print(f"component 0 AR fit: {fit['ar_models'][0]}")
 print(f"forecast shape: {np.asarray(fc['forecast']).shape}")
 print(f"stationarity p: {st['p_value']:.3f}")
 print("FDARS_FENCE_OK")
@@ -247,6 +259,13 @@ ax.legend()
 print(render(f))
 print("FDARS_FENCE_OK")
 ```
+
+The series has a deliberate slow phase drift (`0.3 * k / n` added inside the sine each
+step), so consecutive curves stay correlated for a while: the ACF decays slowly and lags
+1-5 all sit above the 95% band, rather than cutting off after lag 1. That pattern --
+significant, slowly-decaying ACF -- is itself diagnostic of a trending/non-stationary
+series and is exactly when `functional_difference` (see
+[below](#when-the-series-is-non-stationary)) should be tried before modelling.
 
 **Parameters — `functional_acf` / `functional_pacf`**
 

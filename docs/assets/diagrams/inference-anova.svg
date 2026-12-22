@@ -59,17 +59,17 @@
   <line x1="414" y1="240" x2="682" y2="240" stroke="#495057" stroke-width="1.0"/>
 
   <!-- Group 1 mean (blue, solid) -->
-  <path d="M414 148 Q470 144 530 148 Q590 152 682 148"
+  <path d="M414 148 Q466 144 518 148 Q570 152 668 148"
         stroke="#3f51b5" stroke-width="2.4" fill="none"/>
 
   <!-- Individual curves around group 1 mean (faint blue) -->
-  <path d="M414 138 Q470 134 530 140 Q590 144 682 140"
+  <path d="M414 138 Q466 134 518 140 Q570 144 668 140"
         stroke="#3f51b5" stroke-width="1.0" opacity="0.45" fill="none"/>
-  <path d="M414 156 Q470 152 530 158 Q590 162 682 156"
+  <path d="M414 156 Q466 152 518 158 Q570 162 668 156"
         stroke="#3f51b5" stroke-width="1.0" opacity="0.45" fill="none"/>
-  <path d="M414 130 Q470 128 530 134 Q590 136 682 130"
+  <path d="M414 130 Q466 128 518 134 Q570 136 668 130"
         stroke="#3f51b5" stroke-width="1.0" opacity="0.35" fill="none"/>
-  <path d="M414 162 Q470 160 530 164 Q590 168 682 164"
+  <path d="M414 162 Q466 160 518 164 Q570 168 668 164"
         stroke="#3f51b5" stroke-width="1.0" opacity="0.35" fill="none"/>
 
   <!-- Group 2 mean (orange, solid) -->
@@ -86,16 +86,18 @@
   <path d="M414 214 Q470 210 530 212 Q590 216 682 214"
         stroke="#e8710a" stroke-width="1.0" opacity="0.35" fill="none"/>
 
-  <!-- Spread indicator brace -->
-  <line x1="660" y1="130" x2="660" y2="168" stroke="#6c757d" stroke-width="1.4"/>
-  <line x1="656" y1="130" x2="664" y2="130" stroke="#6c757d" stroke-width="1.0"/>
-  <line x1="656" y1="168" x2="664" y2="168" stroke="#6c757d" stroke-width="1.0"/>
-  <text class="sm" x="666" y="150" fill="#6c757d">σ₁</text>
+  <!-- Spread indicator brace (placed past the curves' right end at x=668 so it never
+       overlaps a curve line) -->
+  <line x1="678" y1="130" x2="678" y2="168" stroke="#6c757d" stroke-width="1.4"/>
+  <line x1="674" y1="130" x2="682" y2="130" stroke="#6c757d" stroke-width="1.0"/>
+  <line x1="674" y1="168" x2="682" y2="168" stroke="#6c757d" stroke-width="1.0"/>
+  <text class="sm" x="683" y="150" fill="#6c757d">σ₁</text>
 
   <!-- Within label -->
   <text class="sm" x="543" y="258" text-anchor="middle">→ small when curves cluster tightly</text>
 
   <!-- Equals sign / decomposition arrow -->
-  <text class="lab" x="356" y="170" text-anchor="middle" fill="#495057">Total</text>
-  <text class="sm"  x="356" y="184" text-anchor="middle" fill="#495057">= ∑ +</text>
+  <text class="lab" x="356" y="158" text-anchor="middle" fill="#495057">Total</text>
+  <text class="sm"  x="356" y="176" text-anchor="middle" fill="#495057">= Between</text>
+  <text class="sm"  x="356" y="190" text-anchor="middle" fill="#495057">+ Within</text>
 </svg>

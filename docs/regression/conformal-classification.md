@@ -25,13 +25,15 @@ from fdars.conformal import conformal_classif
 np.random.seed(1)
 t = np.linspace(0, 1, 60)
 # two classes with different mean shapes, overlapping fluctuations
-Xa = 0.5 * np.asarray(simulate(n=25, argvals=t, n_basis=6, efun_type="fourier", seed=1)) + np.sin(2 * np.pi * t)
-Xb = 0.5 * np.asarray(simulate(n=25, argvals=t, n_basis=6, efun_type="fourier", seed=2)) + np.sin(2 * np.pi * t) + 1.0 * t
+n_each = 200  # enough test curves that empirical coverage is not a jumpy 1/n_test step
+Xa = 0.5 * np.asarray(simulate(n=n_each, argvals=t, n_basis=6, efun_type="fourier", seed=1)) + np.sin(2 * np.pi * t)
+Xb = 0.5 * np.asarray(simulate(n=n_each, argvals=t, n_basis=6, efun_type="fourier", seed=2)) + np.sin(2 * np.pi * t) + 1.0 * t
 X = np.vstack([Xa, Xb])
-labels = np.r_[np.zeros(25, int), np.ones(25, int)]
-perm = np.random.permutation(50)
+labels = np.r_[np.zeros(n_each, int), np.ones(n_each, int)]
+perm = np.random.permutation(2 * n_each)
 X, labels = X[perm], labels[perm]
-Xtr, ytr, Xte, yte = X[:40], labels[:40], X[40:], labels[40:]
+n_train = int(0.75 * 2 * n_each)
+Xtr, ytr, Xte, yte = X[:n_train], labels[:n_train], X[n_train:], labels[n_train:]
 
 alphas = np.array([0.05, 0.1, 0.15, 0.2, 0.3])
 cov, size = [], []
@@ -50,8 +52,10 @@ ax.set(title="Coverage and set size vs. miscoverage level",
        xlabel=r"$\alpha$", ylabel="coverage")
 ax2.set_ylabel("mean prediction-set size")
 ax.legend(loc="lower left", fontsize=8)
-ax2.legend(loc="upper right", fontsize=8)
+ax2.legend(loc="upper right", bbox_to_anchor=(0.98, 0.72), fontsize=8)
 print(render(f))
+print(f"n_test={len(Xte)}  coverage={[round(c, 3) for c in cov]}")
+print("FDARS_FENCE_OK")
 ```
 
 As $\alpha$ increases the coverage requirement relaxes, and the prediction sets shrink —
@@ -158,18 +162,20 @@ from fdars.conformal import conformal_classif
 
 np.random.seed(1)
 t = np.linspace(0, 1, 60)
-Xa = 0.5 * np.asarray(simulate(n=25, argvals=t, n_basis=6, efun_type="fourier", seed=1)) + np.sin(2 * np.pi * t)
-Xb = 0.5 * np.asarray(simulate(n=25, argvals=t, n_basis=6, efun_type="fourier", seed=2)) + np.sin(2 * np.pi * t) + 1.0 * t
+n_each = 200  # enough test curves for a non-degenerate size-count histogram
+Xa = 0.5 * np.asarray(simulate(n=n_each, argvals=t, n_basis=6, efun_type="fourier", seed=1)) + np.sin(2 * np.pi * t)
+Xb = 0.5 * np.asarray(simulate(n=n_each, argvals=t, n_basis=6, efun_type="fourier", seed=2)) + np.sin(2 * np.pi * t) + 1.0 * t
 X = np.vstack([Xa, Xb])
-labels = np.r_[np.zeros(25, int), np.ones(25, int)]
-perm = np.random.permutation(50)
+labels = np.r_[np.zeros(n_each, int), np.ones(n_each, int)]
+perm = np.random.permutation(2 * n_each)
 X, labels = X[perm], labels[perm]
+n_train = int(0.75 * 2 * n_each)
 
 f, ax = fig()
 colors = {0.1: "#3f51b5", 0.3: "#e8710a"}
 width = 0.35
 for j, a in enumerate([0.1, 0.3]):
-    r = conformal_classif(X[:40], labels[:40], X[40:], ncomp=3,
+    r = conformal_classif(X[:n_train], labels[:n_train], X[n_train:], ncomp=3,
                           classifier="lda", cal_fraction=0.3, alpha=a, seed=1)
     sizes = np.array([len(s) for s in r["prediction_sets"]])
     vals, counts = np.unique(sizes, return_counts=True)
@@ -180,6 +186,7 @@ ax.set(title="Distribution of prediction-set sizes",
 ax.set_xticks([0, 1, 2])
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 At the stricter $\alpha=0.1$ level more curves land in size-2 sets (the classifier
@@ -220,6 +227,7 @@ for c in range(3):
 ax.set(title="Three-class functional data (classes 1 & 2 overlap)", xlabel="t", ylabel="X(t)")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Class 0 (blue) stands apart as a high-amplitude sine, but the two cosine classes
@@ -272,9 +280,12 @@ ax.set_xticklabels([c.upper() for c in clfs])
 ax.set(title="Conformal classification across base classifiers (90% nominal)",
        ylabel="empirical coverage")
 ax2.set_ylabel("average set size")
-ax.legend(loc="lower left", fontsize=8)
-ax2.legend(loc="lower right", fontsize=8)
+h1, l1 = ax.get_legend_handles_labels()
+h2, l2 = ax2.get_legend_handles_labels()
+ax.legend(h1 + h2, l1 + l2, loc="upper center", bbox_to_anchor=(0.5, 1.18),
+          ncol=2, fontsize=8, frameon=False)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 All three base learners cover at or above the 90% target, but they differ in how tight the
@@ -286,10 +297,12 @@ either way.
 
 ### Where the ambiguity lives
 
-Marginal coverage says nothing about *which* curves get large sets. Projecting the
-test curves onto their first two FPC scores and marking each by its conformal
-set size shows the geometry directly — the ambiguous multi-label sets should
-concentrate on the class-1/class-2 boundary, not scatter at random:
+Marginal coverage says nothing about *which* curves get large sets. FPC-1 mostly
+separates class 0 (the distinct sine) from the two cosine classes, but it carries
+almost no information about which cosine class a curve belongs to — classes 1 and
+2 share the same cosine shape and differ only by the faint linear drift. So instead
+of FPC-2, the second axis below projects each test curve onto the direction between
+the class-1 and class-2 training means, which isolates exactly that drift:
 
 ```python exec="1" html="1" source="above"
 import numpy as np
@@ -309,26 +322,45 @@ for i in range(n_per):
 labels = np.repeat([0, 1, 2], n_per)
 perm = np.random.default_rng(0).permutation(n)
 X, labels = X[perm], labels[perm]
-Xtr, ytr, Xte = X[:-150], labels[:-150], X[-150:]
+Xtr, ytr, Xte, yte_true = X[:-150], labels[:-150], X[-150:], labels[-150:]
 
 r = conformal_classif(Xtr, ytr, Xte, ncomp=5, classifier="lda",
                       cal_fraction=0.3, alpha=0.10, seed=42)
 sizes = np.array([len(s) for s in r["prediction_sets"]])
 
-scores = np.asarray(fpca(Xte, t, n_comp=2)["scores"])
+score1 = np.asarray(fpca(Xte, t, n_comp=1)["scores"])[:, 0]
+direction = Xtr[ytr == 2].mean(0) - Xtr[ytr == 1].mean(0)
+direction /= np.linalg.norm(direction)
+drift = Xte @ direction
+
+# Class 0 is cleanly separated by FPC-1 alone, so it should never need a
+# size-2 hedge; the ambiguity is confined to the overlapping cosine classes.
+n_size2_class0 = int(((sizes == 2) & (yte_true == 0)).sum())
+assert n_size2_class0 == 0, n_size2_class0
+
 f, ax = fig()
-sc = ax.scatter(scores[:, 0], scores[:, 1], c=sizes, cmap="viridis",
-                s=36, alpha=0.9)
-ax.set(title="Test curves in FPC space, coloured by conformal set size",
-       xlabel="FPC-1 score", ylabel="FPC-2 score")
-f.colorbar(sc, ax=ax, label="prediction-set size", ticks=[1, 2, 3])
+markers = {0: "o", 1: "^", 2: "s"}
+for c in [0, 1, 2]:
+    sel = yte_true == c
+    sc = ax.scatter(score1[sel], drift[sel], c=sizes[sel], cmap="viridis",
+                    marker=markers[c], s=42, alpha=0.9,
+                    vmin=sizes.min(), vmax=sizes.max(),
+                    label=f"true class {c}", edgecolors="#495057", linewidths=0.4)
+ax.set(title="Test curves by FPC-1 and the 1-vs-2 drift direction, by set size",
+       xlabel="FPC-1 score", ylabel="projection on (class-2 mean − class-1 mean)")
+f.colorbar(sc, ax=ax, label="prediction-set size", ticks=sorted(set(sizes)))
+ax.legend(fontsize=8, loc="upper left")
 print(render(f))
+print(f"size-2 sets by true class: {np.bincount(yte_true[sizes == 2], minlength=3)}")
+print("FDARS_FENCE_OK")
 ```
 
-The size-1 (dark) points sit in the well-separated regions, while the larger sets
-cluster along the interface between the two cosine classes — conformal prediction
-localises its uncertainty exactly where the classes genuinely overlap, rather than
-spreading it uniformly.
+Marker shape shows the true class; colour shows the conformal set size. Class 0
+(circles) sits apart on FPC-1 and is entirely size-1. The size-2 (brighter) markers
+occur only among classes 1 and 2 (triangles/squares), and spread across the
+class-1/class-2 drift axis rather than clustering at one extreme — conformal
+prediction confines its hedging to the pair of classes that are actually
+confusable, never to the class that is not.
 
 !!! note "No scoring-rule choice in the Python binding"
     The R package exposes a `score.type` argument (LAC vs. APS) and CV+/generic classification

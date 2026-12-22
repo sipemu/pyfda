@@ -42,10 +42,13 @@ from sklearn.model_selection import GridSearchCV, train_test_split
 from sklearn.pipeline import Pipeline
 
 # --- Small synthetic two-class dataset (40 obs × 20 pts) ------------------
-rng = np.random.default_rng(7)
+# A modest mean shift (not a large, perfectly-separating one) so the grid
+# candidates actually differ -- with a big shift every candidate scores 1.00
+# and the search has nothing to choose between.
+rng = np.random.default_rng(3)
 half = 20
 X0 = rng.standard_normal((half, 20))          # class 0: baseline noise
-X1 = rng.standard_normal((half, 20)) + 3.0   # class 1: mean-shifted +3
+X1 = rng.standard_normal((half, 20)) + 0.6    # class 1: mean-shifted +0.6, overlapping
 
 X = np.vstack([X0, X1])
 y = np.array([0] * half + [1] * half, dtype=int)
@@ -83,10 +86,11 @@ labels = [
     f"fpca={p['fpca__n_components']}\nclf={p['clf__ncomp']}"
     for p in params
 ]
+assert len(set(np.round(mean_scores, 2))) > 1, "grid candidates should differ on this overlap"
 
 f, ax = fig(figsize=(7, 4))
 bars = ax.bar(labels, mean_scores, color="#3f51b5", alpha=0.82, width=0.5)
-ax.set_ylim(0, 1.05)
+ax.set_ylim(0, 1.12)
 ax.set_xlabel("Hyperparameter candidate")
 ax.set_ylabel("Mean CV accuracy")
 ax.set_title("GridSearchCV: mean CV accuracy per candidate")
@@ -109,9 +113,11 @@ print("best_params:", grid.best_params_, " FDARS_FENCE_OK")
 - **`best_params_`** — the winning combination that `GridSearchCV` refits on the
   full training set before `predict`.
 
-The two classes are separated by a mean shift of 3.0 standard deviations, so even
-the smallest grid candidate achieves high accuracy. In a realistic setting the
-score differences across candidates guide the choice of FPC dimensionality.
+The two classes are separated by a modest mean shift (0.6 standard deviations) that
+overlaps enough for the candidates to disagree: more FPC components without a matching
+increase in `clf__ncomp` (`fpca=3, clf=1`) scores lowest, while `fpca=2, clf=2` wins here.
+The score differences across candidates are exactly what guides the choice of FPC
+dimensionality in a realistic setting.
 
 ## Evaluating the best pipeline
 

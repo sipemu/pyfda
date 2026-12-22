@@ -45,10 +45,11 @@
     <text class="sm" x="102" y="152" fill="#e8710a">x₂(t)</text>
   </g>
 
-  <!-- Arrow between panels; label placed below both panels to avoid overlap in narrow gap -->
+  <!-- Arrow between panels. No text label here: the 44px gap is too narrow for
+       "concurrent regression" at any legible size without bleeding into either
+       panel; the title above and the two panel captions already name the method
+       and the X(t) -> beta(t) mapping it performs. -->
   <text class="lab" x="360" y="172" text-anchor="middle" fill="#fd7e14">→</text>
-  <text class="sm" x="360" y="287" text-anchor="middle" font-size="9">concurrent</text>
-  <text class="sm" x="360" y="298" text-anchor="middle" font-size="9">regression</text>
 
   <!-- Right panel: time-varying coefficient curves -->
   <rect x="382" y="56" width="320" height="224" rx="10" fill="#fff4ea" stroke="#fd7e14" stroke-width="1.5"/>

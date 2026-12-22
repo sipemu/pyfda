@@ -249,6 +249,11 @@ fp = lqd_fpca(density_matrix, argvals, ncomp=3, n_quantile_pts=None)
 
 ### Barycenter and LQD-FPCA fence
 
+The densities below are Gaussian bumps with a random mode location $\mu \sim U(0.3, 0.7)$
+and width $\sigma \sim U(0.1, 0.2)$; the fence checks that PC1 of the LQD-FPCA scores
+tracks the mode location $\mu$ (and not the width), as the loadings interpretation above
+predicts for a location shift.
+
 ```python exec="1" source="above"
 import numpy as np
 from fdars.density_fda import normalize_density, lqd_transform, inverse_lqd
@@ -258,8 +263,12 @@ rng = np.random.default_rng(42)
 m, n = 50, 12
 t = np.linspace(0.01, 0.99, m)
 
-raw   = np.array([np.abs(np.sin(np.pi * t + rng.uniform(0, 0.5))) + 0.02
-                  for _ in range(n)])
+def gauss_bump(mu, sigma):
+    return np.exp(-0.5 * ((t - mu) / sigma) ** 2) + 0.05
+
+mus = rng.uniform(0.3, 0.7, n)
+sigmas = rng.uniform(0.1, 0.2, n)
+raw   = np.array([gauss_bump(mu, sigma) for mu, sigma in zip(mus, sigmas)])
 norms = np.array([normalize_density(raw[i], t) for i in range(n)])
 
 # Wasserstein barycenter
@@ -273,12 +282,16 @@ recon = inverse_lqd(psi_0, t_q, t)          # (m,) round-trip
 
 # LQD-FPCA over all densities
 fp = lqd_fpca(norms, t, ncomp=2)
+scores = np.asarray(fp["scores"])
+corr_mu = np.corrcoef(mus, scores[:, 0])[0, 1]
+assert abs(corr_mu) > 0.9, f"expected PC1 to track mode location, corr={corr_mu:.3f}"
 
 print(f"norm integral (density 0): {np.trapezoid(norms[0], t):.4f}")
 print(f"recon integral (round-trip): {np.trapezoid(recon, t):.4f}")
 print(f"barycenter integral: {np.trapezoid(bary, t):.4f}")
-print(f"lqd_fpca scores shape: {np.asarray(fp['scores']).shape}  (n, ncomp)")
+print(f"lqd_fpca scores shape: {scores.shape}  (n, ncomp)")
 print(f"fve (cumulative): {np.asarray(fp['fve']).round(3).tolist()}")
+print(f"corr(PC1 score, mode location mu): {corr_mu:.3f}")
 print("FDARS_FENCE_OK")
 ```
 
@@ -330,9 +343,15 @@ rng = np.random.default_rng(42)
 m, n = 60, 10
 t = np.linspace(0.01, 0.99, m)
 
-# Simulate densities with varying mode locations
+# Simulate densities with varying mode locations. Gaussian bumps (floor 0.05)
+# keep the quantile function well-behaved near the tails, so the barycenter
+# stays smooth; a |sin(.)| + small-floor density has near-zero valleys that
+# make the LQD/quantile-grid inversion jagged there.
+def gauss_bump(mu, sigma):
+    return np.exp(-0.5 * ((t - mu) / sigma) ** 2) + 0.05
+
 raw   = np.array([
-    np.abs(np.sin(np.pi * t + rng.uniform(0.1, 1.0))) + 0.02
+    gauss_bump(rng.uniform(0.25, 0.75), rng.uniform(0.08, 0.18))
     for _ in range(n)
 ])
 norms = np.array([normalize_density(raw[i], t) for i in range(n)])

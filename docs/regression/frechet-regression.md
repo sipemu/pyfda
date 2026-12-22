@@ -235,7 +235,7 @@ from fdars.frechet import frechet_global_reg
 
 rng = np.random.default_rng(7)
 n, m = 20, 40
-t = np.linspace(-3.0, 3.0, m)
+t = np.linspace(-4.0, 4.0, m)  # wide enough that the bump densities decay near 0 at both ends
 
 x = rng.uniform(-1.5, 1.5, (n, 1))
 responses = np.zeros((n, m))
@@ -260,6 +260,7 @@ ax.set(
 )
 ax.legend()
 print(render(f))
+assert np.all(pred[:, 0] < 0.02) and np.all(pred[:, -1] < 0.02)  # tails decay near the grid edges
 print("FDARS_FENCE_OK")
 ```
 

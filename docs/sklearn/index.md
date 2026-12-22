@@ -215,13 +215,21 @@ scores = preproc.fit_transform(X_nan)
 
 f, (a0, a1) = fig(1, 2, figsize=(11, 4.5))
 
-# Left: raw (NaN-injected) curves coloured by true class
+# Left: raw (NaN-injected) curves coloured by true class, with the imputed
+# points marked explicitly (matplotlib just skips NaNs, so without this the
+# imputation would be invisible)
+X_imputed = pipe.named_steps["imputer"].transform(X_nan)
+nan_mask = np.isnan(X_nan)
 colors = ["#1a73e8", "#d62728"]
 for i in range(len(X_nan)):
     a0.plot(t, X_nan[i], color=colors[y[i]], lw=0.9, alpha=0.55)
-a0.set(title="Raw curves (NaN → imputed)", xlabel="t", ylabel="value")
+    if nan_mask[i].any():
+        a0.scatter(t[nan_mask[i]], X_imputed[i, nan_mask[i]],
+                   color=colors[y[i]], marker="x", s=30, zorder=3)
+a0.set(title="Raw curves (× = imputed points)", xlabel="t", ylabel="value")
 for cls, lbl in [(0, "Class 0"), (1, "Class 1")]:
     a0.plot([], [], color=colors[cls], lw=2, label=lbl)
+a0.scatter([], [], color="#495057", marker="x", s=30, label="imputed point")
 a0.legend()
 
 # Right: FPC score space (PC1 vs PC2) coloured by predicted class

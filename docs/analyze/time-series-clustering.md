@@ -49,13 +49,23 @@ km = fc.kmeans_fd(X, t, 2, seed=0)
 sk = fc.sbd_kmedoids(X, k=2)
 dk = fc.dtw_kmeans(X, n_clusters=2, window="sakoe_chiba", radius=8, seed=0)
 
+palette = ["#3f51b5", "#e8710a"]  # same colour for a group and its matching centroid
+ks_labels = np.asarray(ks["cluster"])
+# cluster ids are arbitrary; remap each cluster to the colour of the truth group
+# it mostly contains, so the right-hand centroid colour matches the left-hand
+# group colour instead of using unrelated green/purple.
+ks_color_for_cluster = {
+    c: palette[np.bincount(truth[ks_labels == c]).argmax()]
+    for c in np.unique(ks_labels)
+}
+
 f, (a0, a1) = fig(1, 2, figsize=(12, 3.8))
 for xi, k in zip(X, truth):
-    a0.plot(t, xi, color=["#3f51b5", "#e8710a"][k], lw=1.1, alpha=0.7)
+    a0.plot(t, xi, color=palette[k], lw=1.1, alpha=0.7)
 a0.set(title="24 curves: two shapes, random gain, offset and shift", xlabel="t")
-for c, col in zip(ks["centroids"], ["#198754", "#6f42c1"]):
-    a1.plot(t, c, color=col, lw=2.4)
-a1.set(title="k-Shape centroids (z-normalised)", xlabel="t")
+for cluster_id, c in enumerate(ks["centroids"]):
+    a1.plot(t, c, color=ks_color_for_cluster[cluster_id], lw=2.4)
+a1.set(title="k-Shape centroids (z-normalised, colour matches its group at left)", xlabel="t")
 print(render(f))
 rows = [("k-Shape", ks["cluster"]), ("SBD k-medoids", sk["labels"]),
         ("DTW k-means", dk["cluster"]), ("L2 k-means", km["cluster"])]
@@ -102,15 +112,27 @@ X = np.array([member(k) for k in truth])
 dk = fc.dtw_kmeans(X, n_clusters=2, window="sakoe_chiba", radius=20, seed=0)
 km = fc.kmeans_fd(X, t, 2, seed=0)
 
+palette = ["#3f51b5", "#e8710a"]  # same colour for a group and its matching centroid
+dk_labels = np.asarray(dk["cluster"])
+# Remap DTW k-means' arbitrary cluster ids to the colour of the truth group they
+# mostly contain, so solid centroid colour matches the left-hand group colour.
+dk_color_for_cluster = {
+    c: palette[np.bincount(truth[dk_labels == c]).argmax()]
+    for c in np.unique(dk_labels)
+}
+
 f, (a0, a1) = fig(1, 2, figsize=(12, 3.6))
 for xi, k in zip(X, truth):
-    a0.plot(t, xi, color=["#3f51b5", "#e8710a"][k], lw=1.1, alpha=0.7)
+    a0.plot(t, xi, color=palette[k], lw=1.1, alpha=0.7)
 a0.set(title="One bump vs. two bumps, random positions", xlabel="t")
-for c, col in zip(dk["centroids"], ["#198754", "#6f42c1"]):
-    a1.plot(t, c, color=col, lw=2.4)
+for cluster_id, c in enumerate(dk["centroids"]):
+    a1.plot(t, c, color=dk_color_for_cluster[cluster_id], lw=2.4)
 for c in km["centers"]:
-    a1.plot(t, c, color="#6c757d", lw=1.4, ls="--")
-a1.set(title="DTW k-means (solid) vs. L2 k-means (dashed) centres", xlabel="t")
+    a1.plot(t, c, color="#6c757d", lw=1.4, ls="--", label="_L2 centre")
+a1.plot([], [], color="#6c757d", lw=1.4, ls="--", label="L2 centres (dashed, smeared)")
+a1.set(title="DTW k-means (solid, colour matches its group) vs. L2 k-means (dashed grey)",
+       xlabel="t")
+a1.legend(fontsize=8)
 print(render(f))
 new = np.array([member(0), member(1)])
 print(f"<p>ARI: DTW k-means {adjusted_rand_score(truth, dk['cluster']):.2f}, "

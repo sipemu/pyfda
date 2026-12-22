@@ -74,6 +74,7 @@ for ax, kern in zip(axes, kernels):
     ax.set(title=f"{kern.title()} kernel  C(s, t)", xlabel="s", ylabel="t")
     f.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The Gaussian surface is smooth and broad -- correlation decays gradually away from the
@@ -104,6 +105,7 @@ for ax, ls in zip(axes, scales):
     ax.set(title=f"length_scale = {ls}", xlabel="t")
 axes[0].set_ylabel("X(t)")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 As $\ell$ grows from 0.05 to 0.5 the sample paths go from jagged to gently undulating,
@@ -159,9 +161,10 @@ sits in between, and the periodic kernel produces repeating structure.
 import numpy as np
 from docs_fig import fig, render
 from fdars.simulation import gaussian_process
+from fdars.covariance import kernel_periodic, make_gaussian_process
 
 t = np.linspace(0, 1, 200)
-kernels = ["gaussian", "exponential", "matern", "periodic"]
+kernels = ["gaussian", "exponential", "matern"]
 
 f, axes = fig(2, 2, figsize=(9.5, 5.6), sharex=True)
 for ax, kern in zip(axes.ravel(), kernels):
@@ -169,9 +172,28 @@ for ax, kern in zip(axes.ravel(), kernels):
                                         length_scale=0.15, seed=42))
     ax.plot(t, paths.T, lw=1.0, alpha=0.85)
     ax.set_title(f"{kern.title()} kernel")
+
+# `gaussian_process(kernel="periodic", ...)` takes no period argument and does
+# not actually repeat (see the note below); for a genuinely periodic panel use
+# the callable `kernel_periodic` with an explicit period via `make_gaussian_process`.
+k_periodic = kernel_periodic(lengthscale=1.5, period=0.25)
+paths_periodic = np.asarray(make_gaussian_process(t, k_periodic, n=6, seed=42))
+axes.ravel()[3].plot(t, paths_periodic.T, lw=1.0, alpha=0.85)
+axes.ravel()[3].set_title("Periodic kernel (period = 0.25)")
+
+# Verify the repetition is real: a point one full period away should be far
+# more correlated (same phase) than a point half a period away (opposite phase).
+Xc = paths_periodic - paths_periodic.mean(0)
+C = (Xc.T @ Xc) / (paths_periodic.shape[0] - 1)
+mid = len(t) // 2
+corr_full_period = C[mid, mid + round(0.25 * len(t))] / C[mid, mid]
+corr_half_period = C[mid, mid + round(0.125 * len(t))] / C[mid, mid]
+assert corr_full_period > 0.8 > corr_half_period, (corr_full_period, corr_half_period)
+
 for ax in axes[-1]:
     ax.set_xlabel("t")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Looking at a single **row** of the covariance matrix -- $C(0.5, t)$, the correlation of
@@ -194,6 +216,7 @@ for kern, color in [("gaussian", "#3f51b5"), ("exponential", "#e8710a")]:
 ax.set(title="Covariance cross-section at s = 0.5", xlabel="t", ylabel="C(0.5, t)")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The cross-section makes the roughness mechanism concrete: the Gaussian curve leaves the
@@ -233,6 +256,7 @@ C = (Xc.T @ Xc) / (X.shape[0] - 1)
 evals, evecs = np.linalg.eigh(C)
 evals, evecs = evals[::-1], evecs[:, ::-1]          # descending
 explained = evals[:5] / evals.sum()
+assert explained[:3].sum() > 0.75, "expected the first 3 eigenfunctions to carry the bulk"
 
 f, (a0, a1) = fig(1, 2, figsize=(10.5, 4.0))
 im = a0.imshow(C, origin="lower", extent=(0, 1, 0, 1), cmap="viridis", aspect="equal")
@@ -244,6 +268,7 @@ for k in range(3):
 a1.set(title="Leading eigenfunctions of Ĉ", xlabel="t", ylabel="φ(t)")
 a1.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The first three eigenfunctions here already account for the bulk of the variance -- a GP
@@ -273,20 +298,26 @@ from fdars.simulation import eigenfunctions, eigenvalues, sim_kl
 t = np.linspace(0, 1, 120)
 n_basis = 6
 phi = np.asarray(eigenfunctions(t, n_basis, efun_type="fourier"))   # (m, n_basis)
-lam = np.asarray(eigenvalues(n_basis, eval_type="linear"))          # decay 1, 1/2, 1/3, ...
+lam_linear = np.asarray(eigenvalues(n_basis, eval_type="linear"))        # decay 1, 1/2, 1/3, ...
+lam_exp    = np.asarray(eigenvalues(n_basis, eval_type="exponential"))   # decays much faster
 
-X = np.asarray(sim_kl(8, phi, n_basis, lam, seed=1))                # (8, m)
-
-f, ax = fig()
-ax.plot(t, X.T, lw=1.2, alpha=0.85)
-ax.set(title=f"Karhunen–Loève samples ({n_basis} Fourier modes, linear eigenvalue decay)",
-       xlabel="t", ylabel="X(t)")
+f, (a0, a1) = fig(1, 2, figsize=(10.0, 3.8), sharey=True)
+for ax, lam, name in [(a0, lam_exp, "exponential"), (a1, lam_linear, "linear")]:
+    X = np.asarray(sim_kl(8, phi, n_basis, lam, seed=1))            # same seed, same modes
+    ax.plot(t, X.T, lw=1.2, alpha=0.85)
+    ax.set(title=f"{name} eigenvalue decay", xlabel="t")
+a0.set_ylabel("X(t)")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-Faster eigenvalue decay concentrates variance in the first few modes and yields smoother
-curves; slower decay spreads energy into higher-frequency modes and roughens them. This is
-the same trade-off the kernel length scale controls, expressed in the spectral domain.
+With the same seed and the same Fourier modes, only the eigenvalue decay differs: the
+**exponential** decay (right-hand values fall off fast, $\lambda_k \propto e^{-k}$)
+concentrates essentially all variance in the first one or two modes, so the curves are
+smooth, low-frequency undulations. The **linear** decay ($\lambda_k \propto 1/k$) spreads
+noticeably more variance into the higher-frequency modes, so those curves wiggle visibly
+more. This is the same trade-off the kernel length scale controls, expressed in the
+spectral domain.
 
 !!! note "Kernel coverage"
     `covariance_matrix` supports the string kernels `"gaussian"` and `"exponential"`,
@@ -320,7 +351,7 @@ X_matern = np.asarray(make_gaussian_process(t, k_matern, n=6, seed=1))
 # Compose: smooth Matern trend + periodic seasonal wiggle.
 k_composite = kernel_add(
     kernel_matern(lengthscale=0.40, nu=2.5),
-    kernel_periodic(lengthscale=0.5, period=0.2, variance=0.3),
+    kernel_periodic(lengthscale=1.5, period=0.2, variance=0.3),
 )
 X_composite = np.asarray(make_gaussian_process(t, k_composite, n=6, seed=2))
 
@@ -330,6 +361,7 @@ ax1.set(title="Matern (nu=1.5)", xlabel="t", ylabel="X(t)")
 ax2.plot(t, X_composite.T, lw=1.2, alpha=0.85)
 ax2.set(title="kernel_add(Matern, periodic)", xlabel="t")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The left panel shows the once-differentiable roughness typical of `nu=1.5`; the

@@ -27,6 +27,12 @@ X = np.asarray(X)
 
 D = elastic_self_distance_matrix(X, t)              # phase-invariant distances
 labels = np.asarray(hierarchical_cut(D, k=2, linkage="average"))
+# Cluster ids are arbitrary labels, not ordered by height; remap so the
+# low-peak group is always index 0 (blue) and the high-peak group index 1
+# (orange), consistently across every figure on this page.
+order = np.argsort([X[labels == c].max(axis=1).mean() for c in np.unique(labels)])
+remap = {old: new for new, old in enumerate(order)}
+labels = np.array([remap[l] for l in labels])
 palette = ["#3f51b5", "#e8710a"]
 
 f, ax = fig()
@@ -35,6 +41,7 @@ for xi, li in zip(X, labels):
 ax.set(title="Curves colored by elastic cluster (peak height, not location)",
        xlabel="t", ylabel="X(t)")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The clusters split the curves by peak *height* -- the true amplitude groups -- and ignore where each peak happens to sit.
@@ -116,6 +123,7 @@ ax.set(title="Cluster purity vs. the true amplitude groups", ylabel="purity", yl
 for i, v in enumerate([p_el, p_l2]):
     ax.text(i, v + 0.02, f"{v:.2f}", ha="center", fontweight="bold")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Elastic clustering recovers the amplitude groups almost perfectly (asserted purity $\ge 0.95$), while $L^2$ k-means -- distracted by phase -- lands close to a coin flip. The two asserts above make this a checked claim: the elastic partition matches the known amplitude labels and beats $L^2$ by a wide margin, not merely by eye.
@@ -196,9 +204,10 @@ Dord = D[np.ix_(order, order)]
 f, ax = fig(figsize=(5.2, 4.6))
 im = ax.imshow(Dord, cmap="viridis", origin="upper")
 f.colorbar(im, ax=ax, label="elastic distance")
-ax.set(title="Elastic distance matrix, reordered by cluster",
+ax.set(title="Elastic distances, sorted by cluster",
        xlabel="curve (sorted)", ylabel="curve (sorted)")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The two dark diagonal blocks are the amplitude groups; the bright off-diagonal blocks separate them.
@@ -251,10 +260,16 @@ ax.axvline(2, color="#e8710a", ls="--", lw=1.2, label="elbow at k = 2")
 ax.set(title="Elastic k-medoids: total within-cluster distance vs. k",
        xlabel="k", ylabel="total within-cluster distance")
 ax.legend()
+diffs = -np.diff(twd)  # one-step decrease at each k
+assert diffs[0] > 3 * max(diffs[1:]), (
+    f"k=1->2 drop ({diffs[0]:.2f}) is not clearly the elbow vs later drops {diffs[1:].round(2)}"
+)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
-The total within-cluster distance drops sharply from $k = 1$ to $k = 2$ and then flattens,
+The total within-cluster distance drops sharply from $k = 1$ to $k = 2$ (a one-step
+decrease several times larger than any later step) and then decreases only gradually,
 so the elbow lands at $k = 2$ -- exactly the two amplitude groups built into the data,
 recovered without any knowledge of the peak locations.
 
@@ -285,6 +300,13 @@ D = np.asarray(elastic_self_distance_matrix(X, t))
 km = kmedoids_from_distances(D, k=2, seed=1)
 labels = np.asarray(km["labels"])
 medoids = np.asarray(km["medoid_indices"])
+# Cluster ids from kmedoids need not match the ids from hierarchical_cut above;
+# remap by peak height (low = 0 = blue, high = 1 = orange) so the colour
+# mapping is consistent with the first figure on this page.
+order = np.argsort([X[labels == c].max(axis=1).mean() for c in np.unique(labels)])
+remap = {old: new for new, old in enumerate(order)}
+labels = np.array([remap[l] for l in labels])
+medoids = medoids[order]
 palette = ["#3f51b5", "#e8710a"]
 
 f, ax = fig()
@@ -296,6 +318,7 @@ ax.set(title="K-medoids prototypes (bold) over their clusters",
        xlabel="t", ylabel="X(t)")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The two bold medoid curves capture the essential contrast -- one low peak, one high peak --

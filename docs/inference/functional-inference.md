@@ -186,17 +186,21 @@ pw_hi = center + 1.96 * se
 f, ax = fig(figsize=(9.0, 4.2))
 for xi in X_sub:
     ax.plot(day_sub, xi, color="#6c757d", lw=0.5, alpha=0.25)
-ax.fill_between(day_sub, lower, upper, color="#3f51b5", alpha=0.22,
-                label="95% simultaneous band (SCB)")
 ax.fill_between(day_sub, pw_lo, pw_hi, color="#e8710a", alpha=0.35,
                 label="95% pointwise CI (narrower)")
+# SCB drawn as outline, not fill: its half-width is close to the pointwise
+# one here, so a second fill would be hidden under the first.
+ax.plot(day_sub, lower, color="#3f51b5", lw=1.6, ls="--",
+        label="95% simultaneous band (SCB)")
+ax.plot(day_sub, upper, color="#3f51b5", lw=1.6, ls="--")
 ax.plot(day_sub, center, color="#3f51b5", lw=2.2, label="mean curve")
 ax.set(title="Canadian temperature — simultaneous vs pointwise confidence bands",
        xlabel="day of year", ylabel="temperature (°C)")
 ax.legend(fontsize=9)
 
 print(render(f))
-print(f"mean_scb: mean half_width = {hw.mean():.3f} °C  (95% SCB, nb={nb})")
+print(f"mean_scb:   mean half_width = {hw.mean():.3f} °C  (95% SCB, nb={nb})")
+print(f"pointwise:  mean half_width = {(1.96 * se).mean():.3f} °C  (95% CI)")
 print("FDARS_FENCE_OK")
 ```
 
@@ -290,20 +294,32 @@ import numpy as np
 from docs_data import load_tecator
 from docs_fig import fig, render
 import fdars.inference as fi
+import fdars.regression as fr
 
 wav, X, meta = load_tecator()
 fat = meta["fat"].values
-# Subset: first 80 samples (keeps compute fast)
-X_sub = X[:80]
-fat_sub = fat[:80]
+# Subset: 80 samples drawn at random (docs/data/tecator.csv rows are sorted
+# in runs by fat content, so "first 80 rows" would be a biased, low-fat slice)
+rng = np.random.default_rng(0)
+idx = rng.choice(len(fat), 80, replace=False)
+X_sub = X[idx]
+fat_sub = fat[idx]
 
 r_f   = fi.flm_f_test(X_sub, fat_sub, n_comp=3)
 r_gof = fi.flm_gof_test(X_sub, fat_sub, n_comp=3)
+lm = fr.fregre_lm(X_sub, fat_sub, n_comp=3)
+fitted = np.asarray(lm["fitted_values"])
+
+assert r_f["p_value"] < 0.05, "expected the FLM to be globally significant on this subset"
 
 f, ax = fig(figsize=(7.5, 4.0))
-ax.scatter(np.arange(len(fat_sub)), fat_sub, s=18, color="#3f51b5", alpha=0.6)
-ax.set(title="Tecator: fat content (response for FLM inference)",
-       xlabel="sample index", ylabel="fat (%)")
+ax.scatter(fat_sub, fitted, s=18, color="#3f51b5", alpha=0.65)
+lims = [min(fat_sub.min(), fitted.min()), max(fat_sub.max(), fitted.max())]
+ax.plot(lims, lims, color="#6c757d", lw=1.2, ls="--", label="y = ŷ")
+ax.set(title=f"Tecator: fitted vs observed fat (R²={lm['r_squared']:.2f}, "
+             f"F p={r_f['p_value']:.1e})",
+       xlabel="observed fat (%)", ylabel="fitted fat (%)")
+ax.legend(fontsize=9)
 
 print(render(f))
 print(f"flm_f_test:   statistic={r_f['statistic']:.3f}  p_value={r_f['p_value']:.2e}")

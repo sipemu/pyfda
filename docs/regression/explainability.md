@@ -44,12 +44,15 @@ f, ax = fig()
 ax.plot(t, beta_true, color="#2e8b57", lw=2)
 ax.fill_between(t, 0, beta_true, color="#2e8b57", alpha=0.15)
 ax.axhline(0, color="#6c757d", ls="--", lw=1)
-ax.annotate("important\nregion", (0.3, beta_true.max()), color="#2e8b57",
+margin = 0.22 * (beta_true.max() - beta_true.min())
+ax.set_ylim(beta_true.min() - margin, beta_true.max() + margin)
+ax.annotate("important\nregion", (0.3, beta_true.max() + 0.03), color="#2e8b57",
             fontsize=8, ha="center", va="bottom")
-ax.annotate("important\nregion", (0.7, beta_true.min()), color="#d55e00",
+ax.annotate("important\nregion", (0.7, beta_true.min() - 0.03), color="#d55e00",
             fontsize=8, ha="center", va="top")
 ax.set(title=r"True coefficient function $\beta(t)$", xlabel="t", ylabel=r"$\beta(t)$")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Every code block below re-creates this dataset with the same seed and fits
@@ -103,8 +106,10 @@ for k, a in enumerate(ax):
     a.plot(np.asarray(p["grid_values"]), np.asarray(p["pdp_curve"]),
            color="#4a90d9", lw=1.5)
     a.set(title=f"PC{k+1}", xlabel="score", ylabel="partial dependence")
-f.suptitle("Partial dependence of the leading FPC scores", y=1.02)
+f.suptitle("Partial dependence of the leading FPC scores", y=0.98)
+f.tight_layout(rect=[0, 0, 1, 0.90])
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The straight lines confirm the linear model has no per-score curvature; the steeper line is
@@ -149,6 +154,7 @@ ax.step(np.asarray(ale["bin_midpoints"]), np.asarray(ale["ale_values"]),
 ax.axhline(0, color="#6c757d", ls="--", lw=1)
 ax.set(title="Accumulated local effects for PC1", xlabel="PC1 score", ylabel="ALE")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The centred step function traces PC1's local effect, robust to any score correlation.
@@ -197,6 +203,7 @@ ax.set_xticklabels(labels)
 ax.set(title="Sobol sensitivity indices", xlabel="component", ylabel="index")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 First- and total-order bars match, confirming the additive (interaction-free) structure of
@@ -232,6 +239,7 @@ y = np.trapezoid(raw * beta_true, t, axis=1) + 0.3 * np.random.randn(n)
 
 fried = friedman_h_statistic(raw, y, ncomp=5, component_j=0, component_k=1, n_grid=15)
 print(f"H-squared (PC1 x PC2): {fried['h_squared']:.2e}")
+print("FDARS_FENCE_OK")
 ```
 
 The value is numerically zero — the linear model has no PC1xPC2 interaction, as expected.
@@ -271,20 +279,27 @@ fit = fregre_lm(raw, y, n_comp=5)
 dec = beta_decomposition(raw, y, ncomp=5)
 comps = [np.asarray(c) for c in dec["components"]]
 
+share = np.asarray(dec["variance_proportion"])
+
 f, ax = fig()
 ax.plot(t, np.asarray(fit["beta_t"]), color="#111", lw=2.6, label=r"$\hat\beta(t)$")
-for k in range(3):
-    ax.plot(t, comps[k], lw=1.6, alpha=0.85, label=f"PC{k+1} contribution")
+for k in range(5):
+    ax.plot(t, comps[k], lw=1.6, alpha=0.85,
+            label=f"PC{k+1} contribution ({share[k]:.0%} of variance)")
 ax.set(title="Beta decomposition into FPC contributions", xlabel="t", ylabel=r"$\beta(t)$")
-ax.legend(ncol=2, fontsize=8)
+ax.legend(ncol=2, fontsize=7.5)
 print(render(f))
+print(f"variance share per PC: {np.round(share, 3).tolist()}")
+print("FDARS_FENCE_OK")
 ```
 
-The black curve is the full estimated coefficient function, and the coloured curves show how
-each principal component adds up to it. Because the leading FPCs span the bump regions where the
-true signal lives, the first two or three contributions already reproduce the shape of
-$\hat\beta(t)$ — a visual audit of *which modes of variation* the model is actually using to
-form its predictions.
+The black curve is the full estimated coefficient function; the coloured curves show every
+one of the 5 FPC contributions that sum to it exactly (verified below). PC1 alone carries
+most of the variance here and traces the broad shape of $\hat\beta(t)$, but a sizeable share
+also sits in PC5, which is why the two smooth bump regions are not fully reproduced by the
+first two or three components alone — the higher-order terms contribute real, if noisier,
+structure rather than being negligible, so showing all 5 (not just the leading ones) is
+needed for a faithful "which modes is the model using" audit.
 
 | Return key | Type | Description |
 |------------|------|-------------|
@@ -354,6 +369,7 @@ print(f"importance near 0.3 / near 0.7  = {near_lo:.3f} / {near_hi:.3f}")
 assert min(abs(t_peak - 0.3), abs(t_peak - 0.7)) < 0.06, t_peak
 assert near_lo > 0.3 * imp.max() and near_hi > 0.3 * imp.max()
 print("validation OK: decomposition exact, beta recovered, importance localizes both regions")
+print("FDARS_FENCE_OK")
 ```
 
 The reconstruction error is at machine precision and the variance shares sum to one —
@@ -411,6 +427,7 @@ ax.plot(t, imp, color="#7b2d8e", lw=1.5)
 ax.fill_between(t, 0, imp, color="#7b2d8e", alpha=0.15)
 ax.set(title="Pointwise importance", xlabel="t", ylabel="importance")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The importance curve peaks over the same domain regions where the true coefficient function is
@@ -458,6 +475,7 @@ ax.plot(t, mas, color="#c0392b", lw=1.5)
 ax.fill_between(t, 0, mas, color="#c0392b", alpha=0.15)
 ax.set(title="Mean absolute saliency", xlabel="t", ylabel="|saliency|")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The mean-absolute-saliency profile echoes the pointwise-importance map but is derived from
@@ -475,7 +493,7 @@ threshold.
 ```python exec="1" html="1" source="above"
 import numpy as np
 from docs_fig import fig, render
-from fdars.explain import domain_selection
+from fdars.explain import domain_selection, pointwise_importance
 
 np.random.seed(42)
 n, m = 120, 80
@@ -497,20 +515,34 @@ y = np.trapezoid(raw * beta_true, t, axis=1) + 0.3 * np.random.randn(n)
 
 # threshold must be strictly positive.
 dom = domain_selection(raw, y, ncomp=5, window_width=5, threshold=0.05)
-di = np.asarray(dom["pointwise_importance"])
+imp = np.asarray(pointwise_importance(raw, y, ncomp=5)["importance"])
 
+# domain_selection's own "pointwise_importance" key is a different, noisier
+# per-point score (not a smoothed version of pointwise_importance() -- it has
+# more sign changes, not fewer). What the window smoothing actually buys you
+# is the selected contiguous intervals it derives from that score; plot those
+# as shaded spans over the smooth pointwise_importance() curve instead.
 f, ax = fig()
-ax.plot(t, di, color="#2e8b57", lw=1.5)
-ax.fill_between(t, 0, di, color="#2e8b57", alpha=0.15)
-ax.set(title=f"Domain importance (window = {dom['window_width']})",
+ax.plot(t, imp, color="#2e8b57", lw=1.5)
+ax.fill_between(t, 0, imp, color="#2e8b57", alpha=0.15)
+for start, end, _score in dom["intervals"]:
+    ax.axvspan(t[start], t[end], color="#2e8b57", alpha=0.15)
+ax.set(title=f"Domain-selected regions (window = {dom['window_width']})",
        xlabel="t", ylabel="importance")
 print(render(f))
+print(f"selected intervals (t): "
+      f"{[(round(t[s], 2), round(t[e], 2)) for s, e, _ in dom['intervals']]}")
+print("FDARS_FENCE_OK")
 ```
 
-Smoothing the pointwise scores over a sliding window turns the spiky importance signal into
-contiguous *regions*, which is what a domain expert actually wants to act on. The retained bumps
-sit over the same signal-bearing intervals as before, but the windowed view suppresses isolated
-single-point spikes so the selected domain is robust to pixel-level noise.
+The shaded spans are the intervals `domain_selection` actually selects, drawn over the
+same smooth importance curve as before. Two of the three line up with the true signal
+regions near $t=0.3$ and $t=0.7$; the third is a narrow band at the right edge of the
+domain ($t\approx0.92$–$1.0$) that does not correspond to any signal — a reminder to
+check the selected intervals against a known-good reference rather than trust them by
+construction. (The function's own `pointwise_importance` return key is a separate,
+noisier per-point score used internally to build these intervals; it is not a smoothed
+version of `pointwise_importance()` and is not what is plotted here.)
 
 !!! note "`threshold=0.0` is rejected"
     `domain_selection` requires a strictly positive `threshold`; passing `0.0` raises a
@@ -589,6 +621,7 @@ ax.set(title=f"SHAP contributions for observation {obs} "
              f"(base = {shap['base_value']:.3f})",
        xlabel="SHAP value")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Blue bars pushed the prediction above the base value, orange pulled it below; they sum to the
@@ -630,18 +663,29 @@ attr = np.asarray(lime["attributions"])
 labels = [f"PC{k+1}" for k in range(len(attr))]
 colors = ["#4a90d9" if v > 0 else "#d55e00" for v in attr]
 
+# `attributions` are the surrogate's regression coefficients (slopes), not
+# per-observation contributions coef * (score - mean) like SHAP -- for this
+# linear model they equal fregre_lm's own `coefficients` exactly, since the
+# local surrogate reproduces it. They are comparable across observations as
+# sensitivities, but not directly summable into "this observation's deviation
+# from the mean" the way SHAP values are.
 f, ax = fig()
 ax.barh(labels, attr, color=colors, alpha=0.85)
 ax.axvline(0, color="#6c757d", lw=1)
-ax.set(title=f"LIME attributions for obs 0 (local R² = {lime['local_r_squared']:.3f})",
-       xlabel="local attribution")
+ax.set(title=f"LIME local coefficients for obs 0 (local R² = {lime['local_r_squared']:.3f})",
+       xlabel="local coefficient (slope)")
 print(render(f))
+print(f"lime attributions: {np.round(attr, 3).tolist()}")
+print("FDARS_FENCE_OK")
 ```
 
-Each bar is one component's signed contribution to this single prediction: blue pushes the
-prediction up, orange pulls it down. The near-perfect local $R^2$ in the title confirms the
-linear surrogate reproduces the model almost exactly around observation 0, so these attributions
-are a faithful per-observation breakdown rather than a rough approximation.
+Each bar is one component's local **slope**, not a SHAP-style signed contribution to this
+single prediction. For a linear model with local $R^2=1$, this surrogate reproduces
+`fregre_lm`'s own coefficients exactly, so the bars are the same numbers regardless of
+which observation you explain — they say "the model responds this strongly to a unit
+change in this score," not "this score pushed *this* prediction up or down by this
+amount." To get a SHAP-comparable, per-observation breakdown, multiply by
+$(\xi_k - \bar\xi_k)$ for the observation in question, or use `fpc_shap_values` directly.
 
 ### Counterfactuals — `counterfactual_regression`
 
@@ -697,7 +741,8 @@ for i in range(n):
     raw[i] = (np.random.randn() * g_lo + np.random.randn() * g_hi
               + np.random.randn() * g_mid
               + 0.5 * np.random.randn() * np.sin(2 * np.pi * t)
-              + 0.05 * np.random.randn(m))
+              + 0.015 * np.random.randn(m))   # small per-point noise so the bump
+                                               # combinations stay visually smooth
 
 pc = prototype_criticism(raw, ncomp=5, n_prototypes=3, n_criticisms=3)
 protos = np.asarray(pc["prototype_indices"])
@@ -713,6 +758,8 @@ ax.plot([], [], color="#d55e00", label="criticism")
 ax.set(title="Prototypes vs. criticisms", xlabel="t", ylabel="X(t)")
 ax.legend()
 print(render(f))
+print(f"prototype indices: {protos.tolist()}  criticism indices: {crits.tolist()}")
+print("FDARS_FENCE_OK")
 ```
 
 The blue prototype curves show the dataset's typical shapes — smooth combinations of the bump
@@ -761,6 +808,7 @@ ax.plot(np.asarray(p["grid_values"]), np.asarray(p["pdp_curve"]),
 ax.set(title="PDP for the logistic model (PC1)",
        xlabel="PC1 score", ylabel="predicted probability")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The curve is the S-shaped effect of PC1 on the predicted class probability.
@@ -825,12 +873,17 @@ ax.set(title=f"Reliability curve (Brier = {cal['brier_score']:.3f})",
        xlabel="predicted probability", ylabel="observed frequency")
 ax.legend(fontsize=8)
 print(render(f))
+print(f"reliability bins (predicted, observed): {np.round(bins, 3).tolist()}")
+print("FDARS_FENCE_OK")
 ```
 
-The model's reliability points (blue) hug the dashed diagonal, so predicted probabilities line
-up with observed frequencies — a well-calibrated classifier whose stated confidence can be taken
-at face value. Deviations above the diagonal would signal under-confidence and points below it
-over-confidence; the low Brier score in the title summarizes this closeness in a single number.
+The model's reliability points (blue) roughly follow the dashed diagonal — four of the
+five bins sit within about 0.05 of it — though the middle bin (predicted $\approx$ 0.51)
+is a clearer outlier at an observed frequency of 0.33, a reminder that 5 bins on a
+120-curve sample leaves each bin's observed frequency fairly noisy. Deviations above the
+diagonal would signal under-confidence and points below it over-confidence; the low Brier
+score in the title summarizes the overall closeness in a single number even though any one
+bin can still miss by a visible margin.
 
 ## Elastic explanations: jfPCA + permutation importance (VEESA)
 

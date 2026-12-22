@@ -85,7 +85,7 @@
 
   <!-- ===== Row 3: LLM narration panel (orange accent) ===== -->
   <rect x="20" y="292" width="680" height="164" rx="12" fill="#fff4ea" stroke="#fd7e14" stroke-width="1.5"/>
-  <text class="lab" x="34" y="312" fill="#fd7e14">LLM — grounded narration only (cannot invent caveats; caveats are Python-authoritative)</text>
+  <text class="lab" x="34" y="305" fill="#fd7e14">LLM — grounded narration only (cannot invent caveats; caveats are Python-authoritative)</text>
 
   <!-- Union grounding box -->
   <rect x="36" y="320" width="200" height="60" rx="8" fill="#f8f9fa" stroke="#f8d7b8" stroke-width="1.2"/>
@@ -116,11 +116,14 @@
 
   <!-- Arrow: caveats → LLM panel -->
   <line x1="360" y1="266" x2="360" y2="290" stroke="#fd7e14" stroke-width="2" marker-end="url(#arrorange)"/>
-  <!-- Label above the arrow -->
-  <text class="sm" x="360" y="284" text-anchor="middle" fill="#fd7e14">caveats computed</text>
+  <!-- Label beside the arrow (not centered on it, so the arrowhead doesn't cross the text) -->
+  <text class="sm" x="348" y="281" text-anchor="end" fill="#fd7e14">caveats computed</text>
 
-  <!-- Arrow: stages list → union grounding -->
-  <line x1="136" y1="266" x2="136" y2="318" stroke="#495057" stroke-width="1.5" marker-end="url(#arrdark)"/>
+  <!-- Arrow: stages list → union grounding (dogleg through the panel's left margin,
+       which is clear of the header text starting at x=34, then below the header's
+       text baseline, so it never crosses "LLM — grounded narration only ...") -->
+  <path d="M136 266 L136 280 L26 280 L26 314 L136 314 L136 320" fill="none"
+        stroke="#495057" stroke-width="1.5" marker-end="url(#arrdark)"/>
 
   <!-- ===== Defs ===== -->
   <defs>

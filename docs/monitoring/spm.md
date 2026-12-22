@@ -54,8 +54,8 @@ from fdars.simulation import simulate
 argvals = np.linspace(0, 1, 80)
 ic  = np.asarray(simulate(120, argvals, n_basis=6, seed=7))       # Phase I baseline
 ok  = np.asarray(simulate(24,  argvals, n_basis=6, seed=21))      # in-control Phase II
-amp = np.asarray(simulate(3,   argvals, n_basis=6, seed=33)) * 3.0            # amplitude fault
-osc = np.asarray(simulate(3,   argvals, n_basis=6, seed=41)) + 3.5 * np.sin(15 * argvals)  # oscillatory fault
+amp = np.asarray(simulate(3,   argvals, n_basis=6, seed=12)) * 1.8            # amplitude fault
+osc = np.asarray(simulate(3,   argvals, n_basis=6, seed=41)) + 3.0 * np.sin(2 * np.pi * 25 * argvals)  # oscillatory fault (genuinely high-frequency)
 
 f, ax = fig()
 ax.plot(argvals, ic.T, color="#6c757d", lw=0.6, alpha=0.35)
@@ -69,6 +69,7 @@ ax.legend(seen.values(), seen.keys(), loc="upper right")
 ax.set(title="Phase I baseline (grey) and Phase II stream with injected faults",
        xlabel="t", ylabel="x(t)")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The **amplitude fault** (orange) stays the same *shape* as the reference cloud but is scaled up, so it lives inside the FPC subspace and will surface on the $T^2$ chart. The **oscillatory fault** (red) adds high-frequency wiggle the low-rank model cannot represent; it barely shifts the scores yet leaves a large reconstruction residual, so it will surface on the SPE chart instead. This is exactly why the two statistics are charted together.
@@ -127,6 +128,7 @@ print("eigenvalues:", np.round(eig, 3))
 print("cumulative_variance (95%):", select_ncomp(eig, "cumulative_variance", 0.95))
 print("kaiser (eig > mean)      :", select_ncomp(eig, "kaiser"))
 print("elbow (scree bend)       :", select_ncomp(eig, "elbow"))
+print("FDARS_FENCE_OK")
 ```
 
 The three rules need not agree, and that disagreement is informative: here the eigenvalues decay quickly, so the elbow and Kaiser rules keep a lean model while the 95%-variance rule holds a couple more components to mop up residual signal. Read them as a bracket -- pick within the range they span rather than trusting any single number.
@@ -158,6 +160,7 @@ ax2.set_ylabel("cumulative variance")
 ax2.legend(loc="center right")
 ax.set_title(f"Scree plot — the 95% rule keeps K={kc} components")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Most of the variance (about 80%) is packed into the first three modes, so a compact model captures the dominant in-control behaviour and the SPE chart is left to police everything the model *cannot* explain.
@@ -252,6 +255,7 @@ p2 = spm_monitor(mean=p1["mean"], loadings=p1["loadings"], weights=p1["weights"]
                  spe_limit=p1["spe_limit"], new_data=new, argvals=argvals)
 print("scores shape           :", scores.shape)
 print("max |manual - monitor| :", np.max(np.abs(t2_manual - np.asarray(p2["t2"]))))
+print("FDARS_FENCE_OK")
 ```
 
 The $T^2$ statistic itself is just a Mahalanobis distance in score space,
@@ -345,8 +349,8 @@ p1 = spm_phase1(fd_ic.data, fd_ic.argvals, ncomp=4, alpha=0.01)
 
 # Phase II: 24 in-control + 3 amplitude + 3 oscillatory faults
 ok  = np.asarray(simulate(24, argvals, n_basis=6, seed=21))
-amp = np.asarray(simulate(3,  argvals, n_basis=6, seed=33)) * 3.0
-osc = np.asarray(simulate(3,  argvals, n_basis=6, seed=41)) + 3.5 * np.sin(15 * argvals)
+amp = np.asarray(simulate(3,  argvals, n_basis=6, seed=12)) * 1.8
+osc = np.asarray(simulate(3,  argvals, n_basis=6, seed=41)) + 3.0 * np.sin(2 * np.pi * 25 * argvals)
 fd_new = Fdata(np.vstack([ok, amp, osc]), argvals=argvals)
 
 p2 = spm_monitor(
@@ -358,6 +362,9 @@ p2 = spm_monitor(
 obs = np.arange(1, len(fd_new) + 1)
 t2, spe = np.asarray(p2["t2"]), np.asarray(p2["spe"])
 t2_alarm, spe_alarm = np.asarray(p2["t2_alarm"]), np.asarray(p2["spe_alarm"])
+amp_idx, osc_idx = slice(24, 27), slice(27, 30)
+assert t2_alarm[amp_idx].all() and not spe_alarm[amp_idx].any(), "amplitude faults should trip only T2"
+assert spe_alarm[osc_idx].all() and not t2_alarm[osc_idx].any(), "oscillatory faults should trip only SPE"
 
 f, (ax1, ax2) = plt.subplots(2, 1, figsize=(7.5, 5.2), sharex=True)
 for ax, stat, alarm, lim, name in [
@@ -374,6 +381,7 @@ ax1.legend(loc="upper left", ncol=3)
 ax2.set_xlabel("observation index")
 f.suptitle("FPCA-based control charts (Phase II)", y=0.98)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The two charts are complementary detectors. The first 24 observations sit comfortably under both limits; the amplitude faults spike the top ($T^2$) chart because their inflated scores are large Mahalanobis distances, while the oscillatory faults spike the bottom (SPE) chart because their unmodelled wiggle lands in the residual. Neither chart alone would have caught both fault families -- the reason functional SPM always reads $T^2$ and SPE side by side.
@@ -425,6 +433,7 @@ ax.set(xlabel="mean shift along PC1 (× standard deviation)",
        title="Detection speed vs. fault size")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The curve is the chart's operating characteristic. At zero shift the ARL matches the design
@@ -456,15 +465,29 @@ p2 = spm_monitor(mean=p1["mean"], loadings=p1["loadings"], weights=p1["weights"]
                  spe_limit=p1["spe_limit"], new_data=seq, argvals=argvals)
 
 obs = np.arange(1, 41)
+raw_t2, ew_t2 = np.asarray(p2["t2"]), np.asarray(ew["t2"])
+raw_limit, ew_limit = float(p1["t2_limit"]), float(ew["t2_limit"])
+raw_alarm_at = int(obs[raw_t2 > raw_limit][0])
+ew_alarm_at = int(obs[ew_t2 > ew_limit][0])
+assert ew_alarm_at < raw_alarm_at, "EWMA should alarm before the raw chart on this slow drift"
+
 f, ax = fig()
-ax.plot(obs, np.asarray(p2["t2"]),  color="#c7cbe0", lw=1, marker="o", ms=3, label="raw $T^2$")
-ax.plot(obs, np.asarray(ew["t2"]), color="#3f51b5", lw=1.6, marker="o", ms=3,
+ax.plot(obs, raw_t2,  color="#c7cbe0", lw=1, marker="o", ms=3, label="raw $T^2$")
+ax.plot(obs, ew_t2, color="#3f51b5", lw=1.6, marker="o", ms=3,
         label="EWMA $T^2$ (λ=0.2)")
-ax.axhline(float(ew["t2_limit"]), color="#e8710a", ls="--", lw=1.2, label="EWMA limit")
+# both charts share the same control limit here (spm_ewma does not rescale
+# it for the EWMA's reduced variance), so one line serves both series
+ax.axhline(raw_limit, color="#e8710a", ls="--", lw=1.2, label="control limit (shared)")
+ax.scatter([ew_alarm_at], [ew_t2[ew_alarm_at - 1]], s=60, facecolors="none",
+           edgecolors="#3f51b5", lw=1.6, zorder=4, label=f"EWMA alarm (obs {ew_alarm_at})")
+ax.scatter([raw_alarm_at], [raw_t2[raw_alarm_at - 1]], s=60, facecolors="none",
+           edgecolors="#6c757d", lw=1.6, zorder=4, label=f"raw alarm (obs {raw_alarm_at})")
 ax.set(xlabel="observation index", ylabel="$T^2$",
-       title="EWMA reacts to a slow drift sooner than the raw chart")
-ax.legend(loc="upper left")
+       title=f"EWMA alarms at obs {ew_alarm_at}, {raw_alarm_at - ew_alarm_at} observations "
+             "before the raw chart")
+ax.legend(loc="upper left", fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Smoothing trades a little detection speed on large sudden shifts for a large gain on gradual

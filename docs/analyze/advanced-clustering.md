@@ -97,20 +97,27 @@ from docs_fig import fig, render
 from fdars.clustering import dbscan_fd
 
 rng = np.random.default_rng(42)
-n, m = 25, 40
+m = 40
 t = np.linspace(0, 1, m)
-X = np.vstack([
+# Two tight groups plus 3 genuine outlier curves (far from both groups and from
+# each other), so the k-NN distance plot shows a real elbow instead of a smooth ramp.
+X_core = np.vstack([
     np.array([np.sin(2 * np.pi * t + rng.uniform(-0.2, 0.2)) for _ in range(13)]),
     np.array([np.cos(2 * np.pi * t + rng.uniform(-0.2, 0.2)) for _ in range(12)]),
 ])
+X_noise = rng.normal(0, 1.5, size=(3, m)) + rng.uniform(-3, 3, size=(3, 1))
+X = np.vstack([X_core, X_noise])
+n = X.shape[0]
 
 db = dbscan_fd(X, t, eps=0.5, min_points=3)
 dist = np.asarray(db["distances"])
+assert db["n_clusters"] == 2 and db["n_noise"] == 3
 
 # k-distance elbow for min_points=3: column 0 is the self-distance (0.0), so the
 # 3rd nearest neighbour is column 3. Sort each row, take column 3, then sort globally.
 knn_dist = np.sort(dist, axis=1)[:, 3]
 knn_sorted = np.sort(knn_dist)
+assert knn_sorted[-4] < 0.5 < knn_sorted[-3]  # eps=0.5 sits in the elbow gap
 
 f, ax = fig(figsize=(7.0, 3.6))
 ax.plot(knn_sorted, color="#3f51b5", lw=1.8)
@@ -171,9 +178,12 @@ from fdars.clustering import dbscan_fd, kcfc_cluster
 rng = np.random.default_rng(42)
 n, m = 25, 40
 t = np.linspace(0, 1, m)
+# Measurement noise (sd=0.15) is added so the reconstruction-error gap below is a
+# real diagnostic rather than a degenerate 0.0000 vs 0.0000 (noise-free sin/cos
+# curves lie exactly in a 2-D basis and are reconstructed perfectly by either cluster).
 X = np.vstack([
-    np.array([np.sin(2 * np.pi * t + rng.uniform(-0.2, 0.2)) for _ in range(13)]),
-    np.array([np.cos(2 * np.pi * t + rng.uniform(-0.2, 0.2)) for _ in range(12)]),
+    np.array([np.sin(2 * np.pi * t + rng.uniform(-0.2, 0.2)) + rng.normal(0, 0.15, m) for _ in range(13)]),
+    np.array([np.cos(2 * np.pi * t + rng.uniform(-0.2, 0.2)) + rng.normal(0, 0.15, m) for _ in range(12)]),
 ])
 
 db  = dbscan_fd(X, t, eps=0.5, min_points=3)
@@ -185,6 +195,7 @@ labels = np.asarray(kfc["cluster"])
 # reconstruction_errors[i, assigned_cluster] is the minimum — confidence check
 assigned_err = recon[np.arange(n), labels]
 other_err    = recon[np.arange(n), 1 - labels]
+assert assigned_err.mean() < 0.1 * other_err.mean()  # clear confidence gap
 
 print(f"dbscan n_clusters: {db['n_clusters']}  n_noise: {db['n_noise']}")
 print(f"kcfc cluster shape: {labels.shape}  converged: {kfc['converged']}")

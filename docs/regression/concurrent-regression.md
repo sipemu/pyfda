@@ -72,24 +72,47 @@ from docs_fig import fig, render, fast
 import fdars.regression as reg
 
 rng = np.random.default_rng(0)
-n, m = 20, 50
+n, m = 30, 50
 t = np.linspace(0, 1, m)
-# Two synthetic predictor curves + a response
-x1 = np.array([np.sin(2 * np.pi * t) + rng.normal(0, 0.1, m) for _ in range(n)])
-x2 = np.array([np.cos(2 * np.pi * t) + rng.normal(0, 0.1, m) for _ in range(n)])
-y  = x1 * np.sin(2 * np.pi * t) + x2 * 0.5 + rng.normal(0, 0.05, (n, m))
 
-res = reg.concurrent_regression([x1, x2], y, t)
+# Predictors need between-subject variation (not just a shared shape + noise):
+# if every subject's x1(t) were the same sin curve, x1 would be nearly collinear
+# with the time-varying intercept at each t and the model could not identify
+# beta1(t) from beta0(t). Random per-subject amplitudes a_i, b_i fix that.
+a_i = rng.normal(1.0, 0.5, n)
+b_i = rng.normal(1.0, 0.5, n)
+x1 = np.array([a_i[i] * np.sin(2 * np.pi * t) + rng.normal(0, 0.05, m) for i in range(n)])
+x2 = np.array([b_i[i] * np.cos(2 * np.pi * t) + rng.normal(0, 0.05, m) for i in range(n)])
+
+beta0_true = 0.3 * np.sin(np.pi * t)
+beta1_true = np.sin(2 * np.pi * t)
+beta2_true = np.full(m, 0.5)
+y = beta0_true + x1 * beta1_true + x2 * beta2_true + rng.normal(0, 0.03, (n, m))
+
+# A smaller-than-default bandwidth is needed at this grid resolution (m=50) to
+# avoid oversmoothing the amplitude of beta(t); bandwidth=0.2 (the default)
+# visibly attenuates the recovered curves here.
+res = reg.concurrent_regression([x1, x2], y, t, bandwidth=0.05)
 beta = np.asarray(res["beta_curve"])  # shape (2, m) — p=2 predictors
+intercept = np.asarray(res["intercept"])
 
 f, ax = fig(figsize=(8.0, 3.8))
+ax.plot(t, beta0_true, color="#6c757d", lw=1.3, ls="--")
+ax.plot(t, beta1_true, color="#6c757d", lw=1.3, ls="--")
+ax.plot(t, beta2_true, color="#6c757d", lw=1.3, ls="--", label="true β (dashed)")
+ax.plot(t, intercept, color="#198754", lw=2.2, label="β₀(t) — intercept")
 ax.plot(t, beta[0], color="#3f51b5", lw=2.2, label="β₁(t) — sin predictor")
 ax.plot(t, beta[1], color="#e8710a", lw=2.2, label="β₂(t) — cos predictor")
-ax.set(title="Concurrent regression — estimated coefficient curves",
+ax.set(title="Concurrent regression — estimated vs true coefficient curves",
        xlabel="t", ylabel="β(t)")
-ax.legend(fontsize=9)
+ax.legend(fontsize=8)
 print(render(f))
 print(f"beta_curve shape: {beta.shape}  (p=2 predictors × m={m} grid points)")
+corr1 = np.corrcoef(beta[0], beta1_true)[0, 1]
+print(f"corr(beta1_hat, beta1_true) = {corr1:.4f}")
+print(f"beta2_hat mean = {beta[1].mean():.4f}  (true = 0.5)")
+assert corr1 > 0.95
+assert abs(beta[1].mean() - 0.5) < 0.05
 print("FDARS_FENCE_OK")
 ```
 
@@ -175,7 +198,7 @@ n_train = n - 4
 x_train, y_train = x1[:n_train], y[:n_train]
 x_val,   y_val   = x1[n_train:], y[n_train:]
 
-candidates = [0.05, 0.10, 0.20, 0.35, 0.50]
+candidates = [0.02, 0.03, 0.05, 0.10, 0.20, 0.35, 0.50]
 mse_scores = []
 for bw in candidates:
     res = concurrent_regression([x_train], y_train, t, bandwidth=bw)
@@ -190,6 +213,7 @@ best_bw = candidates[int(np.argmin(mse_scores))]
 print(f"Candidate bandwidths: {candidates}")
 print(f"Validation MSE:       {[round(v, 5) for v in mse_scores]}")
 print(f"Best bandwidth:       {best_bw}")
+assert best_bw not in (candidates[0], candidates[-1])  # optimum is interior, not a grid edge
 print("FDARS_FENCE_OK")
 ```
 

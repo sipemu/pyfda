@@ -84,9 +84,9 @@
   <rect x="322" y="150" width="130" height="90" rx="6" fill="#F0FAF0" stroke="#2E8B57" stroke-width="1.2"/>
   <text class="lab" x="387" y="166" text-anchor="middle" font-size="11.2" style="fill:#2E8B57">Periodic</text>
   <text class="sm" x="387" y="178" text-anchor="middle" font-size="8.8" style="fill:#888">period p, length &#8467;</text>
-  <!-- Repeating kernel shape -->
-  <path d="M332 216 Q342 210 352 198 Q362 186 372 182 Q382 180 387 180 Q392 180 402 182 Q412 186 422 198 Q432 210 442 216" stroke="#2E8B57" stroke-width="1.2" fill="none"/>
-  <path d="M332 228 Q342 224 352 216 Q362 206 372 202 Q382 200 387 200 Q392 200 402 202 Q412 206 422 216 Q432 224 442 228" stroke="#2E8B57" stroke-width="0.8" fill="none" opacity="0.5"/>
+  <!-- Repeating kernel shape: C(|s-t|) oscillates with several peaks, unlike the
+       single-bump Gaussian/Matern kernels above -->
+  <path d="M332 204 Q341 180 350 204 Q359 228 368 204 Q377 180 386 204 Q395 228 404 204 Q413 180 422 204 Q431 228 440 204" stroke="#2E8B57" stroke-width="1.5" fill="none"/>
   <text class="sm" x="387" y="236" text-anchor="middle" font-size="8.8" style="fill:#888">Repeating correlation</text>
 
   <!-- Arrow -->

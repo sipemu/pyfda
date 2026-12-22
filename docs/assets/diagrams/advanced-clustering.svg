@@ -38,16 +38,16 @@
   <!-- ===== DBSCAN-FD panel ===== -->
   <rect x="192" y="64" width="230" height="130" rx="10" fill="#f8f9fa" stroke="#ced4da" stroke-width="1.5"/>
   <text class="lab" x="307" y="84" text-anchor="middle" fill="#1a1a2e">DBSCAN-FD</text>
-  <text class="mono" x="307" y="102" text-anchor="middle" fill="#6c757d">dbscan_fd(X, t, eps, min_points)</text>
+  <text class="mono" x="307" y="100" text-anchor="middle" font-size="10" fill="#6c757d">dbscan_fd(X, t, eps, min_points)</text>
   <!-- cluster 1 curves indigo -->
-  <path d="M204 150 Q240 120 280 125 Q320 130 416 155" stroke="#3f51b5" stroke-width="2.0" fill="none"/>
-  <path d="M204 162 Q240 132 280 137 Q320 142 416 167" stroke="#3f51b5" stroke-width="1.6" fill="none" opacity="0.7"/>
+  <path d="M204 155 Q240 128 280 133 Q320 138 416 160" stroke="#3f51b5" stroke-width="2.0" fill="none"/>
+  <path d="M204 166 Q240 138 280 143 Q320 148 416 171" stroke="#3f51b5" stroke-width="1.6" fill="none" opacity="0.7"/>
   <!-- cluster 2 curves orange -->
-  <path d="M204 145 Q250 170 290 178 Q330 172 416 148" stroke="#e8710a" stroke-width="2.0" fill="none"/>
+  <path d="M204 150 Q250 172 290 179 Q330 173 400 152" stroke="#e8710a" stroke-width="2.0" fill="none"/>
   <!-- noise point red, labelled -1 -->
-  <circle cx="380" cy="95" r="5" fill="#dc3545" opacity="0.8"/>
-  <text class="sm" x="393" y="99" fill="#dc3545">−1 noise</text>
-  <text class="sm" x="307" y="184" text-anchor="middle">No k needed · arbitrary shape · label −1 = noise</text>
+  <circle cx="404" cy="115" r="5" fill="#dc3545" opacity="0.8"/>
+  <text class="sm" x="404" y="130" text-anchor="middle" font-size="9.5" fill="#dc3545">−1 noise</text>
+  <text class="sm" x="307" y="184" text-anchor="middle" font-size="10">No k needed · arbitrary shape · label −1 = noise</text>
 
   <!-- ===== KCFC panel ===== -->
   <rect x="192" y="208" width="230" height="130" rx="10" fill="#fff4ea" stroke="#fd7e14" stroke-width="1.5"/>
@@ -59,21 +59,21 @@
   <!-- cluster 2 with its own PC line -->
   <path d="M204 285 Q250 308 290 314 Q330 308 416 285" stroke="#198754" stroke-width="2.0" fill="none"/>
   <path d="M204 278 Q250 302 290 308 Q330 302 416 278" stroke="#198754" stroke-width="1.4" fill="none" opacity="0.6"/>
-  <text class="sm" x="307" y="328" text-anchor="middle">Per-cluster FPCA · different variability structures</text>
+  <text class="sm" x="307" y="328" text-anchor="middle" font-size="10">Separate FPCA basis per cluster</text>
 
   <!-- ===== FunFEM panel ===== -->
   <rect x="192" y="354" width="230" height="66" rx="10" fill="#f8f9fa" stroke="#ced4da" stroke-width="1.5"/>
   <text class="lab" x="307" y="374" text-anchor="middle" fill="#1a1a2e">FunFEM</text>
   <text class="mono" x="307" y="392" text-anchor="middle" fill="#6c757d">funfem_cluster(X, t, k)</text>
-  <text class="sm" x="307" y="410" text-anchor="middle">Model-based · discriminative subspace · EM fitting</text>
+  <text class="sm" x="307" y="410" text-anchor="middle" font-size="10">EM-fit discriminative subspace</text>
 
   <!-- ===== Align-and-Cluster panel ===== -->
-  <rect x="192" y="430" width="230" height="38" rx="10" fill="#f8f9fa" stroke="#ced4da" stroke-width="1.5"/>
-  <text class="lab" x="307" y="450" text-anchor="middle" fill="#1a1a2e">Align-and-Cluster</text>
-  <text class="mono" x="307" y="462" text-anchor="middle" fill="#6c757d">align_cluster_fd(X, t, k)</text>
+  <rect x="192" y="430" width="230" height="44" rx="10" fill="#f8f9fa" stroke="#ced4da" stroke-width="1.5"/>
+  <text class="lab" x="307" y="449" text-anchor="middle" fill="#1a1a2e">Align-and-Cluster</text>
+  <text class="mono" x="307" y="465" text-anchor="middle" font-size="11" fill="#6c757d">align_cluster_fd(X, t, k)</text>
 
   <!-- ===== Output panel ===== -->
-  <rect x="448" y="64" width="256" height="404" rx="10" fill="#f8f9fa" stroke="#ced4da" stroke-width="1.5"/>
+  <rect x="448" y="64" width="256" height="410" rx="10" fill="#f8f9fa" stroke="#ced4da" stroke-width="1.5"/>
   <text class="lab" x="576" y="84" text-anchor="middle" fill="#1a1a2e">Output Structure</text>
 
   <!-- DBSCAN output -->

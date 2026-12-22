@@ -49,7 +49,7 @@
   <!-- ===== Clusterers panel ===== -->
   <rect x="144" y="56" width="192" height="110" rx="10" fill="#f0fbf4" stroke="#198754" stroke-width="1.5"/>
   <text class="lab" x="240" y="74" text-anchor="middle" fill="#198754">ClusterMixin (3)</text>
-  <text class="sm" x="240" y="89" text-anchor="middle">fit_predict(X) → integer cluster labels</text>
+  <text class="sm" x="240" y="89" text-anchor="middle">fit_predict(X) → cluster labels</text>
   <text class="mono" x="240" y="106" text-anchor="middle" fill="#1a1a2e">FunctionalKMeans</text>
   <text class="sm" x="240" y="120" text-anchor="middle">k-means on functional distance</text>
   <line x1="164" y1="127" x2="326" y2="127" stroke="#c3e6cb" stroke-width="1" stroke-dasharray="3 2"/>
@@ -76,19 +76,20 @@
   <text class="sm" x="240" y="257" text-anchor="middle">subset-invariant by construction</text>
 
   <!-- ===== Surrogate detectors panel (neutral) ===== -->
-  <rect x="356" y="174" width="168" height="98" rx="8" fill="#f8f9fa" stroke="#ced4da" stroke-width="1.5"/>
+  <rect x="356" y="174" width="168" height="118" rx="8" fill="#f8f9fa" stroke="#ced4da" stroke-width="1.5"/>
   <text class="lab" x="440" y="192" text-anchor="middle" fill="#495057">Surrogate-Scored (5)</text>
   <text class="sm" x="440" y="207" text-anchor="middle">score_samples: MBD proxy</text>
-  <text class="mono" x="440" y="222" text-anchor="middle" fill="#1a1a2e" font-size="10">LRTOutlierDetector</text>
-  <text class="mono" x="440" y="235" text-anchor="middle" fill="#1a1a2e" font-size="10">OutliergramDetector</text>
-  <text class="mono" x="440" y="248" text-anchor="middle" fill="#1a1a2e" font-size="10">TVDMSSDetector</text>
-  <text class="mono" x="440" y="261" text-anchor="middle" fill="#1a1a2e" font-size="10">MUODDetector · DepthgramDetector</text>
+  <text class="mono" x="440" y="221" text-anchor="middle" fill="#1a1a2e" font-size="10">LRTOutlierDetector</text>
+  <text class="mono" x="440" y="234" text-anchor="middle" fill="#1a1a2e" font-size="10">OutliergramDetector</text>
+  <text class="mono" x="440" y="247" text-anchor="middle" fill="#1a1a2e" font-size="10">TVDMSSDetector</text>
+  <text class="mono" x="440" y="260" text-anchor="middle" fill="#1a1a2e" font-size="10">MUODDetector</text>
+  <text class="mono" x="440" y="273" text-anchor="middle" fill="#1a1a2e" font-size="10">DepthgramDetector</text>
 
   <!-- Method-faithful arrow → inlier/outlier output -->
   <line x1="336" y1="225" x2="354" y2="225" stroke="#fd7e14" stroke-width="2" marker-end="url(#arr-co-org)"/>
 
   <!-- Surrogate arrow → same output -->
-  <line x1="524" y1="231" x2="542" y2="231" stroke="#495057" stroke-width="2" marker-end="url(#arr-co)"/>
+  <line x1="524" y1="233" x2="542" y2="233" stroke="#495057" stroke-width="2" marker-end="url(#arr-co)"/>
 
   <!-- Inlier/outlier output panel -->
   <rect x="544" y="166" width="164" height="116" rx="8" fill="#f8f9fa" stroke="#ced4da" stroke-width="1.5"/>

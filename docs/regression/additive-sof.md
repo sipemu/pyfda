@@ -108,14 +108,20 @@ from fdars.scalar_on_function import fam
 rng = np.random.default_rng(42)
 n, m = 25, 30
 t = np.linspace(0, 1, m)
-data = np.array([np.sin(2 * np.pi * t + rng.uniform(0, 0.5)) for _ in range(n)])
-y = np.array([np.trapezoid(data[i] ** 2, t) + 0.1 * rng.standard_normal() for i in range(n)])
+# Vary amplitude (not just phase) so the response can depend on the curve:
+# a fixed-amplitude sine integrated over a full period has constant energy
+# regardless of phase, which would make y independent of the predictor.
+amp = rng.uniform(0.5, 2.0, n)
+phase = rng.uniform(0, 0.5, n)
+data = np.array([amp[i] * np.sin(2 * np.pi * t + phase[i]) for i in range(n)])
+y = amp ** 2 + 0.1 * rng.standard_normal(n)
 
-result = fam(data, y, t, ncomp=3, bandwidth=0.5)
+result = fam(data, y, t, ncomp=3, bandwidth=0.0)  # 0.0 = auto bandwidth via GCV
 print(f"ncomp used:      {result['ncomp']}")
 print(f"r_squared:       {result['r_squared']:.4f}")
 print(f"fitted shape:    {np.asarray(result['fitted_values']).shape}")
 print(f"bandwidths:      {np.round(np.asarray(result['bandwidths']), 3)}")
+assert result["r_squared"] > 0.9
 print("FDARS_FENCE_OK")
 ```
 
@@ -190,11 +196,13 @@ result = fregre_gkam(predictors, y, argvals_list,
 | `r_squared` | `float` | Global R² |
 
 !!! tip "GKAM backfitting convergence"
-    Always check `result['converged']` after calling `fregre_gkam`. If `converged` is
-    `False`, try increasing `max_iter` (default 50) or loosening `epsilon` (default
-    1e-6). The number of iterations performed is in `result['iterations']`. With many
-    predictors, backfitting may be slow — reduce `max_iter` during exploration and then
-    confirm convergence with the full budget.
+    Always check `result['converged']` after calling `fregre_gkam`. The default
+    `epsilon=1e-6` is tight for grid-based kernel backfitting: the fit can stabilize
+    (R² and the partial effects stop changing) well before the per-iteration change
+    drops below `1e-6`, so `converged` can read `False` even on a good fit — check
+    whether `r_squared` has stopped moving across iterations rather than trusting
+    `converged` alone, and loosen `epsilon` (e.g. `1e-3`) if you want the flag to
+    reflect that. The number of iterations performed is in `result['iterations']`.
 
 ```python exec="1" source="above"
 import numpy as np
@@ -204,20 +212,23 @@ rng = np.random.default_rng(7)
 n, m = 25, 20
 t = np.linspace(0, 1, m)
 
-# Two functional predictors
-x1 = np.array([np.sin(2 * np.pi * t + rng.uniform(0, 0.3)) for _ in range(n)])
-x2 = np.array([np.cos(np.pi * t + rng.uniform(0, 0.5)) for _ in range(n)])
-y = (np.array([np.trapezoid(x1[i], t) for i in range(n)])
-     + 0.5 * np.array([np.trapezoid(x2[i] ** 2, t) for i in range(n)])
-     + 0.1 * rng.standard_normal(n))
+# Two functional predictors, each with between-subject amplitude variation so the
+# response actually depends on the curves (a shared shape plus noise would not).
+a1 = rng.uniform(0.5, 2.0, n)
+a2 = rng.uniform(0.5, 2.0, n)
+x1 = np.array([a1[i] * np.sin(2 * np.pi * t + rng.uniform(0, 0.3)) for i in range(n)])
+x2 = np.array([a2[i] * np.cos(np.pi * t + rng.uniform(0, 0.5)) for i in range(n)])
+y = a1 + 0.5 * a2 ** 2 + 0.1 * rng.standard_normal(n)
 
-result = fregre_gkam([x1, x2], y, [t, t], bandwidth=0.3, max_iter=50)
+result = fregre_gkam([x1, x2], y, [t, t], bandwidth=0.3, max_iter=50, epsilon=1e-3)
 
 print(f"converged:    {result['converged']}")
 print(f"iterations:   {result['iterations']}")
 print(f"r_squared:    {result['r_squared']:.4f}")
 print(f"bandwidths:   {np.round(np.asarray(result['bandwidths']), 3)}")
 print(f"n_components: {len(result['component_fits'])}")
+assert result["converged"]
+assert result["r_squared"] > 0.7
 print("FDARS_FENCE_OK")
 ```
 
@@ -268,7 +279,7 @@ sel = variable_selection(predictors, y, argvals_list,
 | `converged` | `bool` | Whether the optimization converged |
 
 Supported penalties: `"group_lasso"` and `"ls"` only. Penalties `"group_mcp"` and
-`"group_scad"` raise `ValueError` (not yet implemented in fdars-core 0.48).
+`"group_scad"` raise `ValueError` (not yet implemented in fdars-core 0.49.1).
 
 ---
 
@@ -319,14 +330,17 @@ from fdars.scalar_on_function import model_selection_ncomp
 rng = np.random.default_rng(42)
 n, m = 30, 30
 t = np.linspace(0, 1, m)
-data = np.array([np.sin(2 * np.pi * t + rng.uniform(0, 0.5)) for _ in range(n)])
-y = np.array([np.trapezoid(data[i] ** 2, t) + 0.1 * rng.standard_normal() for i in range(n)])
+amp = rng.uniform(0.5, 2.0, n)
+phase = rng.uniform(0, 0.5, n)
+data = np.array([amp[i] * np.sin(2 * np.pi * t + phase[i]) for i in range(n)])
+y = amp ** 2 + 0.1 * rng.standard_normal(n)
 
 ms = model_selection_ncomp(data, y, max_comp=8, criterion="gcv")
 print(f"best_ncomp (GCV): {ms['best_ncomp']}")
 print("ncomp | AIC    | BIC    | GCV")
 for row in ms["criteria"]:
     print(f"  {row[0]:2d}  | {row[1]:.4f} | {row[2]:.4f} | {row[3]:.4f}")
+assert ms["best_ncomp"] >= 1
 print("FDARS_FENCE_OK")
 ```
 
@@ -372,46 +386,62 @@ With `lambda_=0.0` (default), the function searches a grid of 20 lambda values
 
 ## 8. Figure: Partial-Effect Curves from FAM
 
+The predictor curves below have random amplitude *and* random phase; the response is the
+squared amplitude plus noise, so it depends on the curves only through amplitude — a
+non-linear (quadratic) function of the leading FPC score, which is what FAM is supposed to
+recover. We plot `component_fits[k]` against the matching column of
+`fdars.regression.fpca(...)["scores"]` (sorted along the score axis), per the guidance in
+[Result Interpretation](#7-result-interpretation) above.
+
 ```python exec="1" html="1" source="above"
 import numpy as np
 from docs_fig import fig, render
 from fdars.scalar_on_function import fam
+from fdars.regression import fpca
 
 rng = np.random.default_rng(42)
 n, m = 30, 40
 t = np.linspace(0, 1, m)
 
-# Functional predictor: sine waves with random phase
-data = np.array([np.sin(2 * np.pi * t + rng.uniform(0, 0.8)) for _ in range(n)])
-# Response: nonlinear in the L2 norm of the curve
-y = np.array([np.trapezoid(data[i] ** 2, t) + 0.05 * rng.standard_normal() for i in range(n)])
+# Functional predictor: sine waves with random amplitude AND random phase.
+# Amplitude varies between subjects so the response can depend on the curve —
+# a fixed-amplitude sine integrated over a full period has the same energy
+# regardless of phase, which would leave y independent of the predictor.
+amp = rng.uniform(0.5, 2.0, n)
+phase = rng.uniform(0, 0.8, n)
+data = np.array([amp[i] * np.sin(2 * np.pi * t + phase[i]) for i in range(n)])
+# Response: quadratic in amplitude (energy-like), not in the raw FPC score
+y = amp ** 2 + 0.05 * rng.standard_normal(n)
 
-result = fam(data, y, t, ncomp=3, bandwidth=0.5)
-
-# Plot partial-effect contributions (component_fits) for the first 3 FPCs
-# sorted by the FPC scores to reveal the smooth function shape
-
-# Compute FPC scores to sort along x-axis
-cfs = result["component_fits"]
+result = fam(data, y, t, ncomp=3, bandwidth=0.0)  # 0.0 = auto bandwidth via GCV
 ncomp_used = result["ncomp"]
+cfs = result["component_fits"]
+
+# FPC scores give the x-axis each component_fits[k] is defined over
+scores = fpca(data, t, n_comp=ncomp_used)["scores"]
 
 f, ax = fig()
 colors = ["#3f51b5", "#e8710a", "#198754"]
 for k in range(min(ncomp_used, 3)):
     cf = np.asarray(cfs[k])
-    # Sort by component_fit value to plot the smooth curve cleanly
-    order = np.argsort(cf)
-    label = f"Component {k+1}"
-    ax.plot(np.arange(n)[order] / n, cf[order], color=colors[k], lw=2, label=label)
+    s = scores[:, k]
+    order = np.argsort(s)
+    label = f"Component {k + 1}"
+    ax.plot(s[order], cf[order], color=colors[k], lw=2, marker="o", ms=4, label=label)
 ax.set(
-    title="FAM partial-effect curves per FPCA component",
-    xlabel="Observation rank (sorted by component fit)",
+    title=f"FAM partial-effect curves vs. FPC score (R² = {result['r_squared']:.2f})",
+    xlabel="FPC score",
     ylabel="Partial effect contribution",
 )
 ax.legend()
 print(render(f))
+assert result["r_squared"] > 0.9
 print("FDARS_FENCE_OK")
 ```
+
+Component 1's partial effect rises steeply with its FPC score — the score tracks amplitude
+almost exactly here (correlation ≈ 0.997) — while components 2 and 3 stay close to flat,
+contributing little once the dominant amplitude effect is captured.
 
 ---
 
@@ -419,7 +449,7 @@ print("FDARS_FENCE_OK")
 
 !!! note "Methods available in the R package but not (yet) in Python"
     The `"group_mcp"` and `"group_scad"` penalty options for `variable_selection`
-    are not yet implemented in fdars-core 0.48 — passing them raises `ValueError`.
+    are not yet implemented in fdars-core 0.49.1 — passing them raises `ValueError`.
     Only `"group_lasso"` and `"ls"` are supported.
 
 ---

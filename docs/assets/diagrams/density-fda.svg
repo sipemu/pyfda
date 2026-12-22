@@ -28,7 +28,7 @@
 
   <!-- Arrow 1 → normalize -->
   <line x1="184" y1="148" x2="210" y2="148" stroke="#495057" stroke-width="2.0" marker-end="url(#arr-dens)"/>
-  <text class="sm" x="197" y="143" text-anchor="middle">normalize</text>
+  <text class="sm" x="212" y="140" text-anchor="end" font-size="8.5">normalize</text>
 
   <!-- ===== Panel 2: LQD Transform (orange accent) ===== -->
   <rect x="214" y="68" width="168" height="160" rx="10" fill="#fff4ea" stroke="#fd7e14" stroke-width="1.5"/>
@@ -52,14 +52,17 @@
   <rect x="412" y="68" width="292" height="148" rx="10" fill="#f8f9fa" stroke="#ced4da" stroke-width="1.5"/>
   <text class="lab" x="558" y="90" text-anchor="middle" fill="#1a1a2e">FPCA in LQD Space</text>
   <text class="mono" x="558" y="108" text-anchor="middle" fill="#6c757d">lqd_fpca(density_matrix, argvals)</text>
-  <!-- PC1 loadings curve -->
-  <path d="M424 160 Q480 120 558 130 Q636 140 692 165" stroke="#3f51b5" stroke-width="2.4" fill="none"/>
+  <!-- Legend (swatch + label) ABOVE the curves so it never sits on top of them -->
+  <line x1="424" y1="117" x2="440" y2="117" stroke="#3f51b5" stroke-width="2.4"/>
+  <text class="sm" x="444" y="120" font-size="9.5" fill="#3f51b5">PC 1</text>
+  <line x1="480" y1="117" x2="496" y2="117" stroke="#e8710a" stroke-width="1.6"/>
+  <text class="sm" x="500" y="120" font-size="9.5" fill="#e8710a">PC 2</text>
+  <!-- PC1 loadings curve (shifted down from the legend row above) -->
+  <path d="M424 166 Q480 126 558 136 Q636 146 692 171" stroke="#3f51b5" stroke-width="2.4" fill="none"/>
   <!-- PC2 loadings curve -->
-  <path d="M424 180 Q480 165 530 140 Q580 115 692 140" stroke="#e8710a" stroke-width="1.6" fill="none" opacity="0.8"/>
-  <text class="sm" x="428" y="153" fill="#3f51b5">PC 1</text>
-  <text class="sm" x="428" y="176" fill="#e8710a">PC 2</text>
+  <path d="M424 186 Q480 171 530 146 Q580 121 692 146" stroke="#e8710a" stroke-width="1.6" fill="none" opacity="0.8"/>
   <!-- keys -->
-  <text class="sm" x="558" y="198" text-anchor="middle">Returns: scores (n,k) · loadings · fve · ncomp</text>
+  <text class="sm" x="558" y="200" text-anchor="middle">Returns: scores (n,k) · loadings · fve · ncomp</text>
 
   <!-- ===== Panel 4: Wasserstein barycenter (bottom right) ===== -->
   <rect x="412" y="228" width="292" height="148" rx="10" fill="#f8f9fa" stroke="#ced4da" stroke-width="1.5"/>

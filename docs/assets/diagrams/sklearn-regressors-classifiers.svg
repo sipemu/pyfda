@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" fill="none" role="img" aria-label="sklearn Regressors and Classifiers: FPC-Score Predict Pipeline" aria-labelledby="t-skrc d-skrc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 480" fill="none" role="img" aria-label="sklearn Regressors and Classifiers: FPC-Score Predict Pipeline" aria-labelledby="t-skrc d-skrc">
   <title id="t-skrc">sklearn Regressors and Classifiers: FPC-Score Predict Pipeline</title>
   <desc id="d-skrc">Depicts the shared FPC-score predict pipeline. At fit, (n_obs, n_points) training curves are projected to (n_obs, k) FPC scores via the stored FPC basis and a sklearn model is fitted on those scores. At predict, new curves are projected onto the stored FPC basis to produce test scores; the stored sklearn model predicts from those scores — no re-fit, no vstack. Output branches into scalar y-hat from five RegressorMixin estimators (FPCRegressor, PLSRegressor, RobustFPCRegressor, GLMRegressor, NonparametricRegressor) or class labels from six ClassifierMixin estimators (FPCLDAClassifier, FPCQDAClassifier, FPCKNNClassifier, DDClassifier, LogisticFPCClassifier, ElasticMultinomialClassifier).</desc>
   <style>
@@ -47,45 +47,49 @@
   <text class="sm" x="236" y="178" text-anchor="middle" fill="#fd7e14">(n_obs, k) FPC scores</text>
 
   <!-- Arrow: FPC basis → regressor branch -->
-  <line x1="322" y1="95" x2="350" y2="78" stroke="#fd7e14" stroke-width="2" marker-end="url(#arr-rc-org)"/>
+  <line x1="322" y1="92" x2="350" y2="85" stroke="#fd7e14" stroke-width="2" marker-end="url(#arr-rc-org)"/>
 
   <!-- Arrow: FPC basis → classifier branch -->
-  <line x1="322" y1="130" x2="350" y2="198" stroke="#fd7e14" stroke-width="2" marker-end="url(#arr-rc-org)"/>
+  <line x1="322" y1="128" x2="350" y2="300" stroke="#fd7e14" stroke-width="2" marker-end="url(#arr-rc-org)"/>
 
-  <!-- ===== Regressors branch (top, orange: method) ===== -->
-  <rect x="352" y="58" width="196" height="102" rx="10" fill="#fff4ea" stroke="#fd7e14" stroke-width="1.5"/>
-  <text class="lab" x="450" y="77" text-anchor="middle" fill="#fd7e14">RegressorMixin (5)</text>
-  <text class="sm" x="450" y="91" text-anchor="middle">stored sklearn model predicts</text>
-  <text class="mono" x="450" y="107" text-anchor="middle" fill="#1a1a2e" font-size="11">FPCRegressor · PLSRegressor</text>
-  <text class="mono" x="450" y="121" text-anchor="middle" fill="#1a1a2e" font-size="11">RobustFPCRegressor · GLMRegressor</text>
-  <text class="mono" x="450" y="136" text-anchor="middle" fill="#1a1a2e" font-size="11">NonparametricRegressor</text>
-  <text class="sm" x="450" y="152" text-anchor="middle">no re-fit at predict time</text>
+  <!-- ===== Regressors branch (top, orange: method) — one estimator name per line ===== -->
+  <rect x="352" y="58" width="224" height="148" rx="10" fill="#fff4ea" stroke="#fd7e14" stroke-width="1.5"/>
+  <text class="lab" x="464" y="78" text-anchor="middle" fill="#fd7e14">RegressorMixin (5)</text>
+  <text class="sm" x="464" y="94" text-anchor="middle">stored sklearn model predicts</text>
+  <text class="mono" x="464" y="111" text-anchor="middle" fill="#1a1a2e" font-size="11">FPCRegressor</text>
+  <text class="mono" x="464" y="126" text-anchor="middle" fill="#1a1a2e" font-size="11">PLSRegressor</text>
+  <text class="mono" x="464" y="141" text-anchor="middle" fill="#1a1a2e" font-size="11">RobustFPCRegressor</text>
+  <text class="mono" x="464" y="156" text-anchor="middle" fill="#1a1a2e" font-size="11">GLMRegressor</text>
+  <text class="mono" x="464" y="171" text-anchor="middle" fill="#1a1a2e" font-size="11">NonparametricRegressor</text>
+  <text class="sm" x="464" y="190" text-anchor="middle">no re-fit at predict time</text>
 
   <!-- Arrow: regressor → output y-hat -->
-  <line x1="548" y1="100" x2="566" y2="100" stroke="#fd7e14" stroke-width="2" marker-end="url(#arr-rc-org)"/>
+  <line x1="576" y1="132" x2="594" y2="132" stroke="#fd7e14" stroke-width="2" marker-end="url(#arr-rc-org)"/>
 
-  <!-- Regressor output -->
-  <rect x="568" y="68" width="140" height="60" rx="8" fill="#fff4ea" stroke="#fd7e14" stroke-width="1.5"/>
-  <text class="lab" x="638" y="88" text-anchor="middle" fill="#fd7e14">Scalar ŷ</text>
-  <text class="sm" x="638" y="106" text-anchor="middle">continuous prediction</text>
-  <text class="mono" x="638" y="121" text-anchor="middle" fill="#1a1a2e">(n_obs,)</text>
+  <!-- Regressor output (vertically centered on the regressor box) -->
+  <rect x="596" y="96" width="112" height="72" rx="8" fill="#fff4ea" stroke="#fd7e14" stroke-width="1.5"/>
+  <text class="lab" x="652" y="117" text-anchor="middle" fill="#fd7e14">Scalar ŷ</text>
+  <text class="sm" x="652" y="135" text-anchor="middle">continuous</text>
+  <text class="mono" x="652" y="150" text-anchor="middle" fill="#1a1a2e">(n_obs,)</text>
 
-  <!-- ===== Classifiers branch (bottom, orange: method) ===== -->
-  <rect x="352" y="176" width="196" height="112" rx="10" fill="#fff4ea" stroke="#fd7e14" stroke-width="1.5"/>
-  <text class="lab" x="450" y="195" text-anchor="middle" fill="#fd7e14">ClassifierMixin (6)</text>
-  <text class="sm" x="450" y="210" text-anchor="middle">stored sklearn model predicts</text>
-  <text class="mono" x="450" y="225" text-anchor="middle" fill="#1a1a2e" font-size="11">FPCLDAClassifier · FPCQDAClassifier</text>
-  <text class="mono" x="450" y="239" text-anchor="middle" fill="#1a1a2e" font-size="11">FPCKNNClassifier · DDClassifier</text>
-  <text class="mono" x="450" y="253" text-anchor="middle" fill="#1a1a2e" font-size="11">LogisticFPCClassifier</text>
-  <text class="mono" x="450" y="267" text-anchor="middle" fill="#1a1a2e" font-size="11">ElasticMultinomialClassifier</text>
-  <text class="sm" x="450" y="283" text-anchor="middle">no re-fit at predict time</text>
+  <!-- ===== Classifiers branch (bottom, orange: method) — one estimator name per line ===== -->
+  <rect x="352" y="226" width="224" height="172" rx="10" fill="#fff4ea" stroke="#fd7e14" stroke-width="1.5"/>
+  <text class="lab" x="464" y="246" text-anchor="middle" fill="#fd7e14">ClassifierMixin (6)</text>
+  <text class="sm" x="464" y="262" text-anchor="middle">stored sklearn model predicts</text>
+  <text class="mono" x="464" y="279" text-anchor="middle" fill="#1a1a2e" font-size="11">FPCLDAClassifier</text>
+  <text class="mono" x="464" y="294" text-anchor="middle" fill="#1a1a2e" font-size="11">FPCQDAClassifier</text>
+  <text class="mono" x="464" y="309" text-anchor="middle" fill="#1a1a2e" font-size="11">FPCKNNClassifier</text>
+  <text class="mono" x="464" y="324" text-anchor="middle" fill="#1a1a2e" font-size="11">DDClassifier</text>
+  <text class="mono" x="464" y="339" text-anchor="middle" fill="#1a1a2e" font-size="11">LogisticFPCClassifier</text>
+  <text class="mono" x="464" y="354" text-anchor="middle" fill="#1a1a2e" font-size="11">ElasticMultinomialClassifier</text>
+  <text class="sm" x="464" y="373" text-anchor="middle">no re-fit at predict time</text>
 
   <!-- Arrow: classifier → output labels -->
-  <line x1="548" y1="232" x2="566" y2="232" stroke="#fd7e14" stroke-width="2" marker-end="url(#arr-rc-org)"/>
+  <line x1="576" y1="312" x2="594" y2="312" stroke="#fd7e14" stroke-width="2" marker-end="url(#arr-rc-org)"/>
 
-  <!-- Classifier output -->
-  <rect x="568" y="202" width="140" height="60" rx="8" fill="#fff4ea" stroke="#fd7e14" stroke-width="1.5"/>
-  <text class="lab" x="638" y="222" text-anchor="middle" fill="#fd7e14">Class Labels</text>
-  <text class="sm" x="638" y="240" text-anchor="middle">discrete prediction</text>
-  <text class="mono" x="638" y="255" text-anchor="middle" fill="#1a1a2e">(n_obs,)</text>
+  <!-- Classifier output (vertically centered on the classifier box) -->
+  <rect x="596" y="276" width="112" height="72" rx="8" fill="#fff4ea" stroke="#fd7e14" stroke-width="1.5"/>
+  <text class="lab" x="652" y="297" text-anchor="middle" fill="#fd7e14">Class Labels</text>
+  <text class="sm" x="652" y="315" text-anchor="middle">discrete</text>
+  <text class="mono" x="652" y="330" text-anchor="middle" fill="#1a1a2e">(n_obs,)</text>
 </svg>

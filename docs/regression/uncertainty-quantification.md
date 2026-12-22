@@ -42,6 +42,7 @@ ax.set(title="Bootstrap confidence band for the coefficient function",
        xlabel="t", ylabel=r"$\beta(t)$")
 ax.legend(fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Where the band excludes zero, the predictor's contribution at that $t$ is statistically
@@ -157,6 +158,7 @@ ax.set(title="Prediction intervals on held-out curves",
        xlabel="held-out observation (sorted by prediction)", ylabel="y")
 ax.legend(fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Nearly every orange observed value falls inside its blue 95% interval, the visual signature of
@@ -178,28 +180,36 @@ from docs_fig import fig, render
 from fdars.simulation import simulate
 from fdars.explain import prediction_intervals
 
-np.random.seed(0)
+np.random.seed(2)
 t = np.linspace(0, 1, 60)
-X = np.asarray(simulate(n=40, argvals=t, n_basis=6, efun_type="fourier", seed=1))
+# n=150, split 50 fit / 100 held-out: enough held-out curves that the coverage
+# number below is not just "0 or 1 misses out of 10" noise.
+X = np.asarray(simulate(n=150, argvals=t, n_basis=6, efun_type="fourier", seed=1))
 beta_true = np.sin(2 * np.pi * t)
 y = np.trapezoid(X * beta_true, t, axis=1) + 0.3 * np.random.randn(len(X))
 
-pi = prediction_intervals(X[:30], y[:30], X[30:], ncomp=4, confidence_level=0.95)
+pi = prediction_intervals(X[:50], y[:50], X[50:], ncomp=4, confidence_level=0.95)
 lo, hi = np.asarray(pi["lower"]), np.asarray(pi["upper"])
 width = hi - lo
-covered = float(np.mean((y[30:] >= lo) & (y[30:] <= hi)))
+covered = float(np.mean((y[50:] >= lo) & (y[50:] <= hi)))
 
 f, ax = fig()
 ax.bar(np.arange(len(width)), width, color="#7b2d8e", alpha=0.75)
-ax.set(title=f"Prediction-interval width (coverage = {covered*100:.0f}%, nominal 95%)",
+ax.set(title=f"Prediction-interval width (coverage = {covered*100:.0f}%, "
+             f"n={len(width)}, nominal 95%)",
        xlabel="held-out observation", ylabel="interval width")
 print(render(f))
+print(f"n_test={len(width)}  coverage={covered:.3f}")
+print("FDARS_FENCE_OK")
 ```
 
 Empirical coverage lands near the 95% target and the widths vary point-to-point with
-leverage. Parametric intervals are *exact* only when the errors are Gaussian; the
-[regression diagnostics](regression-diagnostics.md) Q-Q plot is the check that justifies
-them.
+leverage. With 100 held-out curves, this coverage figure actually says something — with
+only a handful of test points, 100% coverage is common even when the true miss rate is a
+real 5%, which is why this example uses enough held-out curves to make a miss likely if
+the nominal rate is off. Parametric intervals are *exact* only when the errors are
+Gaussian; the [regression diagnostics](regression-diagnostics.md) Q-Q plot is the check
+that justifies them.
 
 !!! success "Validation — both intervals cover at their nominal rate"
     A single split is noisy, so we average over many independent draws. (1) The
@@ -245,6 +255,7 @@ print(f"simultaneous-band beta(t) coverage (>=0.95) = {sim_band_cov:.3f}")
 assert abs(mean_pi_cov - 0.90) < 0.05, mean_pi_cov
 assert sim_band_cov >= 0.95, sim_band_cov
 print("validation OK: PI coverage ~= nominal, and the simultaneous band covers beta(t)")
+print("FDARS_FENCE_OK")
 ```
 
 The prediction-interval coverage lands within a few points of the 90% target, and the
@@ -281,11 +292,23 @@ cf = conformal_fregre_lm(X[:60], y[:60], X[60:], ncomp=4, cal_fraction=0.25,
                          alpha=0.10, seed=42)
 conf_w = np.asarray(cf["upper"]) - np.asarray(cf["lower"])
 
+assert conf_w.std() < 1e-6 * max(conf_w.mean(), 1.0), conf_w.std()  # split conformal: one shared width
+
 f, ax = fig()
-ax.boxplot([param_w, conf_w], tick_labels=["parametric", "conformal"])
+# conf_w is the same number for every test point (split conformal on absolute
+# residuals is not adaptive -- see conformal-prediction.md), so a boxplot of it
+# would just be a flat line; draw it as a single reference line instead, and
+# reserve the boxplot for the genuinely varying parametric widths.
+ax.boxplot([param_w], tick_labels=["parametric"], widths=0.5)
+ax.axhline(conf_w.mean(), color="#e8710a", lw=2,
+           label=f"conformal (constant, {conf_w.mean():.3f})")
 ax.set(title="Interval width: parametric vs. split conformal (90% nominal)",
        ylabel="interval width")
+ax.legend(fontsize=8)
 print(render(f))
+print(f"parametric width: mean={param_w.mean():.3f} sd={param_w.std():.3f}")
+print(f"conformal width:  constant={conf_w.mean():.3f}")
+print("FDARS_FENCE_OK")
 ```
 
 The conformal widths collapse to a single value; the parametric widths spread out with
@@ -346,14 +369,20 @@ in_res = loo_res * (1 - lev)
 f, ax = fig()
 lim = [min(in_res.min(), loo_res.min()), max(in_res.max(), loo_res.max())]
 ax.plot(lim, lim, color="#6c757d", ls="--", lw=1)
-ax.scatter(in_res, loo_res, color="#7b2d8e", s=36, alpha=0.75)
+sc = ax.scatter(in_res, loo_res, c=lev, cmap="viridis", s=36, alpha=0.85)
 ax.set(title=f"In-sample vs. LOO residuals (LOO R² = {loo['loo_r_squared']:.3f})",
        xlabel="in-sample residual", ylabel="LOO residual")
+f.colorbar(sc, ax=ax, label="leverage $h_{ii}$")
 print(render(f))
+print(f"corr(|in-sample - LOO drift|, leverage) = "
+      f"{np.corrcoef(np.abs(loo_res - in_res), lev)[0, 1]:.3f}")
+print("FDARS_FENCE_OK")
 ```
 
-Points drift off the diagonal exactly where leverage is high — those are the observations the
-model leans on to fit itself, and the ones a train/test split would penalize.
+Colour now shows each point's leverage directly: the drift off the diagonal is, by
+construction, exactly `loo_residual * leverage`, and the brighter (higher-leverage) points
+are visibly the ones that move furthest from the dashed line — those are the observations
+the model leans on to fit itself, and the ones a train/test split would penalize.
 
 | Return key | Type | Description |
 |------------|------|-------------|

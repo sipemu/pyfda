@@ -2,10 +2,10 @@
 
 !!! warning "Illustrative fences — not run in the docs build"
     All Python and Bash fences on this page are **illustrative only**. They require
-    `pip install "fdars @ git+https://github.com/sipemu/pyfda" mcp>=2.0.0 anthropic>=0.72.0 pydantic>=2.0`
-    (Python 3.10+) and — for the grounded-advice step — `ANTHROPIC_API_KEY` to be set.
-    These fences are **not** executed during the docs build. The docs build does not
-    depend on the `[mcp]` or `[advisor]` extras, Python 3.10+, or an API key.
+    `pip install "fdars[mcp,advisor]"` (Python 3.10+) and — for the grounded-advice
+    step — `ANTHROPIC_API_KEY` to be set. These fences are **not** executed during the
+    docs build. The docs build does not depend on the `[mcp]` or `[advisor]` extras,
+    Python 3.10+, or an API key.
 
 The `fdars-advisor` Agent Skill packages the full **interpret → recommend → re-run →
 compare** agentic loop as a reusable [Anthropic Agent Skill](https://docs.anthropic.com/en/docs/claude-code/skills).
@@ -17,7 +17,7 @@ adjusted parameters via `compare_run`, and prints the observable before/after de
 all in a single, self-contained walkthrough script. See the [overview](index.md) for the
 grounding invariant and the three-surface architecture.
 
-![Agent Skill execution flow: git-URL install then interpret, recommend (API-key gated), re-run, compare loop; contrasted with recommend-only Python API](../assets/diagrams/advisor-agent-skill.svg){ .fdars-diagram }
+![Agent Skill execution flow: pip install then interpret, recommend (API-key gated), re-run, compare loop; contrasted with recommend-only Python API](../assets/diagrams/advisor-agent-skill.svg){ .fdars-diagram }
 
 ---
 
@@ -26,15 +26,6 @@ grounding invariant and the three-surface architecture.
 Install dependencies (run once in the agent's execution environment):
 
 ```bash
-# Current workaround — fdars[mcp] and fdars[advisor] extras are not yet
-# published on PyPI 0.2.0; install from git + extras separately:
-pip install "fdars @ git+https://github.com/sipemu/pyfda" mcp>=2.0.0 anthropic>=0.72.0 pydantic>=2.0
-```
-
-Once fdars 0.3.0+ is published to PyPI with the `[mcp,advisor]` extras:
-
-```bash
-# Future one-liner (available when fdars 0.3.0 ships):
 pip install "fdars[mcp,advisor]"
 ```
 

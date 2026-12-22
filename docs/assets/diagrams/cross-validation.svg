@@ -71,18 +71,19 @@
   <!-- Panel 3: error-vs-k curve -->
   <rect x="500" y="70" width="196" height="188" rx="12" fill="#fdeef0" stroke="#dc3545" stroke-width="1.5"/>
   <text class="lab" x="598" y="94" text-anchor="middle" fill="#dc3545">CV Error vs. k</text>
-  <text class="sm" x="598" y="112" text-anchor="middle">U-shape picks optimal k</text>
+  <text class="sm" x="598" y="112" text-anchor="middle">elbow / minimum picks k</text>
   <g transform="translate(524,122)">
     <line x1="0" y1="112" x2="150" y2="112" stroke="#adb5bd" stroke-width="1.2"/>
     <line x1="0" y1="112" x2="0" y2="4" stroke="#adb5bd" stroke-width="1.2"/>
-    <path d="M8 20 C34 74 52 96 74 98 C100 100 124 66 148 24" stroke="#dc3545" stroke-width="2.4" fill="none"/>
+    <path d="M8 20 C22 56 34 88 54 98 C72 103 90 100 110 101 C124 101.5 136 100 148 102" stroke="#dc3545" stroke-width="2.4" fill="none"/>
     <circle cx="8" cy="20" r="3" fill="#dc3545"/>
-    <circle cx="44" cy="84" r="3" fill="#dc3545"/>
-    <circle cx="74" cy="98" r="3.6" fill="#fff" stroke="#dc3545" stroke-width="2.4"/>
-    <circle cx="112" cy="70" r="3" fill="#dc3545"/>
-    <circle cx="148" cy="24" r="3" fill="#dc3545"/>
-    <line x1="74" y1="98" x2="74" y2="112" stroke="#dc3545" stroke-width="1.5" stroke-dasharray="3 2"/>
-    <text class="sm" x="74" y="128" text-anchor="middle" fill="#dc3545">optimal k</text>
+    <circle cx="30" cy="80" r="3" fill="#dc3545"/>
+    <circle cx="54" cy="98" r="3.6" fill="#fff" stroke="#dc3545" stroke-width="2.4"/>
+    <circle cx="90" cy="100" r="3" fill="#dc3545"/>
+    <circle cx="120" cy="101" r="3" fill="#dc3545"/>
+    <circle cx="148" cy="102" r="3" fill="#dc3545"/>
+    <line x1="54" y1="98" x2="54" y2="112" stroke="#dc3545" stroke-width="1.5" stroke-dasharray="3 2"/>
+    <text class="sm" x="54" y="128" text-anchor="middle" fill="#dc3545">optimal k</text>
     <text class="sm" x="150" y="112" text-anchor="end" dy="14">k →</text>
   </g>
 </svg>

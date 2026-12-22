@@ -20,15 +20,15 @@
   <line x1="52" y1="240" x2="320" y2="240" stroke="#ced4da" stroke-width="1.2"/>
   <line x1="52" y1="240" x2="52" y2="82" stroke="#ced4da" stroke-width="1.2"/>
   <!-- axis labels -->
-  <text class="sm" x="186" y="258" text-anchor="middle">basis function index</text>
+  <text class="sm" x="186" y="263" text-anchor="middle">basis function index</text>
   <text class="sm" x="38" y="165" text-anchor="middle" transform="rotate(-90,38,165)">test statistic T</text>
   <!-- basis index ticks: k = 1..6 -->
-  <text class="sm" x="89"  y="252" text-anchor="middle">1</text>
-  <text class="sm" x="134" y="252" text-anchor="middle">2</text>
-  <text class="sm" x="179" y="252" text-anchor="middle">3</text>
-  <text class="sm" x="224" y="252" text-anchor="middle">4</text>
-  <text class="sm" x="269" y="252" text-anchor="middle">5</text>
-  <text class="sm" x="314" y="252" text-anchor="middle">6</text>
+  <text class="sm" x="89"  y="251" text-anchor="middle">1</text>
+  <text class="sm" x="134" y="251" text-anchor="middle">2</text>
+  <text class="sm" x="179" y="251" text-anchor="middle">3</text>
+  <text class="sm" x="224" y="251" text-anchor="middle">4</text>
+  <text class="sm" x="269" y="251" text-anchor="middle">5</text>
+  <text class="sm" x="314" y="251" text-anchor="middle">6</text>
   <!-- bar chart of test statistics (large in middle where shift is) -->
   <!-- heights represent T values: small, large, very large, large, small -->
   <rect x="71"  y="226" width="28" height="14"  fill="#6c757d" opacity="0.7" rx="2"/>
@@ -51,19 +51,19 @@
   <text class="sm" x="368" y="242" text-anchor="end">0</text>
   <text class="sm" x="368" y="168" text-anchor="end">0.5</text>
   <text class="sm" x="368" y="92" text-anchor="end">1.0</text>
-  <text class="sm" x="528" y="258" text-anchor="middle">basis function index</text>
-  <text class="sm" x="368" y="165" text-anchor="middle" transform="rotate(-90,368,165)">p-value</text>
+  <text class="sm" x="528" y="263" text-anchor="middle">basis function index</text>
+  <text class="sm" x="340" y="165" text-anchor="middle" transform="rotate(-90,340,165)">p-value</text>
   <!-- dashed 0.05 threshold line: y = 240 - 0.05*152 = 232.4 -->
   <line x1="382" y1="232" x2="678" y2="232" stroke="#dc3545" stroke-width="1.4" stroke-dasharray="5,4"/>
   <text class="sm" x="681" y="235" fill="#dc3545">α=0.05</text>
 
   <!-- basis index ticks -->
-  <text class="sm" x="409"  y="252" text-anchor="middle">1</text>
-  <text class="sm" x="458"  y="252" text-anchor="middle">2</text>
-  <text class="sm" x="507"  y="252" text-anchor="middle">3</text>
-  <text class="sm" x="556"  y="252" text-anchor="middle">4</text>
-  <text class="sm" x="605"  y="252" text-anchor="middle">5</text>
-  <text class="sm" x="654"  y="252" text-anchor="middle">6</text>
+  <text class="sm" x="409"  y="251" text-anchor="middle">1</text>
+  <text class="sm" x="458"  y="251" text-anchor="middle">2</text>
+  <text class="sm" x="507"  y="251" text-anchor="middle">3</text>
+  <text class="sm" x="556"  y="251" text-anchor="middle">4</text>
+  <text class="sm" x="605"  y="251" text-anchor="middle">5</text>
+  <text class="sm" x="654"  y="251" text-anchor="middle">6</text>
 
   <!-- RAW p-values (lighter shade) — small in middle (significant) -->
   <!-- raw: [1.0, 0.005, 0.005, 0.005, 0.005, 1.0] -->
@@ -85,14 +85,15 @@
   <rect x="607"  y="219" width="17" height="21"  fill="#3f51b5" opacity="0.80" rx="1"/>
   <rect x="656"  y="88"  width="17" height="152" fill="#3f51b5" opacity="0.80" rx="1"/>
 
-  <!-- Legend — placed below the axis to avoid overlapping bars -->
-  <rect x="384" y="262" width="12" height="9" fill="#3f51b5" opacity="0.30"/>
-  <text class="sm" x="400" y="271">raw p-value</text>
-  <rect x="490" y="262" width="12" height="9" fill="#3f51b5" opacity="0.80"/>
-  <text class="sm" x="506" y="271">closure-adjusted (≥ raw)</text>
+  <!-- Legend — placed below the axis label to avoid overlapping it or the bars -->
+  <rect x="384" y="273" width="12" height="9" fill="#3f51b5" opacity="0.30"/>
+  <text class="sm" x="400" y="282">raw p-value</text>
+  <rect x="490" y="273" width="12" height="9" fill="#3f51b5" opacity="0.80"/>
+  <text class="sm" x="506" y="282">closure-adjusted (≥ raw)</text>
 
-  <!-- Annotation arrows showing adjusted above raw for basis 2 -->
-  <line x1="471" y1="219" x2="453" y2="239" stroke="#e8710a" stroke-width="1.5" stroke-dasharray="3,3"/>
-  <text class="sm" x="476" y="213" fill="#e8710a">adj ≥ raw</text>
-  <text class="sm" x="476" y="224" fill="#e8710a">(FWER control)</text>
+  <!-- Annotation showing adjusted above raw for basis 2, placed in the clear space
+       above the short bars (not on top of them), with a connector down to the bar -->
+  <text class="sm" x="530" y="106" text-anchor="middle" fill="#e8710a">adj ≥ raw</text>
+  <text class="sm" x="530" y="119" text-anchor="middle" fill="#e8710a">(FWER control)</text>
+  <line x1="505" y1="123" x2="468" y2="217" stroke="#e8710a" stroke-width="1.5" stroke-dasharray="3,3"/>
 </svg>

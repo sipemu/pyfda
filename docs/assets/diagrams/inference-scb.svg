@@ -69,19 +69,22 @@
         stroke="#3f51b5" stroke-width="2.4" fill="none"/>
 
   <!-- Labels with arrows -->
-  <!-- SCB label -->
-  <text class="lab" x="100" y="90" fill="#3f51b5">SCB (95%)</text>
-  <text class="sm" x="100" y="104" fill="#3f51b5">simultaneous — wider</text>
-  <line x1="100" y1="108" x2="80" y2="118" stroke="#3f51b5" stroke-width="1.2" marker-end="url(#arr)"/>
+  <!-- SCB label (placed above the band's upper boundary, which peaks near y=96-100
+       around x=100-215, with a connector arrow down into the band) -->
+  <text class="lab" x="130" y="80" fill="#3f51b5">SCB (95%)</text>
+  <text class="sm" x="130" y="94" fill="#3f51b5">simultaneous — wider</text>
+  <line x1="130" y1="98" x2="110" y2="108" stroke="#3f51b5" stroke-width="1.2" marker-end="url(#arr)"/>
 
   <!-- Pointwise label -->
   <text class="lab" x="430" y="96" fill="#e8710a">Pointwise CI</text>
   <text class="sm" x="430" y="110" fill="#e8710a">per-t only — narrower</text>
   <line x1="448" y1="114" x2="448" y2="128" stroke="#e8710a" stroke-width="1.2" marker-end="url(#arr2)"/>
 
-  <!-- Mean label -->
-  <text class="lab" x="586" y="136" fill="#3f51b5">μ̂(t)</text>
-  <text class="sm" x="586" y="148" fill="#3f51b5">mean curve</text>
+  <!-- Mean label (placed above the SCB band's upper boundary on the right, which sits
+       near y=118-122 there, with a connector down to the mean curve at y≈150) -->
+  <text class="lab" x="600" y="98" fill="#3f51b5">μ̂(t)</text>
+  <text class="sm" x="600" y="110" fill="#3f51b5">mean curve</text>
+  <line x1="600" y1="114" x2="600" y2="147" stroke="#3f51b5" stroke-width="1.2" stroke-dasharray="2 2" marker-end="url(#arr)"/>
 
   <!-- Axis labels -->
   <text class="sm" x="28" y="155" text-anchor="middle" transform="rotate(-90,28,155)">value</text>

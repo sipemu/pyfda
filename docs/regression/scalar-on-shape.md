@@ -52,16 +52,24 @@ aligned = np.asarray(sm["aligned_data"])
 f, (a0, a1) = fig(1, 2, figsize=(11, 4))
 a0.plot(t, X[:20].T, color="#3f51b5", lw=0.8, alpha=0.4)
 a0.set(title="Raw curves (phase-warped)", xlabel="t", ylabel="X(t)")
-a1.plot(t, aligned.T, color="#198754", lw=0.8, alpha=0.4)
+a1.plot(t, aligned[:20].T, color="#198754", lw=0.8, alpha=0.4)
 a1.plot(t, mean, color="#e8710a", lw=2.6, label="shape mean")
 a1.set(title="After alignment to the shape mean", xlabel="t", ylabel="X(t)")
 a1.legend()
 print(render(f))
+raw_mean = X.mean(axis=0)
+corr_raw = np.mean([abs(np.corrcoef(c, raw_mean)[0, 1]) for c in X])
+corr_aligned = np.mean([abs(np.corrcoef(c, mean)[0, 1]) for c in aligned])
+assert corr_aligned > 1.5 * corr_raw
+assert aligned[:20].max() - aligned[:20].min() > 3.0  # amplitude spread survives alignment
+print("FDARS_FENCE_OK")
 ```
 
-The raw panel is a tangle of peaks at different $t$-locations — pure phase noise —
-while the aligned panel collapses them onto a common shape around the orange mean,
-exposing the amplitude variation that actually drives the response.
+The raw panel is a tangle of peaks at different $t$-locations — pure phase noise. The
+aligned panel (same 20 curves) lines up those peaks and troughs at common
+$t$-locations around the orange mean, but the curves still span roughly the same
+$\pm2$ amplitude range as before — alignment removes phase, not amplitude, and that
+remaining amplitude spread is exactly the shape signal driving the response.
 
 ## Concepts
 
@@ -175,6 +183,10 @@ ax.set(title="Shape-distance matrix (rows/cols sorted by y)",
        xlabel="curve (by y rank)", ylabel="curve (by y rank)")
 f.colorbar(im, ax=ax, label="shape distance")
 print(render(f))
+iu = np.triu_indices(len(y), k=1)
+ydiff = np.abs(y[:, None] - y[None, :])
+assert np.corrcoef(ydiff[iu], D[iu])[0, 1] > 0.5
+print("FDARS_FENCE_OK")
 ```
 
 The dark block along the diagonal shows that curves with similar responses are also
@@ -242,6 +254,8 @@ ax.plot(t, mean, color="#6c757d", lw=2.5, ls="--", label="shape mean")
 ax.set(title="Shape principal modes of variation", xlabel="t", ylabel="X(t)")
 ax.legend(fontsize=8)
 print(render(f))
+assert np.all(np.diff(sv) <= 0)  # singular values are non-increasing
+print("FDARS_FENCE_OK")
 ```
 
 ```python exec="1" html="1"
@@ -279,6 +293,9 @@ ax.plot(lim, lim, color="#6c757d", ls="--", lw=1.5)
 ax.set(title=f"Shape-PC fit (R² = {lm_fit['r_squared']:.2f}; shape-NP R² = {np_r2:.2f})",
        xlabel="observed y", ylabel="predicted y")
 print(render(f))
+assert lm_fit["r_squared"] > 0.8
+assert np_r2 < lm_fit["r_squared"]
+print("FDARS_FENCE_OK")
 ```
 
 The shape-PC points cluster tightly along the 1:1 line, so its predictions track
@@ -338,6 +355,9 @@ ax.set(title="Shape regression vs naïve FPC regression",
        xlabel="number of FPC components (naïve)", ylabel=r"$R^2$")
 ax.legend(fontsize=8)
 print(render(f))
+assert shape_pc > naive[ks.index(8)]  # six shape comps beat naïve FPC up to k=8
+assert naive[ks.index(10)] > shape_pc  # naïve FPC eventually catches up at k=10
+print("FDARS_FENCE_OK")
 ```
 
 The green shape-PC line (six components) sits above the blue naïve-FPC curve up
@@ -387,6 +407,7 @@ assert all(naive[k] < shape_pc for k in naive if k <= 8), (shape_pc, naive)
 # (2) at a matched 6-component budget the margin is large.
 assert shape_pc - naive[6] > 0.10, (shape_pc, naive[6])
 print("validation OK: shape-PC R² > naïve FPC up to 8 comps, and >> naïve at matched ncomp")
+print("FDARS_FENCE_OK")
 ```
 
 Removing phase pays off: with only six shape components the shape-PC model reaches an

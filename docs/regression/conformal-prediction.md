@@ -146,16 +146,24 @@ ax.scatter(x[cov], yte[order][cov], color="#198754", s=26, label="covered", zord
 if (~cov).any():
     ax.scatter(x[~cov], yte[order][~cov], color="#dc3545", s=32, label="missed", zorder=3)
 ax.plot(x, pr[order], color="#e8710a", lw=1.5, label="prediction")
+widths = hi - lo
+assert widths.std() < 1e-6 * max(widths.mean(), 1.0), widths.std()  # see note below
 ax.set(title="90% conformal prediction intervals (test set)",
        xlabel="test observation (sorted by prediction)", ylabel="y")
 ax.legend()
 print(render(f))
+print(f"interval width: {widths.mean():.4f} (constant across all test points)")
+print("FDARS_FENCE_OK")
 ```
 
-Almost every point falls inside its band and the intervals widen smoothly with the
-prediction, confirming that the calibration quantile produces adaptively-sized intervals.
-The handful of red misses is consistent with the 10% miscoverage budget — roughly three
-misses out of thirty is exactly what $\alpha=0.1$ predicts.
+Every bar has the same height: `conformal_fregre_lm` calibrates on absolute
+residuals, so the half-width is one shared quantile $\hat q$ added to each
+point prediction, not an adaptive, per-curve width. The bands only shift up
+or down with the prediction — they do not widen or narrow with it. (A
+normalized-residual or CQR-style score would give adaptive widths, but no
+such variant is exposed in this Python binding yet.) The handful of red
+misses is consistent with the 10% miscoverage budget — roughly three misses
+out of thirty is what $\alpha=0.1$ predicts.
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
@@ -205,15 +213,19 @@ target = 1 - alpha
 print(f"nominal coverage   = {target:.2f}")
 print(f"mean empirical cov = {mean_cov:.3f}  (over 40 replicates)")
 
-# Split conformal is valid (>= target) and not grossly over-conservative.
-assert mean_cov >= target - 0.02, mean_cov
-assert mean_cov <= target + 0.06, mean_cov
+# The guarantee is marginal and exact only in expectation, so a finite average
+# of replicates can land slightly below target; check it is within a tight
+# band rather than requiring literal >= target on every finite run.
+assert abs(mean_cov - target) <= 0.02, mean_cov
 print("validation OK: mean coverage ~= 1 - alpha (within tolerance)")
+print("FDARS_FENCE_OK")
 ```
 
-The averaged coverage sits just above the 0.90 target, as split conformal guarantees:
-the finite-sample bound is a lower bound, so mild over-coverage is expected and the
-mean stays inside a tight band around nominal.
+The averaged coverage sits within ±0.01 of the 0.90 target (here just below it):
+split conformal's $P(Y\in\hat C)\ge 1-\alpha$ guarantee is marginal and exact only
+in expectation, so any single finite average of replicates can land a touch above
+or below nominal — the check is that it stays inside a tight band, not that it is
+always on one side.
 
 ---
 
@@ -262,52 +274,63 @@ import numpy as np
 from docs_fig import fig, render
 from fdars.conformal import conformal_fregre_lm, conformal_fregre_np
 
-np.random.seed(42)
-n_train, n_test, m = 160, 40, 80
-t = np.linspace(0, 1, m)
-
-def make(n):
+def make(n, rng):
+    m = 80
+    t = np.linspace(0, 1, m)
     raw = np.zeros((n, m))
     for i in range(n):
         baseline = 0.8 * np.sin(np.pi * t) + 0.3 * np.cos(2 * np.pi * t)
-        peak_loc = 0.4 + 0.03 * np.random.randn()
-        peak_h = 2.0 + 0.6 * np.random.randn()
+        peak_loc = 0.4 + 0.03 * rng.standard_normal()
+        peak_h = 2.0 + 0.6 * rng.standard_normal()
         peak = np.exp(-((t - peak_loc) / 0.05) ** 2 / 2)     # unit-height Gaussian bump
-        raw[i] = baseline + peak_h * peak + 0.08 * np.random.randn(m)
+        raw[i] = baseline + peak_h * peak + 0.08 * rng.standard_normal(m)
     beta_true = np.exp(-((t - 0.4) / 0.06) ** 2 / 2)
-    y = np.trapezoid(raw * beta_true, t, axis=1) + 0.15 * np.random.randn(n)
-    return raw, y
+    y = np.trapezoid(raw * beta_true, t, axis=1) + 0.15 * rng.standard_normal(n)
+    return raw, y, t
 
-Xtr, ytr = make(n_train)
-Xte, yte = make(n_test)
+# Both conformal_fregre_lm and conformal_fregre_np return ONE calibration-quantile
+# width shared by every test row (split conformal on absolute residuals is not
+# adaptive), so a single split gives one number per model, not a distribution
+# worth a boxplot. Repeat the split-and-calibrate step over independent
+# replicates instead, to get a genuine spread of widths and coverages.
+widths_lm, widths_np, cov_lm, cov_np = [], [], [], []
+for rep in range(25):
+    rng = np.random.default_rng(100 + rep)
+    Xtr, ytr, t = make(200, rng)
+    Xte, yte, _ = make(100, rng)
+    lm = conformal_fregre_lm(Xtr, ytr, Xte, ncomp=5, cal_fraction=0.25, alpha=0.10, seed=100 + rep)
+    npr = conformal_fregre_np(Xtr, ytr, Xte, t, cal_fraction=0.25, alpha=0.10,
+                              h_func=1.0, h_scalar=1.0, seed=100 + rep)
+    lo, hi = np.asarray(lm["lower"]), np.asarray(lm["upper"])
+    widths_lm.append(float(np.mean(hi - lo)))
+    cov_lm.append(float(np.mean((yte >= lo) & (yte <= hi))))
+    lo, hi = np.asarray(npr["lower"]), np.asarray(npr["upper"])
+    widths_np.append(float(np.mean(hi - lo)))
+    cov_np.append(float(np.mean((yte >= lo) & (yte <= hi))))
 
-lm = conformal_fregre_lm(Xtr, ytr, Xte, ncomp=5, cal_fraction=0.25, alpha=0.10, seed=42)
-npr = conformal_fregre_np(Xtr, ytr, Xte, t, cal_fraction=0.25, alpha=0.10,
-                          h_func=1.0, h_scalar=1.0, seed=42)
-
-def summary(res):
-    lo, hi = np.asarray(res["lower"]), np.asarray(res["upper"])
-    cov = float(np.mean((yte >= lo) & (yte <= hi)))
-    return hi - lo, cov
-
-w_lm, c_lm = summary(lm)
-w_np, c_np = summary(npr)
+mean_cov_lm, mean_cov_np = float(np.mean(cov_lm)), float(np.mean(cov_np))
+assert mean_cov_lm >= 0.85, mean_cov_lm
+assert mean_cov_np >= 0.85, mean_cov_np
 
 f, ax = fig()
-ax.boxplot([w_lm, w_np],
-           tick_labels=[f"linear\n(cov {c_lm*100:.0f}%)", f"nonparametric\n(cov {c_np*100:.0f}%)"])
-ax.set(title="Conformal interval width by base model (90% nominal)",
-       ylabel="interval width")
-ax.set_ylim(0, max(w_lm.max(), w_np.max()) * 1.1)
+names = [f"linear\n(cov {mean_cov_lm*100:.0f}%)", f"nonparametric\n(cov {mean_cov_np*100:.0f}%)"]
+means = [float(np.mean(widths_lm)), float(np.mean(widths_np))]
+stds = [float(np.std(widths_lm)), float(np.std(widths_np))]
+ax.bar(names, means, yerr=stds, capsize=4, color=["#3f51b5", "#e8710a"], alpha=0.85)
+ax.set(title="Conformal interval width by base model (90% nominal, 25 replicates)",
+       ylabel="mean interval width (+/- sd across replicates)")
 print(render(f))
+print(f"linear:        mean width={means[0]:.3f}  mean coverage={mean_cov_lm:.3f}")
+print(f"nonparametric: mean width={means[1]:.3f}  mean coverage={mean_cov_np:.3f}")
+print("FDARS_FENCE_OK")
 ```
 
-Both models cover at or above the 90% target, and here the two are nearly tied on width —
-the nonparametric base is fractionally tighter. Because the peak-height signal is a mildly
-nonlinear feature, the flexible kernel model tracks it slightly better and pays no width
-penalty. When the predictor-response relationship is genuinely linear the ranking typically
-reverses; the practical lesson is to compare widths directly rather than assume one base
-model always wins.
+Averaged over 25 replicates, both models cover at or above the 90% target, and the
+two are close on width, with the linear base slightly tighter here even though the
+peak-height signal is mildly nonlinear. Neither base model wins outright — the
+error bars (the sd of the per-replicate mean width) overlap — which is itself the
+practical lesson: compare widths directly, over several splits, rather than
+assuming one base model always dominates.
 
 ---
 
@@ -435,6 +458,7 @@ ax2.plot(targets, mean_size, "s--", color="#7b2d8e", alpha=0.7, label="mean set 
 ax2.set_ylabel("mean prediction-set size", color="#7b2d8e")
 ax.legend(loc="upper left", fontsize=8)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Empirical label coverage lands right on the diagonal at every level, confirming the split-conformal
@@ -500,12 +524,17 @@ ax2.plot(fracs, mean_w, "s--", color="#7b2d8e", alpha=0.7, label="mean width")
 ax2.set_ylabel("mean interval width", color="#7b2d8e")
 ax.legend(loc="lower right", fontsize=8)
 print(render(f))
+print(f"mean width by cal_fraction: {[round(w, 3) for w in mean_w]}")
+print("FDARS_FENCE_OK")
 ```
 
 Coverage sits on the 0.90 line for every split, but the error bars tighten as more data is
 reserved for calibration — larger calibration sets estimate the nonconformity quantile more
-precisely. The width (purple) drifts up slightly because the model sees less training data, so
-`cal_fraction=0.25` is a sensible compromise between stable coverage and a well-trained model.
+precisely. The width (purple) stays flat within noise (the five means span about ±2%, with
+no consistent trend) rather than drifting up with less training data — at this sample size the
+model-quality cost of a larger `cal_fraction` is too small to show up in the width here.
+`cal_fraction=0.25` remains a sensible default: it is in the middle of the range and keeps the
+coverage error bars reasonably tight.
 
 ### Choosing `alpha`
 
@@ -525,46 +554,59 @@ import numpy as np
 from docs_fig import fig, render
 from fdars.conformal import conformal_fregre_lm
 
-np.random.seed(123)
-n_train, n_test, m = 200, 60, 80
+m = 80
 t = np.linspace(0, 1, m)
 beta_true = np.exp(-((t - 0.5) ** 2) / 0.02)
 
-def make(n):
+def make(n, rng):
     raw = np.zeros((n, m))
     for i in range(n):
-        raw[i] = sum(np.random.randn() * np.sin((2 * k + 1) * np.pi * t)
-                     for k in range(4)) + 0.2 * np.random.randn(m)
-    y = np.trapezoid(raw * beta_true, t, axis=1) + 0.4 * np.random.randn(n)
+        raw[i] = sum(rng.standard_normal() * np.sin((2 * k + 1) * np.pi * t)
+                     for k in range(4)) + 0.2 * rng.standard_normal(m)
+    y = np.trapezoid(raw * beta_true, t, axis=1) + 0.4 * rng.standard_normal(n)
     return raw, y
 
-Xtr, ytr = make(n_train)
-Xte, yte = make(n_test)
-
+# A single small test set makes the coverage curve noisy (e.g. 1.0 at alpha=0.02
+# with only 60 test points, which says little). Average over replicates instead.
 alphas = [0.02, 0.05, 0.10, 0.20]
-cov, width = [], []
+mean_cov, mean_width = [], []
 for a in alphas:
-    r = conformal_fregre_lm(Xtr, ytr, Xte, ncomp=4, cal_fraction=0.25, alpha=a, seed=42)
-    lo, hi = np.asarray(r["lower"]), np.asarray(r["upper"])
-    cov.append(float(np.mean((yte >= lo) & (yte <= hi))))
-    width.append(float(np.mean(hi - lo)))
+    covs, widths = [], []
+    for rep in range(20):
+        rng = np.random.default_rng(700 + rep)
+        Xtr, ytr = make(200, rng)
+        Xte, yte = make(80, rng)
+        r = conformal_fregre_lm(Xtr, ytr, Xte, ncomp=4, cal_fraction=0.25, alpha=a, seed=700 + rep)
+        lo, hi = np.asarray(r["lower"]), np.asarray(r["upper"])
+        covs.append(float(np.mean((yte >= lo) & (yte <= hi))))
+        widths.append(float(np.mean(hi - lo)))
+    mean_cov.append(float(np.mean(covs))); mean_width.append(float(np.mean(widths)))
 
 targets = [1 - a for a in alphas]
+width_increasing = all(w1 >= w2 for w1, w2 in zip(mean_width, mean_width[1:]))
+assert width_increasing, mean_width  # tighter alpha -> wider intervals, monotonically
+
 f, ax = fig()
-ax.plot(targets, cov, "o-", color="#198754", label="empirical coverage")
+ax.plot(targets, mean_cov, "o-", color="#198754", label="empirical coverage")
 ax.plot([min(targets), 1], [min(targets), 1], color="#6c757d", ls="--", lw=1,
         label="target = 1 - alpha")
-ax.set(title="Coverage tracks the target as alpha varies",
+ax.set(title="Coverage tracks the target as alpha varies (20 replicates)",
        xlabel=r"target coverage $1-\alpha$", ylabel="empirical coverage")
 ax2 = ax.twinx()
-ax2.plot(targets, width, "s--", color="#7b2d8e", alpha=0.7, label="mean width")
+ax2.plot(targets, mean_width, "s--", color="#7b2d8e", alpha=0.7, label="mean width")
 ax2.set_ylabel("mean interval width", color="#7b2d8e")
 ax.legend(loc="upper left", fontsize=8)
 print(render(f))
+print(f"targets:  {[round(t, 2) for t in targets]}")
+print(f"coverage: {[round(c, 3) for c in mean_cov]}")
+print(f"width:    {[round(w, 3) for w in mean_width]}")
+print("FDARS_FENCE_OK")
 ```
 
-Coverage stays on or above the diagonal at every level, and the widths (purple) climb as the
-guarantee tightens — the price of higher confidence.
+Averaged over replicates, coverage tracks the diagonal closely at every level instead of
+sitting visibly above it (a single 60-curve test set can show 100% coverage purely from
+having too few points to resolve a 2% miss rate), and the widths (purple) climb
+monotonically as the guarantee tightens — the price of higher confidence.
 
 ---
 

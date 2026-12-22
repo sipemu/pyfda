@@ -50,6 +50,7 @@ ax.set(title=f"Class-mean curves (LDA accuracy {res['accuracy']:.0%})",
        xlabel="t", ylabel="X(t)")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The two bold class-mean curves are cleanly offset — a sine against a cosine — so
@@ -226,16 +227,16 @@ for method in ["lda", "qda", "knn"]:
 import numpy as np
 from fdars.classification import fclassif_lda, fclassif_cv
 
-np.random.seed(11)
-n, m = 120, 101
+np.random.seed(18)
+n, m = 40, 101
 t = np.linspace(0, 1, m)
 raw = np.zeros((n, m))
 labels = np.zeros(n, dtype=np.int64)
 for i in range(n):
     if i < n // 2:
-        raw[i] = np.sin(2 * np.pi * t) + 0.3 * np.random.randn(m)
+        raw[i] = np.sin(2 * np.pi * t) + 2.0 * np.random.randn(m)
     else:
-        raw[i] = np.cos(2 * np.pi * t) + 0.3 * np.random.randn(m)
+        raw[i] = np.cos(2 * np.pi * t) + 2.0 * np.random.randn(m)
         labels[i] = 1
 
 n_classes = 2
@@ -255,6 +256,7 @@ assert cv_accuracy > chance + 0.20, cv_accuracy
 # (2) Honest CV error is not optimistic relative to resubstitution.
 assert cv["error_rate"] >= insample_error - 1e-9, (cv["error_rate"], insample_error)
 print("validation OK: CV accuracy > chance, and OOF error >= in-sample error")
+print("FDARS_FENCE_OK")
 ```
 
 The separable two-class signal drives CV accuracy well above 0.5, and the
@@ -302,6 +304,7 @@ ax.plot(list(ks), errs, "-o", color="#3f51b5")
 ax.set(title="LDA component selection", xlabel="number of FPC components",
        ylabel="10-fold CV error rate")
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The CV error dips to a minimum at a small component count and then climbs again as
@@ -317,25 +320,31 @@ import numpy as np
 from docs_fig import fig, render
 from fdars.regression import fpca, functional_logistic
 
-np.random.seed(7)
+np.random.seed(2)
 n, m = 100, 101
 t = np.linspace(0, 1, m)
 raw = np.zeros((n, m))
 labels = np.zeros(n, dtype=np.int64)
 for i in range(n):
     if i < n // 2:
-        raw[i] = np.sin(2 * np.pi * t) + 0.4 * np.random.randn(m)
+        raw[i] = 0.3 * np.sin(2 * np.pi * t) + 1.0 * np.random.randn(m)
     else:
-        raw[i] = np.cos(2 * np.pi * t) + 0.4 * np.random.randn(m)
+        raw[i] = 0.3 * np.cos(2 * np.pi * t) + 1.0 * np.random.randn(m)
         labels[i] = 1
 
+# Fit on a single FPC score so the plotted probability IS the 1-D logistic
+# curve (with n_comp>1 the fit also depends on scores we are not plotting,
+# and the points stop forming a single sigmoid).
 score1 = np.asarray(fpca(raw, t, n_comp=1)["scores"])[:, 0]
-res = functional_logistic(raw, labels.astype(np.float64), n_comp=3)
+res = functional_logistic(raw, labels.astype(np.float64), n_comp=1)
 probs = np.asarray(res["probabilities"])
+
+n_ambiguous = int(((probs > 0.2) & (probs < 0.8)).sum())
+assert n_ambiguous >= 10, n_ambiguous  # classes overlap enough to leave a real middle
 
 f, ax = fig()
 order = np.argsort(score1)
-ax.plot(score1[order], probs[order], color="#6c757d", lw=1.2, alpha=0.7)
+ax.plot(score1[order], probs[order], color="#6c757d", lw=1.6, alpha=0.8)
 for cls, color, name in [(0, "#3f51b5", "class 0"), (1, "#e8710a", "class 1")]:
     sel = labels == cls
     ax.scatter(score1[sel], probs[sel], color=color, s=30, alpha=0.8, label=name)
@@ -344,11 +353,16 @@ ax.set(title="Logistic probabilities vs. leading FPC score",
        xlabel="FPC-1 score", ylabel=r"$P(G=1\mid x)$", ylim=(-0.05, 1.05))
 ax.legend(fontsize=8)
 print(render(f))
+print(f"ambiguous probabilities in (0.2, 0.8): {n_ambiguous}/{n}")
+print("FDARS_FENCE_OK")
 ```
 
-The probability curve sweeps smoothly from 0 to 1 as the FPC-1 score grows, with
-the two classes separating on either side of the 0.5 threshold — points stranded
-near 0.5 are precisely the ambiguous curves in the overlap region.
+With only `n_comp=1`, the fitted probability is an exact, monotone sigmoid of the
+FPC-1 score (fitting on more components would mix in scores the plot does not
+show, breaking that one-to-one relationship). Here the two classes overlap
+enough on FPC-1 that the curve passes through a genuine middle region — points
+stranded near 0.5 are the ambiguous curves where the classes overlap on this
+component, rather than every curve landing at a confident 0 or 1.
 
 ---
 
@@ -435,6 +449,7 @@ title = "  |  ".join(f"{m.upper()} err={e:.2f}" for m, e in scores.items())
 ax.set(title=title, xlabel="frequency index", ylabel="log-periodogram")
 ax.legend()
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 The two mean spectra diverge mostly in the mid-frequency band; that is the region
@@ -502,9 +517,13 @@ print(f"Most influential time point: t = {fd.argvals[np.argmax(np.abs(logit['bet
 ## Comparing all classifiers on one problem
 
 To see how the six methods stack up on identical data, we fit each on the same
-two-class waveform problem and compare their cross-validated accuracy. No single
-method dominates every dataset, but on a well-separated problem most cluster near
-the top:
+two-class waveform problem. `fclassif_cv` gives LDA/QDA/k-NN a 5-fold
+cross-validated accuracy; `fclassif_kernel`, `fclassif_dd`, and
+`functional_logistic` have no held-out-prediction variant exposed in this
+binding, so those three report resubstitution (training) accuracy instead —
+the bars are labelled accordingly so the two are not read as the same
+quantity. No single method dominates every dataset, but on a noisy,
+moderately separated problem a real spread opens up between them:
 
 ```python exec="1" html="1" source="above"
 import numpy as np
@@ -512,13 +531,13 @@ from docs_fig import fig, render
 from fdars.classification import (fclassif_cv, fclassif_kernel, fclassif_dd)
 from fdars.regression import functional_logistic
 
-np.random.seed(21)
+np.random.seed(9)
 n, m = 120, 121
 t = np.linspace(0, 1, m)
 raw = np.zeros((n, m))
 labels = np.zeros(n, dtype=np.int64)
 for i in range(n):
-    noise = 0.25 * np.random.randn(m)
+    noise = 1.2 * np.random.randn(m)
     if i < n // 2:
         raw[i] = np.exp(-((t - 0.5) ** 2) / 0.01) + noise
     else:
@@ -528,27 +547,36 @@ for i in range(n):
 
 acc = {}
 for method in ["lda", "qda", "knn"]:
-    acc[method.upper()] = 1 - fclassif_cv(raw, t, labels, method=method,
-                                          ncomp=5, nfold=5)["error_rate"]
-acc["Kernel"] = fclassif_kernel(raw, t, labels, h_func=1.0, h_scalar=1.0)["accuracy"]
-acc["DD"] = fclassif_dd(raw, labels)["accuracy"]
-acc["Logistic"] = np.mean(
+    acc[f"{method.upper()} (CV)"] = 1 - fclassif_cv(raw, t, labels, method=method,
+                                                     ncomp=5, nfold=5)["error_rate"]
+acc["Kernel (resub)"] = fclassif_kernel(raw, t, labels, h_func=1.0, h_scalar=1.0)["accuracy"]
+acc["DD (resub)"] = fclassif_dd(raw, labels)["accuracy"]
+acc["Logistic (resub)"] = np.mean(
     functional_logistic(raw, labels.astype(np.float64), n_comp=4)["predicted_classes"]
     == labels)
+
+spread = max(acc.values()) - min(acc.values())
+assert spread > 0.05, spread  # a real gap between the weakest and strongest classifier
 
 names = list(acc); vals = [acc[k] for k in names]
 f, ax = fig()
 bars = ax.bar(names, vals, color="#3f51b5", alpha=0.85)
 ax.axhline(0.5, color="#dc3545", ls="--", lw=1, label="chance")
-ax.set(title="Accuracy by classifier (single-peak vs. double-peak)",
+ax.set(title="Accuracy by classifier (noisy single-peak vs. double-peak)",
        ylabel="accuracy", ylim=(0, 1.05))
-ax.legend()
+ax.tick_params(axis="x", labelrotation=20)
+ax.legend(loc="lower left", fontsize=8)
 print(render(f))
+for name, val in acc.items():
+    print(f"{name:>16s}: {val:.3f}")
+print("FDARS_FENCE_OK")
 ```
 
-Every classifier clears the 0.5 chance line by a wide margin on this cleanly
-separated single-peak-vs-double-peak problem; the small differences among them
-reflect their bias-variance trade-offs rather than any failure to learn the signal.
+Every classifier still clears the 0.5 chance line by a wide margin, but with
+this much noise the accuracies now spread out visibly instead of all landing
+at 1.0 — the weakest and strongest methods differ by more than 5 points. Keep
+in mind that three of the six bars are resubstitution accuracy rather than
+cross-validated accuracy, so they are optimistic relative to the CV bars.
 
 ## Choosing a classifier
 
@@ -663,7 +691,7 @@ f, ax = fig()
 for k, (name, color) in enumerate(zip(classes_3, ["#3f51b5", "#e8710a", "#198754"])):
     ax.plot(freq3, X3[y3 == k].mean(0), color=color, lw=2.2, label=name)
 ax.set(title=f"Phoneme 3-class (n_classes={res['n_classes']}, "
-             f"accuracy={res['train_accuracy']:.2%})",
+             f"train acc={res['train_accuracy']:.2%}, resubstitution)",
        xlabel="frequency index", ylabel="log-periodogram (subsampled)")
 ax.legend()
 print(render(f))

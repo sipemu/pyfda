@@ -112,6 +112,10 @@ X = np.array([np.sin(2 * np.pi * t * (1 + 0.3 * rng.normal())) + rng.normal(0, 0
               for _ in range(n)])
 
 # --- Family 1: Binomial (binary response) ---
+# True coefficient function used to build the logit: 3 * sin(2*pi*t). X @ phi / m
+# is a Riemann-sum approximation of integral X(t) phi(t) dt, so this is
+# effectively a functional linear predictor with beta(t) = 3 * sin(2*pi*t).
+true_beta_bin = 3 * np.sin(2 * np.pi * t)
 logit_true = X @ np.sin(2 * np.pi * t) / m
 prob_true = 1 / (1 + np.exp(-3 * logit_true))
 y_bin = rng.binomial(1, prob_true).astype(float)
@@ -120,7 +124,9 @@ res_bin = reg.functional_glm(X, y_bin, family="binomial", n_comp=3)
 beta_bin = np.asarray(res_bin["beta_t"])
 
 # --- Family 2: Poisson (count response, y >= 0) ---
-# True log-rate is a linear functional of X; exp() ensures y >= 0.
+# True log-rate is a linear functional of X with beta(t) = 1.5 * cos(2*pi*t);
+# exp() ensures y >= 0.
+true_beta_poi = 1.5 * np.cos(2 * np.pi * t)
 log_rate_true = X @ np.cos(2 * np.pi * t) / m
 y_poi = rng.poisson(np.exp(1.5 * log_rate_true)).astype(float)
 
@@ -129,21 +135,35 @@ beta_poi = np.asarray(res_poi["beta_t"])
 
 f, (a0, a1) = fig(1, 2, figsize=(12.0, 3.8))
 
-a0.plot(t, beta_bin, color="#3f51b5", lw=2.2)
+a0.plot(t, true_beta_bin, color="#6c757d", lw=1.5, ls="--", label="true β(t)")
+a0.plot(t, beta_bin, color="#3f51b5", lw=2.2, label="estimate")
 a0.set(title="Functional GLM (binomial) — β(t)",
        xlabel="t", ylabel="β(t)")
+a0.legend(fontsize=8)
 
-a1.plot(t, beta_poi, color="#e8710a", lw=2.2)
+a1.plot(t, true_beta_poi, color="#6c757d", lw=1.5, ls="--", label="true β(t)")
+a1.plot(t, beta_poi, color="#e8710a", lw=2.2, label="estimate")
 a1.set(title="Functional GLM (poisson) — β(t)",
        xlabel="t", ylabel="β(t)")
+a1.legend(fontsize=8)
 
 print(render(f))
+corr_bin = np.corrcoef(beta_bin, true_beta_bin)[0, 1]
+corr_poi = np.corrcoef(beta_poi, true_beta_poi)[0, 1]
 print(f"binomial  deviance={res_bin['deviance']:.3f}  aic={res_bin['aic']:.3f}  "
-      f"family={res_bin['family']}")
+      f"family={res_bin['family']}  corr(beta_hat, true_beta)={corr_bin:.3f}")
 print(f"poisson   deviance={res_poi['deviance']:.3f}  aic={res_poi['aic']:.3f}  "
-      f"family={res_poi['family']}")
+      f"family={res_poi['family']}  corr(beta_hat, true_beta)={corr_poi:.3f}")
+assert corr_bin > 0.7
+assert corr_poi > 0.6
 print("FDARS_FENCE_OK")
 ```
+
+Both estimates (solid) track the shape of their dashed true $\beta(t)$ reasonably well —
+correlation above 0.7 for the binomial fit and above 0.6 for the Poisson fit — but with
+only $n=30$ curves, `n_comp=3`, and the FPCA truncation reconstructing $\hat\beta(t)$ from
+just those 3 components, the recovery is visibly imperfect rather than exact: the peak
+locations and amplitudes shift somewhat from the truth.
 
 ---
 

@@ -207,12 +207,18 @@ rng = np.random.default_rng(42)
 m = 40
 t = np.linspace(0, 1, m)
 n_per_class = 8
-X_train = np.vstack([
+X_all = np.vstack([
     np.array([np.sin(2*np.pi*t + rng.uniform(-0.1, 0.1)) for _ in range(n_per_class)]),
     np.array([np.cos(2*np.pi*t + rng.uniform(-0.1, 0.1)) for _ in range(n_per_class)]),
 ])
-y_train = np.array([0]*n_per_class + [1]*n_per_class, dtype=np.int64)
-X_test = X_train[:4]
+y_all = np.array([0]*n_per_class + [1]*n_per_class, dtype=np.int64)
+
+# Hold out 2 curves of EACH class as a genuine test set (not a self-prediction
+# on training curves, which would trivially recover the training labels).
+test_idx = np.array([0, 1, n_per_class, n_per_class + 1])
+train_idx = np.setdiff1d(np.arange(2 * n_per_class), test_idx)
+X_test, y_test = X_all[test_idx], y_all[test_idx]
+X_train, y_train = X_all[train_idx], y_all[train_idx]
 
 # Two-step path: transform + external classifier
 fit    = shapelet_transform_fit(X_train, y_train, max_candidates=200, seed=42)
@@ -222,11 +228,12 @@ X_feat = shapelet_transform(fit, X_train)
 clf = shapelet_classifier_fit(X_train, y_train, max_candidates=200, seed=42,
                               classifier="knn", k=3)
 preds = clf.predict(X_test)
+assert np.array_equal(preds, y_test), (preds.tolist(), y_test.tolist())
 
 print(f"n_shapelets:           {fit.n_shapelets}")
 print(f"feature matrix shape:  {X_feat.shape}  (n_train, n_shapelets)")
 print(f"train_accuracy:        {clf.train_accuracy:.3f}")
-print(f"predictions (4 test):  {preds.tolist()}")
+print(f"held-out predictions:  {preds.tolist()}  (true: {y_test.tolist()})")
 print("FDARS_FENCE_OK")
 ```
 
@@ -427,7 +434,7 @@ feat0_class1 = X_feat[n_per_class:, 0]
 f, ax = fig(figsize=(7.0, 3.6))
 ax.hist(feat0_class0, bins=8, alpha=0.7, color="#3f51b5", label="class 0 (sin)")
 ax.hist(feat0_class1, bins=8, alpha=0.7, color="#e8710a", label="class 1 (cos)")
-ax.set(title=f"Shapelet feature 1 distance distribution (K={fit.n_shapelets} total)",
+ax.set(title=f"Shapelet feature 1 distance distribution ({fit.n_shapelets} shapelets found on this data)",
        xlabel="min-distance to shapelet 1", ylabel="count")
 ax.legend()
 print(render(f))

@@ -27,14 +27,15 @@
   <line x1="175" y1="58" x2="175" y2="462" stroke="#fd7e14" stroke-width="2" stroke-dasharray="8 4"/>
   <text class="lab" x="163" y="76" text-anchor="end" fill="#fd7e14">stdio</text>
 
-  <!-- Crossing arrows: agent ↔ tools (handles and scalars only) -->
+  <!-- Crossing arrows: agent ↔ tools (handles and scalars only) — placed below the Agent
+       box's own text (which ends at y≈182) so neither arrow label overprints it -->
   <!-- Call arrow: agent → tools -->
-  <line x1="156" y1="130" x2="200" y2="130" stroke="#495057" stroke-width="2" marker-end="url(#arr)"/>
-  <text class="sm" x="178" y="124" text-anchor="middle">call</text>
+  <line x1="156" y1="224" x2="210" y2="224" stroke="#495057" stroke-width="2" marker-end="url(#arr)"/>
+  <text class="sm" x="120" y="216" text-anchor="middle">call</text>
   <!-- Return arrow: tools → agent -->
-  <line x1="200" y1="148" x2="156" y2="148" stroke="#fd7e14" stroke-width="2" marker-end="url(#arrorange)"/>
-  <text class="sm" x="152" y="165" text-anchor="end" fill="#fd7e14">handle +</text>
-  <text class="sm" x="152" y="178" text-anchor="end" fill="#fd7e14">scalars</text>
+  <line x1="210" y1="250" x2="156" y2="250" stroke="#fd7e14" stroke-width="2" marker-end="url(#arrorange)"/>
+  <text class="sm" x="120" y="266" text-anchor="middle" fill="#fd7e14">handle +</text>
+  <text class="sm" x="120" y="279" text-anchor="middle" fill="#fd7e14">scalars</text>
 
   <!-- ===== MCP boundary panel ===== -->
   <rect x="198" y="62" width="508" height="400" rx="12" fill="#fff4ea" stroke="#fd7e14" stroke-width="1.5"/>

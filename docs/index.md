@@ -84,6 +84,7 @@ var_raw = fd.data.var(0).mean()
 var_aligned = aligned.var(0).mean()
 print(f"mean variance raw     {var_raw:.4f}")
 print(f"mean variance aligned {var_aligned:.4f}")
+print("FDARS_FENCE_OK")
 ```
 
 ```python exec="1" html="1" session="home"
@@ -99,6 +100,7 @@ a2.plot(t, res["mean"], color="#e8710a", lw=2.6, label="Karcher mean")
 a2.set(title="Elastically aligned", xlabel="t")
 a2.legend(loc="upper right", fontsize=8.5)
 print(render(f))
+print("FDARS_FENCE_OK")
 ```
 
 Next: [how elastic alignment works](align/elastic-alignment.md) ·

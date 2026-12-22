@@ -14,7 +14,7 @@
   <text class="sub" x="360" y="44" text-anchor="middle">interpret → recommend → re-run → compare → interpret …</text>
 
   <!-- ===== Agentic loop background panel (MCP / Agent Skill) ===== -->
-  <rect x="20" y="58" width="490" height="220" rx="12" fill="#fff4ea" stroke="#fd7e14" stroke-width="1.5"/>
+  <rect x="20" y="58" width="540" height="220" rx="12" fill="#fff4ea" stroke="#fd7e14" stroke-width="1.5"/>
   <text class="lab" x="34" y="77" fill="#fd7e14">MCP / Agent Skill — agentic loop</text>
 
   <!-- Node 1: interpret (x=46, cy=122) -->
@@ -41,20 +41,19 @@
   <!-- Arrow: re-run → compare -->
   <line x1="432" y1="122" x2="458" y2="122" stroke="#fd7e14" stroke-width="2" marker-end="url(#arrorange)"/>
 
-  <!-- Node 4: compare (cx=506) -->
-  <rect x="458" y="96" width="36" height="52" rx="8" fill="#f8f9fa" stroke="#ced4da" stroke-width="1.5"/>
-  <text class="lab" x="476" y="116" text-anchor="middle" fill="#495057">com-</text>
-  <text class="lab" x="476" y="132" text-anchor="middle" fill="#495057">pare</text>
+  <!-- Node 4: compare (cx=501) -->
+  <rect x="458" y="96" width="86" height="52" rx="8" fill="#f8f9fa" stroke="#ced4da" stroke-width="1.5"/>
+  <text class="lab" x="501" y="128" text-anchor="middle" fill="#495057">compare</text>
 
   <!-- Compare: before/after delta label -->
-  <rect x="458" y="162" width="52" height="36" rx="6" fill="#fff4ea" stroke="#f8d7b8" stroke-width="1.2"/>
-  <text class="mono" x="484" y="177" text-anchor="middle" fill="#fd7e14">delta</text>
-  <text class="sm" x="484" y="191" text-anchor="middle">before/after</text>
-  <line x1="476" y1="148" x2="476" y2="162" stroke="#fd7e14" stroke-width="1.5" stroke-dasharray="3 2"/>
+  <rect x="458" y="162" width="86" height="36" rx="6" fill="#fff4ea" stroke="#f8d7b8" stroke-width="1.2"/>
+  <text class="mono" x="501" y="177" text-anchor="middle" fill="#fd7e14">delta</text>
+  <text class="sm" x="501" y="191" text-anchor="middle">before/after</text>
+  <line x1="501" y1="148" x2="501" y2="162" stroke="#fd7e14" stroke-width="1.5" stroke-dasharray="3 2"/>
 
   <!-- Loop-back arrow: compare bottom → interpret bottom (curved) -->
-  <path d="M476 215 Q476 252 90 252 Q36 252 36 215 Q36 210 36 166 Q36 156 36 148" stroke="#fd7e14" stroke-width="2" fill="none" marker-end="url(#arrorange)"/>
-  <text class="sm" x="240" y="266" text-anchor="middle" fill="#fd7e14">loop back to interpret</text>
+  <path d="M501 215 Q501 252 90 252 Q36 252 36 215 Q36 210 36 166 Q36 156 36 148" stroke="#fd7e14" stroke-width="2" fill="none" marker-end="url(#arrorange)"/>
+  <text class="sm" x="250" y="266" text-anchor="middle" fill="#fd7e14">loop back to interpret</text>
 
   <!-- ===== Python API exit (recommend-only) ===== -->
   <!-- Vertical exit arrow down from recommend node -->
