@@ -95,7 +95,7 @@ Modal depth for 2D data. Same interface as `modal_1d`.
 ### `random_projection_1d`
 
 ```python
-fdars.random_projection_1d(data, ref_data, n_proj=50)
+fdars.random_projection_1d(data, ref_data, n_proj=50, seed=None)
 ```
 
 Random projection depth for 1D functional data. Projects onto random directions and averages univariate depth.
@@ -105,13 +105,14 @@ Random projection depth for 1D functional data. Projects onto random directions 
 | `data` | `ndarray (n, m)` | | Data to compute depth for |
 | `ref_data` | `ndarray (n_ref, m)` | | Reference sample |
 | `n_proj` | `int` | `50` | Number of random projections |
+| `seed` | `int` or `None` | `None` | Seed for reproducible projections (fdars >= 0.15.2); `None` draws new projections on every call |
 
 | Returns | Type | Description |
 |---------|------|-------------|
 | depth | `ndarray (n,)` | Depth values |
 
 ```python
-depth = fdars.random_projection_1d(data, data, n_proj=100)
+depth = fdars.random_projection_1d(data, data, n_proj=100, seed=0)
 ```
 
 ---
@@ -119,7 +120,7 @@ depth = fdars.random_projection_1d(data, data, n_proj=100)
 ### `random_projection_2d`
 
 ```python
-fdars.random_projection_2d(data, ref_data, n_proj=50)
+fdars.random_projection_2d(data, ref_data, n_proj=50, seed=None)
 ```
 
 Random projection depth for 2D data. Same interface as `random_projection_1d`.
@@ -129,7 +130,7 @@ Random projection depth for 2D data. Same interface as `random_projection_1d`.
 ### `random_tukey_1d`
 
 ```python
-fdars.random_tukey_1d(data, ref_data, n_proj=50)
+fdars.random_tukey_1d(data, ref_data, n_proj=50, seed=None)
 ```
 
 Random Tukey (halfspace) depth for 1D functional data.
@@ -139,13 +140,14 @@ Random Tukey (halfspace) depth for 1D functional data.
 | `data` | `ndarray (n, m)` | | Data to compute depth for |
 | `ref_data` | `ndarray (n_ref, m)` | | Reference sample |
 | `n_proj` | `int` | `50` | Number of random projections |
+| `seed` | `int` or `None` | `None` | Seed for reproducible projections (fdars >= 0.15.2); `None` draws new projections on every call |
 
 | Returns | Type | Description |
 |---------|------|-------------|
 | depth | `ndarray (n,)` | Depth values |
 
 ```python
-depth = fdars.random_tukey_1d(data, data, n_proj=50)
+depth = fdars.random_tukey_1d(data, data, n_proj=50, seed=0)
 ```
 
 ---
@@ -153,7 +155,7 @@ depth = fdars.random_tukey_1d(data, data, n_proj=50)
 ### `random_tukey_2d`
 
 ```python
-fdars.random_tukey_2d(data, ref_data, n_proj=50)
+fdars.random_tukey_2d(data, ref_data, n_proj=50, seed=None)
 ```
 
 Random Tukey depth for 2D data. Same interface as `random_tukey_1d`.

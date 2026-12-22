@@ -317,11 +317,11 @@ Each entry: `module.function(signature)` — one-line purpose. Where available, 
 - `depth.modal_2d(data, ref_data, h=1.0)` — Modal depth for 2D functional data.
 - `depth.modified_band_1d(data, ref_data)` — Modified band depth for 1D functional data.
 - `depth.modified_epigraph_index_1d(data, ref_data)` — Modified epigraph index for 1D functional data.
-- `depth.random_projection_1d(data, ref_data, n_proj=50)` — Random projection depth for 1D functional data.
-- `depth.random_projection_2d(data, ref_data, n_proj=50)` — Random projection depth for 2D functional data.
+- `depth.random_projection_1d(data, ref_data, n_proj=50, seed=None)` — Random projection depth for 1D functional data.
+- `depth.random_projection_2d(data, ref_data, n_proj=50, seed=None)` — Random projection depth for 2D functional data.
 - `depth.random_projection_deriv_1d(data, ref_data, argvals=None, n_proj=50, n_deriv=1, seed=None)` — Random-projection depth using curves and their derivatives (RPD).
-- `depth.random_tukey_1d(data, ref_data, n_proj=50)` — Random Tukey depth for 1D functional data.
-- `depth.random_tukey_2d(data, ref_data, n_proj=50)` — Random Tukey depth for 2D functional data.
+- `depth.random_tukey_1d(data, ref_data, n_proj=50, seed=None)` — Random Tukey depth for 1D functional data.
+- `depth.random_tukey_2d(data, ref_data, n_proj=50, seed=None)` — Random Tukey depth for 2D functional data.
 
 ### fdars.explain (48 functions)
 

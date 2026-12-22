@@ -1136,11 +1136,11 @@
     },
     "random_projection_1d": {
       "purpose": "Random projection depth for 1D functional data.",
-      "sig": "(data, ref_data, n_proj=50)"
+      "sig": "(data, ref_data, n_proj=50, seed=None)"
     },
     "random_projection_2d": {
       "purpose": "Random projection depth for 2D functional data.",
-      "sig": "(data, ref_data, n_proj=50)"
+      "sig": "(data, ref_data, n_proj=50, seed=None)"
     },
     "random_projection_deriv_1d": {
       "purpose": "Random-projection depth using curves and their derivatives (RPD).",
@@ -1148,11 +1148,11 @@
     },
     "random_tukey_1d": {
       "purpose": "Random Tukey depth for 1D functional data.",
-      "sig": "(data, ref_data, n_proj=50)"
+      "sig": "(data, ref_data, n_proj=50, seed=None)"
     },
     "random_tukey_2d": {
       "purpose": "Random Tukey depth for 2D functional data.",
-      "sig": "(data, ref_data, n_proj=50)"
+      "sig": "(data, ref_data, n_proj=50, seed=None)"
     }
   },
   "explain": {

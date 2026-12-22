@@ -181,7 +181,7 @@ Measures the proportion of curves in the reference sample that lie above the eva
 ```python
 from fdars.depth import random_projection_1d
 
-depths = random_projection_1d(data, ref_data, n_proj=50)
+depths = random_projection_1d(data, ref_data, n_proj=50, seed=0)
 ```
 
 Projects functional data onto random directions and averages univariate depth over many projections. Computationally efficient and consistent for detecting outliers in high dimensions.
@@ -197,7 +197,7 @@ Projects functional data onto random directions and averages univariate depth ov
 ```python
 from fdars.depth import random_tukey_1d
 
-depths = random_tukey_1d(data, ref_data, n_proj=50)
+depths = random_tukey_1d(data, ref_data, n_proj=50, seed=0)
 ```
 
 Similar to random projection depth but uses Tukey (halfspace) depth for each univariate projection. More robust to skewed distributions.
@@ -362,8 +362,8 @@ methods = {
     "MBD": np.asarray(modified_band_1d(X, X)),
     "BD": np.asarray(band_1d(X, X)),
     "MEI": np.asarray(modified_epigraph_index_1d(X, X)),
-    "RP": np.asarray(random_projection_1d(X, X, n_proj=50)),
-    "RT": np.asarray(random_tukey_1d(X, X, n_proj=50)),
+    "RP": np.asarray(random_projection_1d(X, X, n_proj=50, seed=0)),
+    "RT": np.asarray(random_tukey_1d(X, X, n_proj=50, seed=0)),
     "modal": np.asarray(modal_1d(X, X, h=1.0)),
 }
 
@@ -448,7 +448,7 @@ fd = Fdata(data, argvals=argvals)
 
 depths_mbd = np.asarray(fd.depth("modified_band"))
 depths_fm = np.asarray(fd.depth("fraiman_muniz"))
-depths_rt = np.asarray(fd.depth("random_tukey"))
+depths_rt = np.asarray(fd.depth("random_tukey", seed=0))
 
 f, axes = fig(1, 3, figsize=(13, 4))
 for ax, depths, name in zip(axes, [depths_mbd, depths_fm, depths_rt],
@@ -466,10 +466,16 @@ for ax, depths, name in zip(axes, [depths_mbd, depths_fm, depths_rt],
 print(render(f))
 print(f"median by MBD=#{int(np.argmax(depths_mbd))}  "
       f"FM=#{int(np.argmax(depths_fm))}  RT=#{int(np.argmax(depths_rt))}")
+rt_medians = sorted({int(np.argmax(fd.depth("random_tukey", seed=s))) for s in range(6)})
+print("RT median over seeds 0-5:", rt_medians)
+assert int(np.argmax(depths_mbd)) == int(np.argmax(depths_fm)) == int(np.argmax(depths_rt))
+assert len(rt_medians) > 1
+for d in (depths_mbd, depths_fm, depths_rt):
+    assert set(np.argsort(d)[:2]) == {0, 1}
 print("FDARS_FENCE_OK")
 ```
 
-MBD and Fraiman-Muniz agree on the median curve in the centre of the bundle, and all three measures dash the same two injected outliers, so the *shallowest* curves are robust to the choice of depth. Random Tukey's own median pick is less stable: it uses unseeded random projections, so across runs it sometimes lands on the same curve as MBD/FM and sometimes on a different, nearby curve that is itself only marginally less deep by every measure -- see the printed indices below the figure for this run. The colour gradient of the intermediate curves differs slightly between panels, reflecting how each measure trades off magnitude against shape.
+MBD and Fraiman-Muniz agree on the median curve in the centre of the bundle, and all three measures dash the same two injected outliers, so the *shallowest* curves are robust to the choice of depth. With `seed=0` Random Tukey picks the same median as MBD and Fraiman-Muniz, but that pick depends on the projections: over seeds 0-5 it lands on one of several nearby curves (printed below the figure). With 50 reference curves its depth only takes values in steps of 1/51, so the deepest curves are often tied or separated by a single step. Pass `seed` whenever a result has to be reproducible. The colour gradient of the intermediate curves differs slightly between panels, reflecting how each measure trades off magnitude against shape.
 
 ## Modal depth and the bandwidth `h`
 
@@ -538,8 +544,8 @@ robust_mean = np.average(fd.data, axis=0, weights=weights)
 | `modified_band_1d(data, ref_data)` | -- | Proportion of time inside bands |
 | `band_1d(data, ref_data)` | -- | Full containment in bands |
 | `modified_epigraph_index_1d(data, ref_data)` | -- | Epigraph-based depth |
-| `random_projection_1d(data, ref_data, n_proj)` | `n_proj=50` | Averaged projected depth |
-| `random_tukey_1d(data, ref_data, n_proj)` | `n_proj=50` | Projected Tukey halfspace depth |
+| `random_projection_1d(data, ref_data, n_proj, seed)` | `n_proj=50`, `seed=None` | Averaged projected depth |
+| `random_tukey_1d(data, ref_data, n_proj, seed)` | `n_proj=50`, `seed=None` | Projected Tukey halfspace depth |
 | `random_projection_deriv_1d(data, ref_data, argvals, n_proj, n_deriv, seed)` | `n_proj=50, n_deriv=1` | Projection depth combining curve and derivative (RPD) |
 | `modal_1d(data, ref_data, h)` | `h=1.0` | Kernel-based modal depth |
 | `functional_spatial_1d(data, ref_data, argvals)` | `argvals=None` | Spatial sign depth |

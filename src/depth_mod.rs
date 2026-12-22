@@ -138,22 +138,26 @@ pub fn modal_2d<'py>(
 ///     Reference, shape (n_ref, m).
 /// n_proj : int, optional
 ///     Number of projections (default 50).
+/// seed : int, optional
+///     Seed for reproducible projections. ``None`` (default) draws fresh
+///     random projections on every call.
 ///
 /// Returns
 /// -------
 /// numpy.ndarray
 ///     Depth values, length n.
 #[pyfunction]
-#[pyo3(signature = (data, ref_data, n_proj=50))]
+#[pyo3(signature = (data, ref_data, n_proj=50, seed=None))]
 pub fn random_projection_1d<'py>(
     py: Python<'py>,
     data: PyReadonlyArray2<'py, f64>,
     ref_data: PyReadonlyArray2<'py, f64>,
     n_proj: usize,
+    seed: Option<u64>,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let d = numpy2d_to_fdmatrix(data)?;
     let r = numpy2d_to_fdmatrix(ref_data)?;
-    let result = fdars_core::depth::random_projection(&d, &r, n_proj, Dim::One);
+    let result = fdars_core::depth::random_projection_1d_seeded(&d, &r, n_proj, seed);
     Ok(vec_to_numpy1d(py, result))
 }
 
@@ -169,22 +173,27 @@ pub fn random_projection_1d<'py>(
 ///     Reference, shape (n_ref, m1*m2), same column-major layout.
 /// n_proj : int, optional
 ///     Number of projections (default 50).
+/// seed : int, optional
+///     Seed for reproducible projections. ``None`` (default) draws fresh
+///     random projections on every call.
 ///
 /// Returns
 /// -------
 /// numpy.ndarray
 ///     Depth values, length n.
 #[pyfunction]
-#[pyo3(signature = (data, ref_data, n_proj=50))]
+#[pyo3(signature = (data, ref_data, n_proj=50, seed=None))]
 pub fn random_projection_2d<'py>(
     py: Python<'py>,
     data: PyReadonlyArray2<'py, f64>,
     ref_data: PyReadonlyArray2<'py, f64>,
     n_proj: usize,
+    seed: Option<u64>,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let d = numpy2d_to_fdmatrix(data)?;
     let r = numpy2d_to_fdmatrix(ref_data)?;
-    let result = fdars_core::depth::random_projection(&d, &r, n_proj, Dim::Two);
+    // fdars-core's 2-D path is the 1-D computation on the flattened surfaces.
+    let result = fdars_core::depth::random_projection_1d_seeded(&d, &r, n_proj, seed);
     Ok(vec_to_numpy1d(py, result))
 }
 
@@ -198,22 +207,26 @@ pub fn random_projection_2d<'py>(
 ///     Reference, shape (n_ref, m).
 /// n_proj : int, optional
 ///     Number of projections (default 50).
+/// seed : int, optional
+///     Seed for reproducible projections. ``None`` (default) draws fresh
+///     random projections on every call.
 ///
 /// Returns
 /// -------
 /// numpy.ndarray
 ///     Depth values, length n.
 #[pyfunction]
-#[pyo3(signature = (data, ref_data, n_proj=50))]
+#[pyo3(signature = (data, ref_data, n_proj=50, seed=None))]
 pub fn random_tukey_1d<'py>(
     py: Python<'py>,
     data: PyReadonlyArray2<'py, f64>,
     ref_data: PyReadonlyArray2<'py, f64>,
     n_proj: usize,
+    seed: Option<u64>,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let d = numpy2d_to_fdmatrix(data)?;
     let r = numpy2d_to_fdmatrix(ref_data)?;
-    let result = fdars_core::depth::random_tukey(&d, &r, n_proj, Dim::One);
+    let result = fdars_core::depth::random_tukey_1d_seeded(&d, &r, n_proj, seed);
     Ok(vec_to_numpy1d(py, result))
 }
 
@@ -229,22 +242,27 @@ pub fn random_tukey_1d<'py>(
 ///     Reference, shape (n_ref, m1*m2), same column-major layout.
 /// n_proj : int, optional
 ///     Number of projections (default 50).
+/// seed : int, optional
+///     Seed for reproducible projections. ``None`` (default) draws fresh
+///     random projections on every call.
 ///
 /// Returns
 /// -------
 /// numpy.ndarray
 ///     Depth values, length n.
 #[pyfunction]
-#[pyo3(signature = (data, ref_data, n_proj=50))]
+#[pyo3(signature = (data, ref_data, n_proj=50, seed=None))]
 pub fn random_tukey_2d<'py>(
     py: Python<'py>,
     data: PyReadonlyArray2<'py, f64>,
     ref_data: PyReadonlyArray2<'py, f64>,
     n_proj: usize,
+    seed: Option<u64>,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let d = numpy2d_to_fdmatrix(data)?;
     let r = numpy2d_to_fdmatrix(ref_data)?;
-    let result = fdars_core::depth::random_tukey(&d, &r, n_proj, Dim::Two);
+    // fdars-core's 2-D path is the 1-D computation on the flattened surfaces.
+    let result = fdars_core::depth::random_tukey_1d_seeded(&d, &r, n_proj, seed);
     Ok(vec_to_numpy1d(py, result))
 }
 

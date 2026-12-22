@@ -369,11 +369,11 @@ Functional depth measures — Fraiman-Muniz, band, modal, random-projection.
 | `modal_2d` | `(data, ref_data, h=1.0)` | Modal depth for 2D functional data. |
 | `modified_band_1d` | `(data, ref_data)` | Modified band depth for 1D functional data. |
 | `modified_epigraph_index_1d` | `(data, ref_data)` | Modified epigraph index for 1D functional data. |
-| `random_projection_1d` | `(data, ref_data, n_proj=50)` | Random projection depth for 1D functional data. |
-| `random_projection_2d` | `(data, ref_data, n_proj=50)` | Random projection depth for 2D functional data. |
+| `random_projection_1d` | `(data, ref_data, n_proj=50, seed=None)` | Random projection depth for 1D functional data. |
+| `random_projection_2d` | `(data, ref_data, n_proj=50, seed=None)` | Random projection depth for 2D functional data. |
 | `random_projection_deriv_1d` | `(data, ref_data, argvals=None, n_proj=50, n_deriv=1, seed=None)` | Random-projection depth using curves and their derivatives (RPD). |
-| `random_tukey_1d` | `(data, ref_data, n_proj=50)` | Random Tukey depth for 1D functional data. |
-| `random_tukey_2d` | `(data, ref_data, n_proj=50)` | Random Tukey depth for 2D functional data. |
+| `random_tukey_1d` | `(data, ref_data, n_proj=50, seed=None)` | Random Tukey depth for 1D functional data. |
+| `random_tukey_2d` | `(data, ref_data, n_proj=50, seed=None)` | Random Tukey depth for 2D functional data. |
 
 ### `fdars.explain` {#explain}
 
