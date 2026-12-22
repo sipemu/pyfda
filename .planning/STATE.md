@@ -3,10 +3,10 @@ gsd_state_version: "1.0"
 milestone: v14.0
 status: Awaiting next milestone
 stopped_at: context exhaustion at 76% (2026-12-20)
-last_updated: "2026-12-22T08:02:13.630Z"
-last_activity: 2026-12-21
+last_updated: "2026-12-22T18:03:01.129Z"
+last_activity: 2026-12-22
 last_activity_desc: Milestone v14.0 completed and archived
-state_head: ca068b27d38b7f5dc2e6075baa472e1b25ded8ec
+state_head: 1300aa7fed4a2acc3b3731cde31d8ea46fce2e9a
 progress:
   total_phases: 6
   completed_phases: 6
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-09-08)
 Phase: Milestone v14.0 complete
 Plan: —
 Status: Awaiting next milestone
-Last activity: 2026-12-22 - Completed quick task 261222-br1: Fix docs/learn pages from figure review
+Last activity: 2026-12-22 - Completed quick task 261222-ptp: Fix docs/align pages from figure review
 
 ## Performance Metrics
 
@@ -197,3 +197,4 @@ Resume file: None
 | 261221-lw9 | Fix docs/examples pages from figure review | 2026-12-21 | 4d48e4e | — | [261221-lw9-fix-docs-examples-pages-from-figure-revi](./quick/261221-lw9-fix-docs-examples-pages-from-figure-revi/) |
 | 261221-uc9 | Fix docs/represent pages from figure review | 2026-12-21 | 68c404a | — | [261221-uc9-fix-docs-represent-pages-from-figure-rev](./quick/261221-uc9-fix-docs-represent-pages-from-figure-rev/) |
 | 261222-br1 | Fix docs/learn pages from figure review | 2026-12-22 | ca068b2 | — | [261222-br1-fix-docs-learn-pages-from-figure-review](./quick/261222-br1-fix-docs-learn-pages-from-figure-review/) |
+| 261222-ptp | Fix docs/align pages from figure review | 2026-12-22 | 1300aa7 | — | [261222-ptp-fix-docs-align-pages-from-figure-review](./quick/261222-ptp-fix-docs-align-pages-from-figure-review/) |
