@@ -3,10 +3,10 @@ gsd_state_version: "1.0"
 milestone: v14.0
 status: Awaiting next milestone
 stopped_at: context exhaustion at 76% (2026-12-20)
-last_updated: "2026-12-21T21:29:00.506Z"
+last_updated: "2026-12-22T08:02:13.630Z"
 last_activity: 2026-12-21
 last_activity_desc: Milestone v14.0 completed and archived
-state_head: 68c404a9f8f04f69f6917f02a025322128b38609
+state_head: ca068b27d38b7f5dc2e6075baa472e1b25ded8ec
 progress:
   total_phases: 6
   completed_phases: 6
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-09-08)
 Phase: Milestone v14.0 complete
 Plan: —
 Status: Awaiting next milestone
-Last activity: 2026-12-21 - Completed quick task 261221-uc9: Fix docs/represent pages from figure review
+Last activity: 2026-12-22 - Completed quick task 261222-br1: Fix docs/learn pages from figure review
 
 ## Performance Metrics
 
@@ -196,3 +196,4 @@ Resume file: None
 | 261221-l2a | Fix pyfda-side bugs from docs review: Fdata depth/distance dispatch, 2-D surface layout, elastic length guard, Lp p=inf, optim_bandwidth h range, fosr docstring | 2026-12-21 | ce8be7a | — | [261221-l2a-fix-pyfda-side-bugs-from-docs-review-fda](./quick/261221-l2a-fix-pyfda-side-bugs-from-docs-review-fda/) |
 | 261221-lw9 | Fix docs/examples pages from figure review | 2026-12-21 | 4d48e4e | — | [261221-lw9-fix-docs-examples-pages-from-figure-revi](./quick/261221-lw9-fix-docs-examples-pages-from-figure-revi/) |
 | 261221-uc9 | Fix docs/represent pages from figure review | 2026-12-21 | 68c404a | — | [261221-uc9-fix-docs-represent-pages-from-figure-rev](./quick/261221-uc9-fix-docs-represent-pages-from-figure-rev/) |
+| 261222-br1 | Fix docs/learn pages from figure review | 2026-12-22 | ca068b2 | — | [261222-br1-fix-docs-learn-pages-from-figure-review](./quick/261222-br1-fix-docs-learn-pages-from-figure-review/) |
